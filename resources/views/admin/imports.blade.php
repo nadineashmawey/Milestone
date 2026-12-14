@@ -1,36 +1,107 @@
-@extends('layouts.app')
+@extends('layouts.admin')
 
-@section('title', 'Admin Imports')
+@section('title', 'CSV Import')
+@section('page-class', 'page imports-page')
 
 @push('styles')
-    @vite('resources/css/academic-admin.css')
+    <link rel="stylesheet" href="{{ route('admin.assets.css', ['path' => 'pages/admin-imports.css']) }}">
 @endpush
 
-@section('page')
-<main id="main" class="workspace-page"><div class="workspace-container workspace-import-container">
-    @if($result)
-        <section class="workspace-success"><span class="workspace-success-mark">✓</span><p class="projects-eyebrow">Import complete</p><h1>{{ $result['count'] }} {{ strtolower($result['account_type']) }} are ready</h1><p>{{ $result['course'] }} · {{ $result['warnings'] }} rows need attention. Review the source file and re-import any corrected records.</p><a class="ms-button ms-button--primary" href="{{ route('admin.imports') }}">Import another CSV</a></section>
-    @else
-        <header class="workspace-heading"><div><p class="projects-eyebrow">Admin · Bulk import</p><h1>Import university users</h1><p>Upload, validate, review duplicates, then confirm the roster.</p></div></header>
-        @if($errors->any())<p class="workspace-error" role="alert">{{ $errors->first() }}</p>@endif
-        <div class="workspace-import-layout"><aside class="workspace-steps"><div class="is-active"><b>1</b><span><strong>Upload CSV</strong><small>Students, professors, or TAs</small></span></div><div class="{{ $preview ? 'is-active' : '' }}"><b>2</b><span><strong>Validate and preview</strong><small>Check required columns and rows</small></span></div><div><b>3</b><span><strong>Confirm import</strong><small>Review duplicate handling</small></span></div></aside>
-            <section class="workspace-card workspace-import-card">
-                @if(!$preview)
-                    <form method="post" action="{{ route('admin.imports.preview') }}" enctype="multipart/form-data">@csrf
-                        <div class="workspace-section-head"><div><h2>Upload CSV</h2><p>Required columns: first_name, last_name, email, university_id.</p></div></div>
-                        <div class="workspace-fields"><label>Account type<select name="account_type" required><option>Students</option><option>Professors</option><option>Teaching Assistants</option></select></label><label>Semester roster<select name="course" required><option>Fall 2026 · CS 490</option><option>Fall 2026 · CS 342</option></select></label></div>
-                        <label class="workspace-file"><strong>Choose a CSV file</strong><span>Maximum 5 MB · CSV format</span><input type="file" name="roster" accept=".csv,text/csv" required></label>
-                        <div class="workspace-note"><strong>Invitation and verification</strong><p>New students can receive a verification invitation after import. Imported professor and TA accounts can be reviewed before assigning roles.</p></div>
-                        <div class="workspace-actions"><button class="ms-button ms-button--primary" type="submit">Validate CSV</button></div>
-                    </form>
-                @else
-                    <div class="workspace-section-head"><div><h2>Validation preview</h2><p>{{ count($preview['rows']) }} rows checked · {{ $preview['counts']['valid'] }} valid · {{ $preview['counts']['warnings'] }} warning</p></div></div>
-                    <div class="workspace-summary"><span class="workspace-badge workspace-badge--success">{{ $preview['counts']['valid'] }} valid</span><span class="workspace-badge workspace-badge--warning">{{ $preview['counts']['duplicates'] }} duplicates</span><span class="workspace-badge workspace-badge--danger">{{ $preview['counts']['warnings'] }} warning</span></div>
-                    <div class="workspace-import-table"><div class="workspace-import-row workspace-import-row--head"><span>Row</span><span>Name</span><span>Email</span><span>Result</span></div>@foreach($preview['rows'] as $row)<div class="workspace-import-row"><span>{{ $row['row'] }}</span><strong>{{ $row['name'] }}</strong><span>{{ $row['email'] }}</span><span class="workspace-badge workspace-badge--{{ $row['result'] === 'Valid' ? 'success' : 'danger' }}">{{ $row['result'] }}</span></div>@endforeach</div>
-                    <form method="post" action="{{ route('admin.imports.confirm') }}">@csrf<label class="workspace-field">Duplicate handling<select name="duplicate_mode"><option>Skip duplicates</option><option>Update existing account details</option></select></label><div class="workspace-actions"><a class="ms-button" href="{{ route('admin.imports') }}">Start over</a><button class="ms-button ms-button--primary" type="submit">Confirm import</button></div></form>
-                @endif
-            </section>
+@section('content')
+<x-admin.page-header eyebrow="Admin · Bulk import" title="Import university users" description="Upload, validate and confirm only approved university account records." />
+
+@if ($result)
+    <section class="card import-complete" aria-live="polite">
+        <span class="complete-mark">✓</span>
+        <p class="eyebrow">Import complete</p>
+        <h2>{{ $result['accepted'] }} {{ strtolower($result['account_type']) }} accepted</h2>
+        <p>Only validated rows were added. Conflicting information was never overwritten.</p>
+        <div class="result-grid">
+            <div><strong>{{ $result['processed'] }}</strong><span>Processed</span></div>
+            <div><strong>{{ $result['accepted'] }}</strong><span>Accepted</span></div>
+            <div><strong>{{ $result['skipped'] }}</strong><span>Skipped duplicates</span></div>
+            <div><strong>{{ $result['rejected'] }}</strong><span>Rejected</span></div>
+            <div><strong>{{ $result['conflicts'] }}</strong><span>Need review</span></div>
         </div>
-    @endif
-</div></main>
+        <a class="btn" href="{{ route('admin.imports') }}">Import another CSV</a>
+    </section>
+@else
+    <div class="import-layout">
+        <aside class="card import-steps" aria-label="Import progress">
+            <div class="{{ $preview ? 'done' : 'active' }}"><b>{{ $preview ? '✓' : '1' }}</b><span><strong>Upload CSV</strong><small>Choose students or staff</small></span></div>
+            <div class="{{ $preview ? 'active' : '' }}"><b>2</b><span><strong>Validate and preview</strong><small>Review every result</small></span></div>
+            <div><b>3</b><span><strong>Confirm import</strong><small>Add accepted rows only</small></span></div>
+        </aside>
+
+        <section class="card import-workspace">
+            @if ($errors->any())
+                <div class="import-alert" role="alert"><strong>Import validation failed</strong><p>{{ $errors->first() }}</p></div>
+            @endif
+
+            @if (! $preview)
+                <div class="section-heading"><div><h2>Upload CSV</h2><p>Maximum 5 MB · UTF-8 encoded CSV</p></div></div>
+                <form method="post" action="{{ route('admin.imports.preview') }}" enctype="multipart/form-data" id="importForm">
+                    @csrf
+                    <div class="import-fields">
+                        <label><span>Import type</span><select name="account_type" id="accountType" required><option value="Students">Students</option><option value="Staff">Staff (Professor or TA)</option></select></label>
+                        <div class="template-actions"><span>Correct file format</span><a id="templateLink" href="{{ route('admin.imports.template', 'students') }}">Download student template</a></div>
+                    </div>
+                    <label class="dropzone" id="dropzone" for="roster">
+                        <span class="upload-icon">↑</span><strong>Drop a CSV here or choose a file</strong>
+                        <small id="fileLabel">Student: student_id, full_name, email, course_code, semester</small>
+                        <input id="roster" name="roster" type="file" accept=".csv,text/csv" required>
+                    </label>
+                    <div class="import-note"><strong>Approved domains</strong><p>{{ implode(', ', $domains) }}. Identical duplicates are skipped; conflicts require review and never overwrite an account.</p></div>
+                    <div class="form-actions end"><button class="btn" type="submit">Validate and preview</button></div>
+                </form>
+            @else
+                <div class="section-heading"><div><p class="eyebrow">{{ $preview['file_name'] }}</p><h2>Validation preview</h2><p>{{ $preview['counts']['processed'] }} rows checked. Review rejection and conflict reasons before confirming.</p></div></div>
+                <div class="result-grid compact">
+                    <div><strong>{{ $preview['counts']['accepted'] }}</strong><span>Accepted</span></div>
+                    <div><strong>{{ $preview['counts']['skipped'] }}</strong><span>Skipped</span></div>
+                    <div><strong>{{ $preview['counts']['rejected'] }}</strong><span>Rejected</span></div>
+                    <div><strong>{{ $preview['counts']['conflicts'] }}</strong><span>Conflicts</span></div>
+                </div>
+                @if ($preview['counts']['accepted'] === 0)
+                    <div class="import-alert neutral"><strong>No valid records</strong><p>Correct the source file using the reasons below, then upload it again.</p></div>
+                @endif
+                <div class="import-table-wrap">
+                    <table class="import-table"><thead><tr><th>Row</th><th>Name</th><th>Email</th><th>ID / role</th><th>Result</th><th>Reason</th></tr></thead>
+                    <tbody>@foreach ($preview['rows'] as $row)
+                        @php($tone = ['Accepted' => 'success', 'Skipped' => 'review', 'Conflict' => 'review', 'Rejected' => 'danger'][$row['result']] ?? '')
+                        <tr><td>{{ $row['row'] }}</td><td><strong>{{ $row['name'] }}</strong></td><td>{{ $row['email'] ?: '—' }}</td><td>{{ $row['identifier'] }}</td><td><span class="badge {{ $tone }}">{{ $row['result'] }}</span></td><td>{{ $row['reason'] }}</td></tr>
+                    @endforeach</tbody></table>
+                </div>
+                <form method="post" action="{{ route('admin.imports.confirm') }}" class="form-actions split">@csrf
+                    <a class="btn secondary" href="{{ route('admin.imports') }}">Start over</a>
+                    <button class="btn" type="submit" @disabled($preview['counts']['accepted'] === 0)>Confirm {{ $preview['counts']['accepted'] }} accepted accounts</button>
+                </form>
+            @endif
+        </section>
+    </div>
+@endif
 @endsection
+
+@push('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const type = document.querySelector('#accountType');
+    const template = document.querySelector('#templateLink');
+    const label = document.querySelector('#fileLabel');
+    const input = document.querySelector('#roster');
+    const dropzone = document.querySelector('#dropzone');
+    if (!type) return;
+    const sync = () => {
+        const staff = type.value === 'Staff';
+        template.href = staff ? @json(route('admin.imports.template', 'staff')) : @json(route('admin.imports.template', 'students'));
+        template.textContent = staff ? 'Download staff template' : 'Download student template';
+        label.textContent = staff ? 'Staff: full_name, email, role' : 'Student: student_id, full_name, email, course_code, semester';
+    };
+    type.addEventListener('change', sync); sync();
+    input.addEventListener('change', () => { if (input.files[0]) label.textContent = `${input.files[0].name} · ${(input.files[0].size / 1024).toFixed(1)} KB`; });
+    ['dragenter','dragover'].forEach(name => dropzone.addEventListener(name, event => { event.preventDefault(); dropzone.classList.add('dragging'); }));
+    ['dragleave','drop'].forEach(name => dropzone.addEventListener(name, event => { event.preventDefault(); dropzone.classList.remove('dragging'); }));
+    dropzone.addEventListener('drop', event => { if (event.dataTransfer.files[0]) { input.files = event.dataTransfer.files; input.dispatchEvent(new Event('change')); } });
+});
+</script>
+@endpush

@@ -92,7 +92,9 @@ function render() {
         if (project.state === "Transfer needed")
             return `<button data-transfer="${index}">Transfer</button><button data-archive="${index}">Archive</button><button class="unavailable" type="button" disabled>Delete</button><small class="eligibility-note">Only draft projects can be deleted</small>`;
         if (project.state === "Draft")
-            return `<button data-archive="${index}">Archive</button><button class="delete" data-delete="${index}">Delete</button>`;
+            return `<button data-archive="${index}">Archive</button><button class="delete" data-delete="${index}">Soft delete</button><small class="eligibility-note">Never started · no protected academic records</small>`;
+        if (project.state === "Soft deleted")
+            return project.mode === "Independent" ? `<button class="unavailable" disabled>Delete unavailable</button><small class="eligibility-note">Independent projects are retained indefinitely</small>` : `<button class="delete" data-delete="${index}">Delete permanently</button><small class="eligibility-note">Separate confirmation required</small>`;
         if (project.state === "Archived")
             return `<button data-archive="${index}">Restore</button><small class="eligibility-note">Archived records cannot be deleted</small>`;
         if (project.state === "Completed")
@@ -241,7 +243,7 @@ document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && !actionDialogElement.hidden) closeProjectAction();
 });
 function openDelete(index) {
-    if (projects[index].state !== "Draft") return;
+    if (!["Draft", "Soft deleted"].includes(projects[index].state) || projects[index].mode === "Independent") return;
     deleteIndex = index;
     deleteProjectNameElement.textContent = projects[index].name;
     deleteReasonElement.value = "";
@@ -258,9 +260,10 @@ function closeDelete() {
 }
 function validateDelete() {
     if (deleteIndex === null) return;
-    const hasText = deleteConfirmationElement.value.trim().length > 0;
+    const expected = projects[deleteIndex].name;
+    const hasText = deleteConfirmationElement.value.trim() === expected;
     confirmDeleteButton.disabled = !hasText;
-    deleteNameErrorElement.textContent = "Enter confirmation text.";
+    deleteNameErrorElement.textContent = `Type “${expected}” exactly to confirm.`;
     deleteNameErrorElement.hidden =
         hasText || deleteConfirmationElement.value.length === 0;
     deleteReasonErrorElement.hidden = true;
@@ -276,12 +279,15 @@ confirmDeleteButton.addEventListener("click", () => {
         deleteReasonErrorElement.hidden = false;
         return;
     }
-    const name = projects[deleteIndex].name;
-    projects.splice(deleteIndex, 1);
+    const project = projects[deleteIndex];
+    const name = project.name;
+    const permanent = project.state === "Soft deleted";
+    if (permanent) projects.splice(deleteIndex, 1);
+    else project.state = "Soft deleted";
     closeDelete();
     render();
     renderPicker();
-    toast(`${name} was deleted.`);
+    toast(permanent ? `${name} was permanently deleted.` : `${name} was soft-deleted. Historical records remain retained.`);
 });
 document.querySelector("#closeProjectToast").addEventListener("click", () => {
     document.querySelector("#projectToast").hidden = true;

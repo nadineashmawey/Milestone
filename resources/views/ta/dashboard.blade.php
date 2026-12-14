@@ -7,7 +7,7 @@
 @endpush
 
 @section('content')
-<x-ta.page-header title="Good morning, Sara" description="Assigned projects, teams, deadlines, notifications, and reported issues.">
+<x-ta.page-header title="Good morning, Sara" description="Only explicitly assigned Academic Projects appear here. Course assignment alone grants no project access.">
     <a class="btn" href="{{ route('ta.reviews') }}">Open review queue →</a>
 </x-ta.page-header>
                 <section id="dashboardContent">
@@ -21,8 +21,8 @@
                             ><small>Only teams you support</small>
                         </article>
                         <article class="card metric">
-                            <span>Upcoming deadlines</span><strong>3</strong
-                            ><small>1 overdue</small>
+                            <span>Pending reviews</span><strong>3</strong
+                            ><small>Ordered by deadline</small>
                         </article>
                         <article class="card metric">
                             <span>Open issues</span><strong>2</strong
@@ -64,6 +64,12 @@
                                 ><span class="badge">Comment only</span
                                 ><b>›</b></a
                             >
+                        </article>
+                        <article class="card panel review-priorities">
+                            <header><div><h2>Review priorities</h2><p>Earliest applicable deadline first</p></div><span class="badge info">TA access</span></header>
+                            <a class="priority-row overdue" href="{{ route('ta.reviews', ['access' => 'full', 'project' => 'software-engineering-capstone']) }}"><i></i><span><strong>Team 4 · M1 Proposal</strong><small>Software Engineering Capstone · Overdue · Oct 14, 5:00 PM</small></span><b>›</b></a>
+                            <a class="priority-row" href="{{ route('ta.reviews', ['access' => 'full', 'project' => 'software-engineering-capstone']) }}"><i></i><span><strong>Team 3 · M2 Design</strong><small>Software Engineering Capstone · Oct 18, 5:00 PM</small></span><b>›</b></a>
+                            <a class="priority-row" href="{{ route('ta.reviews', ['access' => 'comment', 'project' => 'database-systems']) }}"><i></i><span><strong>Team 1 · Schema Review</strong><small>Database Systems · Oct 21, 5:00 PM</small></span><b>›</b></a>
                         </article>
                         <article class="card panel">
                             <header>
@@ -153,6 +159,7 @@
                             >
                         </article>
                     </section>
+                    <aside class="ta-permission-boundary"><strong>TA permission boundary</strong><p><b>Comment only</b> permits feedback within the assigned project. <b>Full review</b> permits authorized review outcomes. Teaching assistants never enter rubric scores, assign grades, release grades, finalize grades, or make final academic decisions.</p></aside>
                 </section>
                 <section
                     class="card state-card"

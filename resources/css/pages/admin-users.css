@@ -276,3 +276,4 @@
 
 /* Responsive fix (theme pass): the users table scrolls inside its panel at every width, not the page. */
 .users-panel .table-wrap { overflow-x: auto; }
+.users-panel .toolbar{flex-wrap:wrap}.user-search{min-width:240px;flex:1}.user-search .control,.status-filter .control{min-height:48px;border:1px solid var(--color-border);border-radius:14px;background:var(--color-surface);padding:0 14px}.status-filter .control{min-width:170px}.user-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.danger-link{color:var(--color-danger-text)!important}.row-action:disabled{color:var(--color-muted);cursor:not-allowed;text-decoration:none}@media(max-width:720px){.user-search,.status-filter,.status-filter .control{width:100%}.users-panel .bulk{width:100%;justify-content:flex-start;overflow:auto}}

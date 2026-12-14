@@ -28,6 +28,7 @@
                 </nav>
                 <section class="users-panel" data-panel="all">
                     <div class="toolbar" id="usersToolbar">
+                        <label class="user-search"><span class="sr-only">Search users</span><input class="control" id="userSearch" type="search" placeholder="Search name or email"></label>
                         <div class="select" data-select>
                             <button
                                 class="select-trigger"
@@ -45,8 +46,10 @@
                                 ><button data-value="professor">
                                     Professor</button
                                 ><button data-value="ta">TA</button>
+                                <button data-value="admin">Admin</button>
                             </div>
                         </div>
+                        <label class="status-filter"><span class="sr-only">Account status</span><select class="control" id="userStatus"><option value="all">All statuses</option><option value="active">Active</option><option value="pending role">Pending role</option><option value="deactivated">Deactivated</option><option value="soft deleted">Soft deleted</option></select></label>
                         <div class="bulk">
                             <span id="selectionCount">0 selected</span
                             ><button
@@ -503,5 +506,6 @@
 @endpush
 
 @push('scripts')
+    <script>window.adminApprovedDomains = @json(config('demo.university_domains', ['miuegypt.edu.eg'])); window.adminSessionUsers = @json(session('admin_demo.users', []));</script>
     <script src="{{ route('admin.assets.js', ['path' => 'pages/admin-users.js']) }}"></script>
 @endpush

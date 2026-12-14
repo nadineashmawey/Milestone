@@ -56,6 +56,8 @@
                                             Read only</button
                                         ><button data-value="archived">
                                             Archived
+                                        </button><button data-value="softdeleted">
+                                            Soft deleted
                                         </button>
                                     </div>
                                 </div>

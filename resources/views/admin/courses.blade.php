@@ -265,13 +265,14 @@
                             hidden
                         ></small></label
                     ><label class="field"
-                        ><span>Professor</span
-                        ><input class="control" id="courseProfessor" /><small
+                        ><span>Eligible professors (maximum 3)</span
+                        ><select class="control" id="courseProfessor" multiple size="3"><option>Professor Lee</option><option>Dr. Lina Haddad</option><option>Professor Nabil</option><option>Dr. Mona Adel</option></select><small
                             class="error"
                             id="courseProfessorError"
                             hidden
                         ></small
                     ></label>
+                    <label class="field"><span>Course teaching assistants</span><select class="control" id="courseTas" multiple size="2"><option>Sara Ahmed</option><option>Nour Karim</option></select><small>Course assignment does not grant access to every Academic Project.</small></label>
                     <div class="date-grid">
                         <label class="field"
                             ><span>Students</span
@@ -289,6 +290,8 @@
                                 min="0"
                         /></label>
                     </div>
+                    <label class="field"><span>Academic Project allowance</span><input class="control" id="courseAllowance" type="number" min="0" max="3" value="3"><small class="error" id="courseAllowanceError" hidden></small><small>Maximum three Academic Projects per course and semester.</small></label>
+                    <aside class="course-roster-note"><strong>Imported roster</strong><p id="courseRosterCopy">Roster totals come from confirmed student CSV imports.</p></aside>
                     <div class="drawer-actions">
                         <button
                             type="button"

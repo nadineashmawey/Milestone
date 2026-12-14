@@ -8,6 +8,11 @@
 @endpush
 
 @section('content')
+@php
+    $sessionUsers = session('admin_demo.users');
+    $activeAccountCount = $sessionUsers ? collect($sessionUsers)->where('status', 'Active')->count() : 3;
+    $recentSessionAudit = collect(session('admin_demo.audit', []))->take(3);
+@endphp
 <x-admin.page-header eyebrow="System administration" title="University workspace" description="Manage people, academic structure, and retained project records.">
                     <a class="btn" href="{{ route('admin.imports') }}"
                         ><svg viewBox="0 0 24 24">
@@ -27,8 +32,8 @@
                         ></span>
                         <div>
                             <p>Active accounts</p>
-                            <strong>486</strong>
-                            <p>12 pending verification</p>
+                            <strong>{{ $activeAccountCount }}</strong>
+                            <p>1 pending role · 1 deactivated</p>
                         </div>
                     </article>
                     <article class="card metric">
@@ -40,7 +45,7 @@
                         ></span>
                         <div>
                             <p>Courses</p>
-                            <strong>18</strong>
+                            <strong>3</strong>
                             <p>Fall 2026</p>
                         </div>
                     </article>
@@ -54,8 +59,8 @@
                         ></span>
                         <div>
                             <p>Active projects</p>
-                            <strong>31</strong>
-                            <p>Across 6 departments</p>
+                            <strong>3</strong>
+                            <p>Academic and independent</p>
                         </div>
                     </article>
                     <article class="card metric">
@@ -67,8 +72,8 @@
                         ></span>
                         <div>
                             <p>Needs review</p>
-                            <strong>5</strong>
-                            <p>Role, data, and duplicate issues</p>
+                            <strong>6</strong>
+                            <p>Role, data, import, and transfer items</p>
                         </div>
                     </article>
                 </section>
@@ -80,7 +85,7 @@
                         </header>
                         <ul class="queue-list">
                             <li>
-                                <a href="/admin/imports"
+                                <a href="{{ route('admin.users') }}?tab=pending"
                                     ><i class="queue-marker"></i
                                     ><span class="queue-copy"
                                         ><strong>Assign professor role</strong
@@ -93,7 +98,7 @@
                                 ></a>
                             </li>
                             <li>
-                                <a href="/admin/projects?transfer=1"
+                                <a href="{{ route('admin.imports') }}"
                                     ><i class="queue-marker"></i
                                     ><span class="queue-copy"
                                         ><strong
@@ -107,7 +112,7 @@
                                 ></a>
                             </li>
                             <li>
-                                <a href="{{ route('admin.users') }}"
+                                <a href="{{ route('admin.projects', ['transfer' => 1]) }}"
                                     ><i class="queue-marker"></i
                                     ><span class="queue-copy"
                                         ><strong
@@ -138,15 +143,15 @@
                         <dl class="semester-stats">
                             <div>
                                 <dt>Courses</dt>
-                                <dd>18</dd>
+                                <dd>3</dd>
                             </div>
                             <div>
                                 <dt>Projects</dt>
-                                <dd>31</dd>
+                                <dd>6</dd>
                             </div>
                             <div>
                                 <dt>Students</dt>
-                                <dd>452</dd>
+                                <dd>83</dd>
                             </div>
                         </dl>
                         <a
@@ -166,6 +171,10 @@
                         <a href="{{ route('admin.audit') }}">View audit history</a>
                     </header>
                     <ul class="activity-list">
+                        @foreach ($recentSessionAudit as $entry)
+                        <li><span class="avatar">UA</span><div><strong>{{ $entry['action'] }} · {{ $entry['target'] }}</strong><time>{{ $entry['time'] }}</time></div></li>
+                        @endforeach
+                        @if ($recentSessionAudit->isEmpty())
                         <li>
                             <span class="avatar">SA</span>
                             <div>
@@ -193,6 +202,7 @@
                                 ><time>Oct 5</time>
                             </div>
                         </li>
+                        @endif
                     </ul>
                 </section>
 @endsection

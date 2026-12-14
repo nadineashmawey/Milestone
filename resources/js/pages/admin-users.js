@@ -6,6 +6,7 @@ const users = [
         role: "Student",
         status: "Active",
         active: "Today",
+        protected: true,
     },
     {
         initials: "PL",
@@ -14,6 +15,7 @@ const users = [
         role: "Professor",
         status: "Active",
         active: "Today",
+        protected: true,
     },
     {
         initials: "SA",
@@ -22,6 +24,7 @@ const users = [
         role: "TA",
         status: "Active",
         active: "Today",
+        protected: true,
     },
     {
         initials: "DL",
@@ -30,6 +33,7 @@ const users = [
         role: "Student",
         status: "Pending role",
         active: "Never",
+        protected: false,
     },
     {
         initials: "NK",
@@ -38,12 +42,24 @@ const users = [
         role: "Student",
         status: "Deactivated",
         active: "Sep 28",
+        protected: false,
     },
 ];
+(window.adminSessionUsers || []).forEach((record) => {
+    if (users.some((user) => user.email.toLowerCase() === String(record.email).toLowerCase())) return;
+    const parts = String(record.name).trim().split(/\s+/);
+    users.push({
+        initials: parts.slice(0, 2).map((part) => part[0]).join("").toUpperCase(),
+        name: record.name, email: record.email, role: record.role, status: record.status || "Active",
+        active: "Imported", protected: record.role === "Student",
+    });
+});
 const body = document.querySelector("#usersBody");
 const toast = document.querySelector("#toast");
 const toastMessage = document.querySelector("#toastMessage");
 let filter = "all";
+let statusFilter = "all";
+let searchTerm = "";
 let pendingDeactivationIndex = null;
 let pendingStatusAction = null;
 
@@ -52,7 +68,9 @@ function visibleUsers() {
         .map((user, index) => ({ user, index }))
         .filter(
             ({ user }) =>
-                filter === "all" || user.role.toLowerCase() === filter,
+                (filter === "all" || user.role.toLowerCase() === filter) &&
+                (statusFilter === "all" || user.status.toLowerCase() === statusFilter) &&
+                (`${user.name} ${user.email}`.toLowerCase().includes(searchTerm)),
         );
 }
 function showToast(message) {
@@ -84,7 +102,7 @@ function draw() {
     <td><span class="badge info">${user.role}</span></td>
     <td><span class="badge ${user.status === "Active" ? "success" : "warning"}">${user.status}</span></td>
     <td>${user.active}</td>
-    <td><button type="button" class="row-action" data-toggle-status="${index}">${user.status === "Deactivated" ? "Activate" : "Deactivate"}</button></td>
+    <td><div class="user-actions"><button type="button" class="row-action" data-toggle-status="${index}" ${user.status === "Soft deleted" ? "disabled" : ""}>${user.status === "Deactivated" ? "Activate" : user.status === "Soft deleted" ? "Soft deleted" : "Deactivate"}</button>${user.status === "Deactivated" ? `<button type="button" class="row-action danger-link" data-soft-delete="${index}">Soft delete</button>` : ""}${user.status === "Soft deleted" ? (user.protected ? `<button type="button" class="row-action" disabled title="Protected academic records must be retained">Deletion unavailable</button>` : `<button type="button" class="row-action danger-link" data-permanent-delete="${index}">Delete permanently</button>`) : ""}</div></td>
   </tr>`,
         )
         .join("");
@@ -100,6 +118,16 @@ function draw() {
                 toggleStatus(Number(button.dataset.toggleStatus)),
             ),
         );
+    document.querySelectorAll("[data-soft-delete]").forEach((button) => button.addEventListener("click", () => {
+        const index = Number(button.dataset.softDelete);
+        if (!confirm(`Soft-delete ${users[index].name}? Historical records will remain retained.`)) return;
+        users[index].status = "Soft deleted"; draw(); showToast(`${users[index].name} was soft-deleted.`);
+    }));
+    document.querySelectorAll("[data-permanent-delete]").forEach((button) => button.addEventListener("click", () => {
+        const index = Number(button.dataset.permanentDelete);
+        if (users[index].protected || !confirm(`Permanently delete ${users[index].name}? This separate action cannot be undone.`)) return;
+        const name = users[index].name; users.splice(index, 1); draw(); showToast(`${name} was permanently deleted.`);
+    }));
     updateSelection();
 }
 function assignRole(role) {
@@ -364,8 +392,9 @@ const userFormRules = {
     email: (value) => {
         const email = value.trim().toLowerCase();
         if (!email) return "University email is required.";
-        if (!/^[^\s@]+@miuegypt\.edu\.eg$/i.test(email))
-            return "Enter a valid email ending in @miuegypt.edu.eg.";
+        const domains = window.adminApprovedDomains || ["miuegypt.edu.eg"];
+        if (!/^[^\s@]+@[^\s@]+$/i.test(email) || !domains.some((domain) => email.endsWith(`@${domain}`)))
+            return `Use an approved university domain: ${domains.join(", ")}.`;
         if (users.some((user) => user.email.toLowerCase() === email))
             return "A user with this email already exists.";
         return "";
@@ -422,6 +451,8 @@ document.querySelector("#clearUserFilter").addEventListener("click", () => {
     draw();
 });
 draw();
+document.querySelector("#userSearch").addEventListener("input", (event) => { searchTerm = event.target.value.trim().toLowerCase(); draw(); });
+document.querySelector("#userStatus").addEventListener("change", (event) => { statusFilter = event.target.value; draw(); });
 const usersPageState = new URLSearchParams(location.search).get("state");
 if (usersPageState === "error") {
     document.querySelector("#usersToolbar").hidden = true;

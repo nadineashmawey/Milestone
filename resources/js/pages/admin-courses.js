@@ -95,7 +95,8 @@ function openCourseDrawer(button) {
         `Manage ${button.dataset.code}`;
     document.querySelector("#courseCode").value = button.dataset.code;
     document.querySelector("#courseName").value = button.dataset.name;
-    document.querySelector("#courseProfessor").value = button.dataset.professor;
+    const assigned = button.dataset.professor.split(",").map((value) => value.trim());
+    [...document.querySelector("#courseProfessor").options].forEach((option) => option.selected = assigned.includes(option.value));
     document.querySelector("#courseStudents").value = button.dataset.students;
     document.querySelector("#courseProjects").value = button.dataset.projects;
     courseDrawer.classList.add("open");
@@ -147,17 +148,23 @@ courseForm.addEventListener("submit", (event) => {
     const nameError = document.querySelector("#courseNameError");
     const professorError = document.querySelector("#courseProfessorError");
     nameError.textContent = "Enter a course name.";
-    professorError.textContent = "Enter the professor name.";
+    const selectedProfessors = [...professor.selectedOptions].map((option) => option.value);
+    professorError.textContent = selectedProfessors.length > 3 ? "A course may have at most three professors." : "Choose at least one eligible professor.";
     nameError.hidden = Boolean(name.value.trim());
-    professorError.hidden = Boolean(professor.value.trim());
+    professorError.hidden = selectedProfessors.length >= 1 && selectedProfessors.length <= 3;
     const code = document.querySelector("#courseCode");
-    if (!code.value.trim() || !name.value.trim() || !professor.value.trim())
+    const allowance = Number(document.querySelector("#courseAllowance").value);
+    const allowanceError = document.querySelector("#courseAllowanceError");
+    allowanceError.textContent = "Academic Project allowance cannot exceed three.";
+    allowanceError.hidden = Number.isInteger(allowance) && allowance >= 0 && allowance <= 3;
+    if (!code.value.trim() || !name.value.trim() || selectedProfessors.length < 1 || selectedProfessors.length > 3 || !allowanceError.hidden)
         return;
+    const professorNames = selectedProfessors.join(", ");
     const students = document.querySelector("#courseStudents").value || "0";
     const projects = document.querySelector("#courseProjects").value || "0";
     if (!activeCourseButton) {
         const row = document.createElement("tr");
-        row.innerHTML = `<td><strong>${code.value.trim()}</strong><br><small>${name.value.trim()}</small></td><td>${professor.value.trim()}</td><td>${students}</td><td>${projects}</td><td><button type="button" data-manage-course data-code="${code.value.trim()}" data-name="${name.value.trim()}" data-professor="${professor.value.trim()}" data-students="${students}" data-projects="${projects}">Manage</button></td>`;
+        row.innerHTML = `<td><strong>${code.value.trim()}</strong><br><small>${name.value.trim()}</small></td><td></td><td>${students}</td><td>${projects}</td><td><button type="button" data-manage-course data-code="${code.value.trim()}" data-name="${name.value.trim()}" data-professor="" data-students="${students}" data-projects="${projects}">Manage</button></td>`;
         document.querySelector("#coursesPanel tbody").append(row);
         activeCourseButton = row.querySelector("[data-manage-course]");
         bindCourseButton(activeCourseButton);
@@ -165,12 +172,12 @@ courseForm.addEventListener("submit", (event) => {
     const row = activeCourseButton.closest("tr");
     const cells = row.querySelectorAll("td");
     cells[0].querySelector("small").textContent = name.value.trim();
-    cells[1].textContent = professor.value.trim();
+    cells[1].textContent = professorNames;
     cells[2].textContent = students;
     cells[3].textContent = projects;
     Object.assign(activeCourseButton.dataset, {
         name: name.value.trim(),
-        professor: professor.value.trim(),
+        professor: professorNames,
         students: cells[2].textContent,
         projects: cells[3].textContent,
     });

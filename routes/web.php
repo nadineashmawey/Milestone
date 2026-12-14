@@ -110,6 +110,9 @@ Route::prefix('admin')->name('admin.')->middleware('role:admin')->group(function
 
     Route::middleware('auth')->group(function () {
         Route::get('/imports', [AdminImportController::class, 'index'])->name('imports');
+        Route::get('/imports/template/{type}', [AdminImportController::class, 'template'])
+            ->whereIn('type', ['students', 'staff'])
+            ->name('imports.template');
         Route::post('/imports/preview', [AdminImportController::class, 'preview'])->name('imports.preview');
         Route::post('/imports/confirm', [AdminImportController::class, 'confirm'])->name('imports.confirm');
     });

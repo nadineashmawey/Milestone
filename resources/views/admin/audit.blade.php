@@ -14,6 +14,7 @@
 </x-admin.page-header>
                 <section class="card audit-card" id="auditCard">
                     <div class="audit-toolbar">
+                        <label class="audit-search"><span class="sr-only">Search audit records</span><input class="control" id="auditSearch" type="search" placeholder="Search actor, action or target"></label>
                         <div class="select" id="auditSelect">
                             <button class="select-trigger">
                                 <span>All actions</span>⌄
@@ -31,6 +32,7 @@
                                 </button>
                             </div>
                         </div>
+                        <label><span class="sr-only">Date range</span><select class="control" id="auditRange"><option value="all">All retained records</option><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option></select></label>
                         <p>
                             <span id="visibleCount">5</span> records · Showing
                             the last 30 days
@@ -84,6 +86,8 @@
 @endsection
 
 @push('overlays')
+            <div class="overlay" id="auditDetailOverlay" hidden></div>
+            <aside class="drawer audit-detail" id="auditDetail" aria-hidden="true"><button class="drawer-close" id="closeAuditDetail" type="button">×</button><p class="eyebrow">Read-only audit event</p><h2 id="auditDetailTitle"></h2><span class="badge" id="auditDetailResult"></span><dl id="auditDetailList"></dl><aside class="history-notice">Append-only prototype record. Passwords, credentials and unnecessary private data are excluded.</aside></aside>
             <div class="toast" id="auditToast" hidden>
                 <div>
                     <strong>Export ready</strong>
@@ -94,5 +98,6 @@
 @endpush
 
 @push('scripts')
+    <script>window.adminSessionAudit = @json(session('admin_demo.audit', []));</script>
     <script src="{{ route('admin.assets.js', ['path' => 'pages/admin-audit.js']) }}"></script>
 @endpush
