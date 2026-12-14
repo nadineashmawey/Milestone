@@ -83,16 +83,27 @@ class StudentOwnDataTest extends TestCase
         $this->actingAs($this->account(['email' => 'other@gmail.com']))->get(route('student.projects.show', $project->id))->assertNotFound();
     }
 
-    public function test_milestones_and_team_explain_there_is_no_course_team_yet(): void
+    public function test_milestones_and_team_of_someone_elses_project_do_not_open(): void
     {
+        $this->seed();
         $this->actingAs($this->account(['project_type' => 'miu', 'email' => 'zina@miuegypt.edu.eg']));
 
         foreach (['student.milestones.index', 'student.team.show'] as $route) {
-            $this->get(route($route, 'software-engineering-capstone'))
-                ->assertOk()
-                ->assertSee('You’re not on a course team yet.')
-                ->assertDontSee('Aya Hassan');
+            $this->get(route($route, 'software-engineering-capstone'))->assertNotFound();
         }
+    }
+
+    public function test_an_own_independent_project_gets_a_team_led_by_its_creator(): void
+    {
+        $user = $this->account();
+        $project = Project::create(['type' => 'independent', 'owner_id' => $user->id, 'title' => 'Recipe Planner', 'status' => 'active']);
+
+        $this->actingAs($user)->get(route('student.team.show', $project->id))
+            ->assertOk()
+            ->assertSee('1 of 10 members')
+            ->assertSee('Zina Shady leads this project')
+            ->assertSee('RP-');
+        $this->assertNotNull($project->fresh()->join_code);
     }
 
     public function test_demo_accounts_keep_the_sample_data(): void

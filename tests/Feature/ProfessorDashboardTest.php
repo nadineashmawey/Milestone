@@ -35,7 +35,7 @@ class ProfessorDashboardTest extends TestCase
             ->assertSee('2 supervised projects across 15 teams.')
             ->assertSee('CS 490 · 9 teams')
             ->assertDontSee('CS 210 · 5 teams');
-        $this->assertSame(15, Team::whereIn('project_id', Project::where('status', 'active')->pluck('id'))->count());
+        $this->assertSame(15, Team::whereIn('project_id', Project::where('status', 'active')->where('professor_id', User::where('email', 'professor@demo.milestone.test')->value('id'))->pluck('id'))->count());
     }
 
     public function test_a_professor_with_no_projects_gets_the_empty_state(): void
@@ -58,29 +58,30 @@ class ProfessorDashboardTest extends TestCase
     public function test_it_shows_the_four_summary_figures(): void
     {
         $this->asProfessor()->get('/professor/dashboard')
-            ->assertSeeInOrder(['Active projects', '3', 'Teams', '19', 'Waiting for review', '7', 'At-risk projects', '2']);
+            ->assertSeeInOrder(['Active projects', '3', 'Teams', '19', '2 students unassigned', 'Waiting for review', '2', 'At-risk projects', '0']);
     }
 
     public function test_needs_attention_is_prioritised_and_names_the_page_owner_until_it_exists(): void
     {
         $response = $this->asProfessor()->get('/professor/dashboard')
-            ->assertSeeInOrder(['Due soon', 'Waiting on you', 'Watch', 'FYI'])
-            ->assertSee('Team 3 submitted M2 Design Document');
+            ->assertSeeInOrder(['Due soon', 'Waiting on you', 'Watch'])
+            ->assertSeeInOrder(['Team 3 submitted M2 Design Document', 'Team 2 submitted M2 Design Document'])
+            ->assertSee('Dina Nasser and Karim Saleh are unassigned')
+            ->assertSee('Team 4 has 1 member, below the minimum of 2');
 
         // Each item links to its owner's page once that route exists, and says whose page it is until then.
-        foreach (['professor.submissions.index' => 'Submissions is Nadine’s page', 'notifications' => 'Notifications is Raghad’s page'] as $route => $note) {
+        foreach (['professor.submissions.index' => 'Submissions is Nadine’s page', 'professor.teams.index' => 'Professor Teams is Jana’s page'] as $route => $note) {
             \Illuminate\Support\Facades\Route::has($route)
                 ? $response->assertSee('href="'.route($route).'"', false)->assertDontSee($note)
                 : $response->assertSee($note.', coming soon');
         }
     }
 
-    public function test_project_cards_label_risk_as_simulated_and_show_the_type(): void
+    public function test_project_cards_do_not_invent_a_risk_level_and_show_the_type(): void
     {
         $this->asProfessor()->get('/professor/dashboard')
-            ->assertSee('Low risk · Simulated')
-            ->assertSee('High risk · Simulated')
-            ->assertSee('1 team extended')
+            ->assertSee('Risk: not enough data')
+            ->assertDontSee('Simulated')
             ->assertSee('Academic')
             ->assertSee('Overall progress');
     }
@@ -91,18 +92,32 @@ class ProfessorDashboardTest extends TestCase
             ->assertSee('Upcoming deadlines')
             ->assertSeeInOrder(['Database Systems', 'Software Engineering Capstone', 'Web Development Workshop'])
             ->assertSee('Recent activity')
+            ->assertSeeInOrder(['Malek Mansour', 'moved “API contract” to In Review', 'Sara Ahmed', 'Salma Nabil'])
+            ->assertSee('Team 1 · Software Engineering Capstone · 12 minutes ago')
             ->assertSee('Alerts meant for you are in');
     }
 
-    public function test_what_students_did_this_session_reaches_the_professor(): void
+    public function test_activity_and_attention_only_cover_the_professors_own_projects(): void
     {
-        $this->asProfessor()->withSession([ZinaDemoData::SESSION_KEY => ['team' => ['software-engineering-capstone' => ['leave' => [
-            'reason' => 'My schedule no longer overlaps with the team.',
-            'sent_at' => now(),
-            'by' => 'Aya Hassan',
-        ]]]]])
-            ->get('/professor/dashboard')
-            ->assertSee('Aya Hassan asked to leave Team 1');
+        $other = User::factory()->create(['role' => 'Professor', 'name' => 'Dr. Other']);
+        Project::create(['professor_id' => $other->id, 'title' => 'Robotics Lab', 'status' => 'active', 'published_at' => now()])
+            ->teams()->create(['name' => 'Team 1']);
+
+        $this->actingAs($other)->get('/professor/dashboard')
+            ->assertOk()
+            ->assertSee('Robotics Lab')
+            ->assertDontSee('Malek Mansour')
+            ->assertDontSee('Team 2 submitted');
+    }
+
+    public function test_a_leave_request_reaches_the_professor(): void
+    {
+        $team = Project::where('title', 'Software Engineering Capstone')->first()->teams()->where('name', 'Team 1')->first();
+        \App\Models\LeaveRequest::create(['team_id' => $team->id, 'user_id' => User::where('email', 'student@demo.milestone.test')->value('id'), 'reason' => 'My schedule no longer overlaps with the team.']);
+
+        $this->asProfessor()->get('/professor/dashboard')
+            ->assertSee('Aya Hassan asked to leave Team 1')
+            ->assertSee('My schedule no longer overlaps');
     }
 
     public function test_each_state_renders(): void

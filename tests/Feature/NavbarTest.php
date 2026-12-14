@@ -23,6 +23,13 @@ class NavbarTest extends TestCase
         'admin' => ['Users', 'Imports', 'Courses & terms', 'Project records', 'Announcements', 'Audit log'],
     ];
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // Signed-in pages need an account; with nobody signed in, the demo account for the role stands in.
+        $this->seed(DatabaseSeeder::class);
+    }
+
     private function asDemoRole(string $role): static
     {
         return $this->withSession([ZinaDemoData::SESSION_KEY => ['context' => ['role' => $role]]]);

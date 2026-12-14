@@ -2,11 +2,26 @@
 
 namespace Tests\Feature;
 
+use App\Models\User;
 use App\Support\ZinaDemoData;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class ProfileTest extends TestCase
 {
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed();
+    }
+
+    private function aya(): User
+    {
+        return User::where('email', 'student@demo.milestone.test')->firstOrFail();
+    }
+
     /**
      * @return array<string, mixed>
      */
@@ -38,7 +53,7 @@ class ProfileTest extends TestCase
             ->assertSee('Aya Hassan')
             ->assertSee('name="first_name"', false)
             ->assertSee('name="last_name"', false)
-            ->assertSee('aya.hassan@university.edu')
+            ->assertSee('student@demo.milestone.test')
             ->assertSee('Student ID')
             ->assertSee('20230012')
             ->assertSee('Program')
@@ -50,7 +65,7 @@ class ProfileTest extends TestCase
     public function test_each_role_sees_its_own_fields(): void
     {
         $this->asRole('professor')->get('/profile')->assertSee('Professor Lee')->assertSee('Department')->assertSee('CS 342 · Database Systems')->assertDontSee('Student ID');
-        $this->asRole('ta')->get('/profile')->assertSee('Sara Ahmed')->assertSee('Assigned courses')->assertSee('Comment only');
+        $this->asRole('ta')->get('/profile')->assertSee('Sara Ahmed')->assertSee('Assigned courses');
         $this->asRole('admin')->get('/profile')->assertSee('Two-factor authentication')->assertSee('Manage in Security')->assertSee('Habiba’s page');
     }
 
@@ -74,13 +89,32 @@ class ProfileTest extends TestCase
             ->assertSee('Your profile and notification preferences are up to date.')
             ->assertDontSee('Prototype: saved for this session')
             ->assertSee('<option value="24h" selected>', false);
+
+        // Saved for good, on the account itself.
+        $aya = $this->aya()->fresh();
+        $this->assertSame('Hassan-Ali', $aya->last_name);
+        $this->assertSame('Aya Hassan-Ali', $aya->name);
+        $this->assertSame('24h', $aya->preferences['time_format']);
+        $this->assertFalse($aya->preferences['notifications']['announcements']['in_app']);
+    }
+
+    public function test_a_signed_in_user_edits_their_own_profile_only(): void
+    {
+        $malek = User::where('email', 'malek.mansour@university.edu')->firstOrFail();
+        $this->actingAs($malek)->put('/profile', $this->validProfile(['first_name' => 'Malek', 'last_name' => 'Mansour']))->assertRedirect('/profile');
+
+        $this->assertSame('Aya Hassan', $this->aya()->fresh()->name);
+        $this->actingAs($malek)->get('/profile')->assertSee('20230047')->assertSee('CS 490 · Software Engineering');
     }
 
     public function test_identity_fields_cannot_be_changed_through_the_form(): void
     {
         $this->put('/profile', $this->validProfile(['email' => 'someone@else.com', 'role' => 'admin', 'student_id' => '1']));
 
-        $this->get('/profile')->assertSee('aya.hassan@university.edu')->assertDontSee('someone@else.com');
+        $this->get('/profile')->assertSee('student@demo.milestone.test')->assertDontSee('someone@else.com');
+        $aya = $this->aya()->fresh();
+        $this->assertSame('Student', $aya->role);
+        $this->assertSame('20230012', $aya->student_id);
     }
 
     public function test_names_are_required_and_checked(): void

@@ -63,7 +63,7 @@ class StudentDashboardAccountTest extends TestCase
             ->get('/profile')
             ->assertOk()
             ->assertSee('zina.shady@gmail.com')
-            ->assertDontSee('aya.hassan@university.edu');
+            ->assertDontSee('student@demo.milestone.test');
     }
 
     public function test_the_independent_demo_account_sees_only_independent_work(): void
