@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'course_id', 'professor_id', 'owner_id', 'type', 'title', 'description', 'goals', 'total_grade', 'team_min', 'team_max',
-    'formation_deadline', 'leftover_mode', 'status', 'settings', 'submission_key', 'published_at',
+    'formation_deadline', 'leftover_mode', 'status', 'settings', 'submission_key', 'join_code', 'published_at',
 ])]
 class Project extends Model
 {
@@ -57,6 +57,50 @@ class Project extends Model
     public function teams(): HasMany
     {
         return $this->hasMany(Team::class);
+    }
+
+    /** @return HasMany<Task, $this> */
+    public function tasks(): HasMany
+    {
+        return $this->hasMany(Task::class);
+    }
+
+    /** @return HasMany<TeamRequest, $this> */
+    public function teamRequests(): HasMany
+    {
+        return $this->hasMany(TeamRequest::class);
+    }
+
+    /** @return HasMany<ProjectInvitation, $this> */
+    public function invitations(): HasMany
+    {
+        return $this->hasMany(ProjectInvitation::class);
+    }
+
+    /** @return HasMany<JoinRequest, $this> */
+    public function joinRequests(): HasMany
+    {
+        return $this->hasMany(JoinRequest::class);
+    }
+
+    public function isIndependent(): bool
+    {
+        return $this->type === 'independent';
+    }
+
+    /**
+     * Projects a student belongs to (FR-08): those whose team they're on, independent projects they created, and
+     * published academic projects of courses whose roster they're on, so they can form a team (FR-28, FR-35).
+     *
+     * @param  Builder<Project>  $query
+     */
+    public function scopeVisibleToStudent(Builder $query, User $student): void
+    {
+        $query->where(fn (Builder $query) => $query
+            ->whereHas('teams.members', fn (Builder $member) => $member->where('user_id', $student->id))
+            ->orWhere(fn (Builder $own) => $own->where('type', 'independent')->where('owner_id', $student->id))
+            ->orWhere(fn (Builder $course) => $course->where('type', 'academic')->where('status', 'active')
+                ->whereIn('course_id', CourseEnrollment::where('user_id', $student->id)->select('course_id'))));
     }
 
     /**

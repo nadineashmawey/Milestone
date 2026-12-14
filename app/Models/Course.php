@@ -27,6 +27,12 @@ class Course extends Model
         return $this->belongsTo(User::class, 'professor_id');
     }
 
+    /** @return HasMany<CourseEnrollment, $this> */
+    public function enrollments(): HasMany
+    {
+        return $this->hasMany(CourseEnrollment::class);
+    }
+
     /** @return HasMany<Project, $this> */
     public function projects(): HasMany
     {

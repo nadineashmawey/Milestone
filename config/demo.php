@@ -9,6 +9,10 @@ return [
 
     'password' => 'demo1234',
 
+    // The seeded projects are set in autumn 2026, so with demo accounts on, every page measures "now" from this
+    // moment and the sample deadlines stay meaningful. Set DEMO_CLOCK= (empty) to use the real time.
+    'clock' => env('DEMO_CLOCK', '2026-10-13 09:00'),
+
     'accounts' => [
         ['name' => 'Aya Hassan', 'email' => 'student@demo.milestone.test', 'role' => 'Student', 'project_type' => 'miu', 'label' => 'Student · university projects'],
         ['name' => 'Omar Khaled', 'email' => 'independent@demo.milestone.test', 'role' => 'Student', 'project_type' => 'independent', 'label' => 'Student · independent projects'],
