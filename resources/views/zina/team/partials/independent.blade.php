@@ -1,4 +1,4 @@
-{{-- Independent project team (TEAM-12–13, PRJ-2). --}}
+{{-- Independent project team (FR-14, FR-46–47). --}}
 @php
     $leaderOnly = $refusals['invite'];
     $inviteTones = ['Pending' => 'warning', 'Accepted' => 'success', 'Declined' => 'danger', 'Expired' => 'neutral', 'Cancelled' => 'neutral'];
@@ -93,12 +93,12 @@
         </div>
         <ul class="as-rows st-requests">
             @forelse ($team['join_requests'] as $request)
-                @php($person = app(\App\Support\ZinaDemoData::class)->classmate($request['student']))
+                @php($person = $request['person'])
                 <li class="st-join">
                     @include('zina.partials.avatar', ['name' => $person['name'], 'index' => $person['avatar']])
                     <div>
                         <strong>{{ $person['name'] }}</strong><small>{{ $request['note'] }}</small>
-                        <p class="st-join-message">“{{ $request['message'] }}”</p>
+                        @if ($request['message'])<p class="st-join-message">“{{ $request['message'] }}”</p>@endif
                     </div>
                     @if ($leaderOnly)
                         <x-badge tone="warning">Pending</x-badge>

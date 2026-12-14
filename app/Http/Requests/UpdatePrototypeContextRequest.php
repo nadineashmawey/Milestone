@@ -9,7 +9,7 @@ use Illuminate\Validation\Rule;
 class UpdatePrototypeContextRequest extends FormRequest
 {
     /**
-     * The prototype controls stand in for sign-in, so anyone viewing the demo may use them.
+     * The dev role switcher stands in for sign-in outside production, so anyone viewing the demo may use it.
      */
     public function authorize(): bool
     {
@@ -22,8 +22,6 @@ class UpdatePrototypeContextRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'viewer' => ['sometimes', 'string', Rule::in(['aya', 'malek'])],
-            'phase' => ['sometimes', 'string', Rule::in(['locked', 'forming'])],
             'role' => ['sometimes', 'string', Rule::in(ZinaDemoData::ROLES)],
             'redirect' => ['sometimes', 'nullable', 'string', 'max:500'],
         ];

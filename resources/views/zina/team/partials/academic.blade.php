@@ -1,5 +1,6 @@
-{{-- Academic team (TEAM-1–11). --}}
+{{-- Academic team (FR-35–45). --}}
 @php
+    $professor = $team['professor'];
     $forming = $team['phase'] === 'forming';
     $fillsTeam = $team['member_count'] + 1 >= $team['capacity'];
     $leaveOpen = $confirm === 'leave-dialog' || $errors->has('reason');
@@ -19,7 +20,7 @@
     <div class="as-head-actions">
         @if ($team['leave'])
             <x-badge tone="review">Leave request pending</x-badge>
-        @else
+        @elseif ($team['has_team'])
             <a class="ms-button ms-button--danger" href="{{ request()->fullUrlWithQuery(['confirm' => 'leave-dialog']) }}#leave-dialog" data-as-dialog-open="leave-dialog">Request to leave team</a>
         @endif
     </div>
@@ -29,11 +30,11 @@
 
 @if ($forming)
     <x-alert tone="info" title="Team formation is open until {{ $team['deadline_label'] }}.">
-        <p>This is Team 1 as it was on {{ $team['clock'] }}. Send, accept and withdraw requests until the deadline. Changes here stay in this preview and don’t change today’s locked team.</p>
+        <p>Send, accept and withdraw requests until the deadline. Anyone still without a team then is placed by {{ $professor }}.</p>
     </x-alert>
 @else
     <x-alert tone="info" title="Teams are locked.">
-        <p>Formation closed on {{ $team['deadline_label'] }}. Requests that were still pending were cancelled automatically, and changes now go through Professor Lee.</p>
+        <p>Formation closed on {{ $team['deadline_label'] }}. Requests that were still pending were cancelled automatically, and changes now go through {{ $professor }}.</p>
     </x-alert>
 @endif
 
@@ -53,9 +54,9 @@
         <dt>Team leader</dt>
         <dd>
             @if ($team['leader'])
-                <strong>{{ $team['leader']['name'] }}</strong><small>Assigned by Professor Lee · no voting</small>
+                <strong>{{ $team['leader']['name'] }}</strong><small>Assigned by {{ $team['leader_assigned_by'] }} · no voting</small>
             @else
-                <strong>Not assigned yet</strong><small>Professor Lee assigns a leader after teams lock.</small>
+                <strong>Not assigned yet</strong><small>{{ $professor }} assigns a leader after teams lock.</small>
             @endif
         </dd>
     </div>
@@ -75,7 +76,7 @@
                     @include('zina.partials.avatar', ['name' => $member['name'], 'index' => $member['avatar']])
                     <div>
                         <strong>{{ $member['name'] }}@if ($member['is_viewer'])<span class="st-you"> (you)</span>@endif</strong>
-                        <small>{{ $member['is_leader'] ? 'Assigned by Professor Lee' : 'Member' }}</small>
+                        <small>{{ $member['is_leader'] ? 'Assigned by '.$team['leader_assigned_by'] : 'Member' }}</small>
                     </div>
                     @if ($member['is_leader'])<x-badge tone="warning">★ Leader</x-badge>@endif
                 </li>
@@ -84,7 +85,7 @@
 
         @if ($team['leave'])
             <div class="st-leave" aria-labelledby="st-leave-title">
-                <h3 id="st-leave-title">Your leave request is waiting for Professor Lee</h3>
+                <h3 id="st-leave-title">Your leave request is waiting for {{ $professor }}</h3>
                 <p>Sent {{ $team['leave']['when'] }}. You stay on {{ $project['team'] }} and keep working until it’s approved.</p>
                 <blockquote>“{{ $team['leave']['reason'] }}”</blockquote>
                 <form method="POST" action="{{ route('student.team.withdraw-leave', $project['id']) }}">
@@ -106,7 +107,7 @@
         <h3 class="st-subhead">Requests to join {{ $project['team'] }}</h3>
         <ul class="as-rows st-requests">
             @forelse ($team['incoming'] as $request)
-                @php($person = app(\App\Support\ZinaDemoData::class)->classmate($request['student']))
+                @php($person = $request['person'])
                 <li>
                     @include('zina.partials.avatar', ['name' => $person['name'], 'index' => $person['avatar']])
                     <div><strong>{{ $person['name'] }}</strong><small>Asked to join · {{ $request['sent'] }}</small></div>
@@ -151,7 +152,7 @@
         <h3 class="st-subhead">Requests you sent</h3>
         <ul class="as-rows st-requests">
             @foreach ($team['outgoing'] as $request)
-                @php($person = app(\App\Support\ZinaDemoData::class)->classmate($request['student']))
+                @php($person = $request['person'])
                 <li>
                     @include('zina.partials.avatar', ['name' => $person['name'], 'index' => $person['avatar']])
                     <div><strong>{{ $person['name'] }}</strong><small>Invited to {{ $project['team'] }} · {{ $request['sent'] }}</small></div>
@@ -171,8 +172,8 @@
             <form method="POST" action="{{ route('student.team.send', $project['id']) }}" class="st-send">
                 @csrf
                 <x-select id="st-student" name="student" label="Send a request" placeholder="Choose a classmate"
-                    :options="array_combine($team['classmates'], $team['classmates'])" :selected="old('student')"
-                    :help="$team['is_full'] ? 'Team 1 is full.' : ($team['max_pending'] - $team['pending_outgoing']).' of '.$team['max_pending'].' requests left. Only classmates without a team are listed.'" />
+                    :options="$team['classmates']" :selected="old('student')"
+                    :help="$team['is_full'] ? $project['team'].' is full.' : ($team['max_pending'] - $team['pending_outgoing']).' of '.$team['max_pending'].' requests left. Only classmates without a team are listed.'" />
                 <x-button type="submit" variant="secondary">Send request</x-button>
             </form>
         @else
@@ -181,16 +182,16 @@
     </section>
 </div>
 
-@unless ($team['leave'])
+@if (! $team['leave'] && $team['has_team'])
     <x-zina.dialog id="leave-dialog" title="Request to leave {{ $project['team'] }}?" :open="$leaveOpen">
-        <p>Students can’t leave a team on their own. Professor Lee gets your request and decides. Until then you stay on {{ $project['team'] }}, and your tasks stay assigned to you.</p>
+        <p>Students can’t leave a team on their own. {{ $professor }} gets your request and decides. Until then you stay on {{ $project['team'] }}, and your tasks stay assigned to you.</p>
         <form method="POST" action="{{ route('student.team.leave', $project['id']) }}" class="as-form">
             @csrf
-            <x-textarea id="st-reason" name="reason" label="Why do you want to leave?" rows="4" :value="old('reason')" help="Professor Lee sees this. At least 10 characters." required />
+            <x-textarea id="st-reason" name="reason" label="Why do you want to leave?" rows="4" :value="old('reason')" :help="$professor.' sees this. At least 10 characters.'" required />
             <div class="as-dialog-actions">
                 <a class="ms-button" href="{{ request()->fullUrlWithoutQuery(['confirm']) }}" data-as-dialog-close>Cancel</a>
                 <x-button type="submit" variant="danger">Send leave request</x-button>
             </div>
         </form>
     </x-zina.dialog>
-@endunless
+@endif

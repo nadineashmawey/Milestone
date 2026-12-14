@@ -156,7 +156,7 @@
                                             <span class="sd-task-project">{{ $task['project']['title'] }}</span>
                                             @include('zina.partials.project-type', ['type' => $task['project']['type']])
                                         </td>
-                                        <td data-label="Due"><time datetime="{{ $task['due']->toIso8601String() }}">{{ $task['when'] }}</time></td>
+                                        <td data-label="Due">@if ($task['due'])<time datetime="{{ $task['due']->toIso8601String() }}">{{ $task['when'] }}</time>@else{{ $task['when'] }}@endif</td>
                                         <td data-label="Priority"><x-badge :tone="$task['priority_tone']">{{ $task['priority'] }}</x-badge></td>
                                         <td class="sd-task-go"><a href="{{ $task['href'] }}" class="as-text-link" tabindex="-1" aria-hidden="true">@include('public.partials.icon', ['name' => 'arrow', 'size' => 16])</a></td>
                                     </tr>

@@ -2,32 +2,33 @@
 
 namespace App\Http\Controllers;
 
+use App\Services\ProfessorDashboard;
 use App\Support\CurrentUser;
-use App\Support\ProfessorProjects;
 use App\Support\ZinaDemoData;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class ProfessorDashboardController extends Controller
 {
-    public function show(Request $request, ZinaDemoData $demo, ProfessorProjects $projects): View
+    public function show(Request $request, ZinaDemoData $demo, ProfessorDashboard $dashboard): View|RedirectResponse
     {
-        $state = $demo->state($request);
         $professor = CurrentUser::get();
-        $dashboard = $demo->professorDashboard(
-            empty: $state === 'empty',
-            live: $professor ? $projects->dashboard($professor) : null,
-            name: $professor?->name,
-        );
+        if (! $professor) {
+            return redirect()->guest(route('login'));
+        }
+
+        $state = $demo->state($request);
+        $data = $dashboard->build($professor, empty: $state === 'empty');
 
         // A professor with no active projects starts on the empty state.
-        if ($state === 'populated' && $dashboard['projects'] === []) {
+        if ($state === 'populated' && $data['projects'] === []) {
             $state = 'empty';
         }
 
         return view('zina.professor-dashboard.show', [
             'state' => $state,
-            'dashboard' => $dashboard,
+            'dashboard' => $data,
         ]);
     }
 }

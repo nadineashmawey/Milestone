@@ -77,14 +77,14 @@
                 <section aria-labelledby="pd-projects-title">
                     <div class="pd-section-head">
                         <h2 id="pd-projects-title">Active projects</h2>
-                        <p class="as-meta">Risk values are simulated and never decide a grade.</p>
+                        <p class="as-meta">Risk estimates never decide a grade.</p>
                     </div>
                     <ul class="pd-projects">
                         @foreach ($d['projects'] as $project)
                             <li class="pd-project">
                                 <div class="as-badges">
                                     @include('zina.partials.project-type', ['type' => $project['type']])
-                                    <x-badge :tone="$project['risk_tone']">{{ $project['risk'] }} risk · Simulated</x-badge>
+                                    <x-badge :tone="$project['risk_tone']">{{ $project['risk'] === 'Not enough data' ? 'Risk: not enough data' : $project['risk'].' risk' }}</x-badge>
                                     @if ($project['extended'])<x-badge tone="review">{{ $project['extended'] }}</x-badge>@endif
                                 </div>
                                 <h3>{{ $project['title'] }}</h3>

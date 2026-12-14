@@ -10,7 +10,9 @@
     @php
         $project = $timeline['project'];
         $canSubmit = $timeline['can_submit'];
-        $leaderName = $timeline['leader']['name'];
+        $leaderName = $timeline['leader']['name'] ?? 'your team leader';
+        $refusal = $timeline['submit_refusal'] ?? null;
+        $reviewers = $project['ta'] ? $project['professor'].' and '.$project['ta'] : ($project['professor'] ?? 'your professor');
         $statuses = \App\Support\ZinaDemoData::SUBMISSION_STATUSES;
     @endphp
     <div class="as-page ml">
@@ -38,9 +40,11 @@
                     <span class="as-empty-icon" aria-hidden="true">@include('public.partials.icon', ['name' => 'lock', 'size' => 24])</span>
                     <h2 id="ml-independent-title">Independent projects don’t have milestone submissions.</h2>
                     <p>{{ $project['title'] }} is student-led, so there’s no professor review or grade. Track your own checkpoints as tasks instead.</p>
-                    <div class="as-empty-actions">
-                        <x-button :href="route('student.milestones.index', 'software-engineering-capstone')">Go to Capstone milestones</x-button>
-                    </div>
+                    @if ($academicHref ?? null)
+                        <div class="as-empty-actions">
+                            <x-button :href="$academicHref">Go to your course milestones</x-button>
+                        </div>
+                    @endif
                 </section>
             @elseif (! count($timeline['milestones']))
                 <section class="as-empty" aria-labelledby="ml-empty-title">
@@ -60,11 +64,11 @@
 
                             <article class="as-panel ml-card">
                                 @if ($milestone['state'] === 'graded')
-                                    {{-- M1: graded and locked --}}
+                                    {{-- Graded and locked --}}
                                     <div class="ml-card-head">
                                         <div>
                                             <div class="as-badges"><x-badge tone="success">Graded · locked</x-badge></div>
-                                            <h2 id="ml-m1-title">{{ $milestone['code'] }} · {{ $milestone['title'] }}</h2>
+                                            <h2 id="ml-{{ strtolower($milestone['code']) }}-title">{{ $milestone['code'] }} · {{ $milestone['title'] }}</h2>
                                             <p class="as-meta">Due {{ $milestone['due_label'] }}</p>
                                         </div>
                                         <p class="ml-grade"><span class="ml-grade-score"><strong>{{ $milestone['grade']['score'] }}</strong> / {{ $milestone['grade']['out_of'] }}</span><small>{{ $milestone['grade']['released'] }}</small></p>
@@ -85,22 +89,26 @@
                                     @include('zina.milestones.partials.versions', ['versions' => $milestone['versions'], 'code' => $milestone['code']])
 
                                 @elseif ($milestone['state'] === 'active')
-                                    {{-- M2: the active milestone --}}
+                                    {{-- The active milestone --}}
                                     <div class="ml-card-head">
                                         <div>
                                             <div class="as-badges">
                                                 <x-badge :tone="$milestone['status'] === 'Needs resubmission' ? 'review' : 'info'">{{ $milestone['status'] }}</x-badge>
                                                 <x-badge tone="info">Active milestone</x-badge>
                                             </div>
-                                            <h2 id="ml-m2-title">{{ $milestone['code'] }} · {{ $milestone['title'] }}</h2>
+                                            <h2 id="ml-{{ strtolower($milestone['code']) }}-title">{{ $milestone['code'] }} · {{ $milestone['title'] }}</h2>
                                             <p class="as-meta">Due <time datetime="{{ $milestone['due']->toIso8601String() }}">{{ $milestone['due_label'] }}</time></p>
                                         </div>
-                                        <p class="ml-countdown ml-countdown--{{ $milestone['countdown']['tone'] }}">
-                                            <strong>{{ $milestone['countdown']['days'] }}</strong>
-                                            <span>{{ $milestone['countdown']['days'] === 1 ? 'day left' : 'days left' }}</span>
-                                        </p>
+                                        @if ($milestone['countdown']['overdue'])
+                                            <p class="ml-countdown ml-countdown--danger"><strong>{{ abs($milestone['countdown']['days']) }}</strong><span>{{ abs($milestone['countdown']['days']) === 1 ? 'day overdue' : 'days overdue' }}</span></p>
+                                        @else
+                                            <p class="ml-countdown ml-countdown--{{ $milestone['countdown']['tone'] }}">
+                                                <strong>{{ $milestone['countdown']['days'] }}</strong>
+                                                <span>{{ $milestone['countdown']['days'] === 1 ? 'day left' : 'days left' }}</span>
+                                            </p>
+                                        @endif
                                     </div>
-                                    <p class="ml-description">{{ $milestone['description'] }}</p>
+                                    @if ($milestone['description'])<p class="ml-description">{{ $milestone['description'] }}</p>@endif
 
                                     <h3 class="ml-subhead" id="ml-status-title">Submission status</h3>
                                     <ol class="ml-status" aria-labelledby="ml-status-title">
@@ -126,7 +134,7 @@
                                             @php($receipt = session('submission_receipt'))
                                             <div id="receipt" tabindex="-1">
                                                 <x-alert tone="success" title="Version {{ $receipt['number'] }} received">
-                                                    <p>Submitted by {{ $receipt['submitter'] }} on {{ $receipt['when'] }} and sent to {{ $project['professor'] }} and {{ $project['ta'] }} for review. Every earlier version is kept.@if ($receipt['late']) It’s marked Late, with no automatic penalty.@endif</p>
+                                                    <p>Submitted by {{ $receipt['submitter'] }} on {{ $receipt['when'] }} and sent to {{ $reviewers }} for review. Every earlier version is kept.@if ($receipt['late']) It’s marked Late, with no automatic penalty.@endif</p>
                                                 </x-alert>
                                             </div>
                                         @endif
@@ -145,14 +153,14 @@
                                                     <li>@include('public.partials.icon', ['name' => 'check', 'size' => 16]) {{ $item }}</li>
                                                 @endforeach
                                             </ul>
-                                            <p class="as-restriction">@include('public.partials.icon', ['name' => 'lock', 'size' => 18]) <span><strong>Only your team leader, {{ $leaderName }}, can submit.</strong> You can see every requirement and all feedback here. Share your files with {{ $timeline['leader']['first'] }} in the project chat.</span></p>
+                                            <p class="as-restriction">@include('public.partials.icon', ['name' => 'lock', 'size' => 18]) <span><strong>{{ $refusal }}</strong>@if ($timeline['leader'] && str_starts_with((string) $refusal, 'Only your team leader')) You can see every requirement and all feedback here. Share your files with {{ $timeline['leader']['first'] }} in the project chat.@endif</span></p>
                                         @elseif ($milestone['draft'])
                                             {{-- Confirm step --}}
-                                            @php($next = $milestone['versions'][0]['number'] + 1)
+                                            @php($next = ($milestone['versions'][0]['number'] ?? 0) + 1)
                                             <div class="ml-confirm" id="confirm" tabindex="-1">
                                                 @if (session('submission_failed'))
                                                     <x-alert tone="error" title="We couldn’t store version {{ $next }}.">
-                                                        <p>Nothing was submitted, and version {{ $next - 1 }} is still the current one. Your draft is kept below, so you can retry now.</p>
+                                                        <p>Nothing was submitted@if ($next > 1), and version {{ $next - 1 }} is still the current one@endif. Your draft is kept below, so you can retry now.</p>
                                                     </x-alert>
                                                 @endif
                                                 <h4>Review version {{ $next }} before you submit</h4>
@@ -160,21 +168,23 @@
                                                     @foreach ($milestone['draft']['files'] as $file)
                                                         <li><span class="ml-deliverable-icon is-ready" aria-hidden="true">@include('public.partials.icon', ['name' => 'file', 'size' => 18])</span><span><strong>{{ $file['label'] }}</strong><small>{{ $file['name'] }} · {{ $file['size'] }}</small></span><x-badge tone="success">Ready</x-badge></li>
                                                     @endforeach
-                                                    <li><span class="ml-deliverable-icon is-ready" aria-hidden="true">@include('public.partials.icon', ['name' => 'link', 'size' => 18])</span><span><strong>GitHub repository</strong><small class="ml-break">{{ $milestone['draft']['link'] }}</small></span><x-badge tone="success">Ready</x-badge></li>
+                                                    @foreach ($milestone['draft']['links'] as $link)
+                                                        <li><span class="ml-deliverable-icon is-ready" aria-hidden="true">@include('public.partials.icon', ['name' => 'link', 'size' => 18])</span><span><strong>{{ $link['label'] }}</strong><small class="ml-break">{{ $link['url'] }}</small></span><x-badge tone="success">Ready</x-badge></li>
+                                                    @endforeach
                                                 </ul>
-                                                <p class="as-note">Submitting sends version {{ $next }} to {{ $project['professor'] }} and {{ $project['ta'] }}. You can still resubmit until the deadline. Prototype: only file names and sizes are kept, for this session.</p>
-                                                <form method="POST" action="{{ route('student.milestones.submit', [$project['id'], 'm2']) }}" class="ml-confirm-form">
+                                                <p class="as-note">Submitting sends version {{ $next }} to {{ $reviewers }}. You can still resubmit until the deadline. Your files are already stored; submitting checks them and records the version.</p>
+                                                <form method="POST" action="{{ route('student.milestones.submit', [$project['id'], $milestone['key']]) }}" class="ml-confirm-form">
                                                     @csrf
                                                     @if ($simulateFailures)
-                                                        <label class="as-check ml-simulate"><input type="checkbox" name="simulate_failure" value="1" @checked(session('submission_failed'))> <span>Prototype: simulate a storage failure on submit</span></label>
+                                                        <label class="as-check ml-simulate"><input type="checkbox" name="simulate_failure" value="1" @checked(session('submission_failed'))> <span>Dev only: simulate a storage failure on submit</span></label>
                                                     @endif
                                                     <div class="ml-confirm-actions">
                                                         <x-button type="submit" data-as-busy="Submitting…">
-                                                            @if (session('submission_failed'))@include('public.partials.icon', ['name' => 'refresh', 'size' => 18]) Retry submission @else Submit version {{ $next }} to {{ $project['professor'] }} @endif
+                                                            @if (session('submission_failed'))@include('public.partials.icon', ['name' => 'refresh', 'size' => 18]) Retry submission @else Submit version {{ $next }} to {{ $project['professor'] ?? 'your professor' }} @endif
                                                         </x-button>
                                                     </div>
                                                 </form>
-                                                <form method="POST" action="{{ route('student.milestones.discard', [$project['id'], 'm2']) }}">
+                                                <form method="POST" action="{{ route('student.milestones.discard', [$project['id'], $milestone['key']]) }}">
                                                     @csrf
                                                     <x-button type="submit" variant="ghost" size="small">Change the files</x-button>
                                                 </form>
@@ -186,7 +196,7 @@
                                                     <p>Files can’t be kept after an error, so choose them again.</p>
                                                 </x-alert>
                                             @endif
-                                            <form method="POST" action="{{ route('student.milestones.draft', [$project['id'], 'm2']) }}" enctype="multipart/form-data" class="as-form ml-form" novalidate>
+                                            <form method="POST" action="{{ route('student.milestones.draft', [$project['id'], $milestone['key']]) }}" enctype="multipart/form-data" class="as-form ml-form" novalidate>
                                                 @csrf
                                                 @foreach ($milestone['deliverables'] as $field => $deliverable)
                                                     @if ($deliverable['kind'] === 'file')
@@ -198,7 +208,7 @@
                                                             <small id="ml-{{ $field }}-message" class="{{ $message ? 'ms-field__error' : 'ms-field__help' }}">{{ $message ?: $deliverable['help'] }}</small>
                                                         </div>
                                                     @else
-                                                        <x-input id="ml-{{ $field }}" :name="$field" type="url" inputmode="url" :label="$deliverable['label'].' (required)'" :help="$deliverable['help']" :value="old($field, $milestone['versions'][0]['link'])" required />
+                                                        <x-input id="ml-{{ $field }}" :name="$field" type="url" inputmode="url" :label="$deliverable['label'].' (required)'" :help="$deliverable['help']" :value="old($field, collect($milestone['versions'][0]['links'] ?? [])->firstWhere('label', $deliverable['label'])['url'] ?? '')" required />
                                                     @endif
                                                 @endforeach
 
@@ -221,11 +231,11 @@
                                     @include('zina.milestones.partials.versions', ['versions' => $milestone['versions'], 'code' => $milestone['code'], 'open' => true])
 
                                 @else
-                                    {{-- M3: locked --}}
+                                    {{-- Locked until the one before it is graded --}}
                                     <div class="ml-card-head">
                                         <div>
                                             <div class="as-badges"><x-badge tone="warning">Locked</x-badge><x-badge>{{ $milestone['status'] }}</x-badge></div>
-                                            <h2 id="ml-m3-title">{{ $milestone['code'] }} · {{ $milestone['title'] }}</h2>
+                                            <h2 id="ml-{{ strtolower($milestone['code']) }}-title">{{ $milestone['code'] }} · {{ $milestone['title'] }}</h2>
                                             <p class="as-meta">{{ $milestone['lock_reason'] }} Due {{ $milestone['due_label'] }}.</p>
                                         </div>
                                     </div>

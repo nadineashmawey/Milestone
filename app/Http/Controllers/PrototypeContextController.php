@@ -16,7 +16,7 @@ class PrototypeContextController extends Controller
      */
     public function update(UpdatePrototypeContextRequest $request, ZinaDemoData $demo): RedirectResponse
     {
-        $demo->updateContext($request->safe()->only(['viewer', 'phase', 'role']));
+        $demo->updateContext($request->safe()->only(['role']));
 
         // A new role starts on its own dashboard: the page you were on belongs to the old role.
         if ($request->has('role')) {
