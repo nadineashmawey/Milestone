@@ -110,21 +110,29 @@ function initScrolled(navbar) {
     window.addEventListener('scroll', update, { passive: true });
 }
 
-// Dark mode, remembered in localStorage. The navbar applies the saved theme before the page paints.
+// Dark mode. partials/theme-init.blade.php has already set the mode before the first paint; this keeps the toggles,
+// <html class="dark" data-theme> and localStorage in step. With no saved choice, the system setting is followed live.
 function initTheme() {
-    const buttons = [...document.querySelectorAll('[data-navbar-theme]')];
-    if (!buttons.length) return;
     const root = document.documentElement;
-    const sync = () => buttons.forEach((button) => button.setAttribute('aria-pressed', String(root.dataset.theme === 'dark')));
+    const buttons = [...document.querySelectorAll('[data-navbar-theme]')];
+    const media = window.matchMedia?.('(prefers-color-scheme: dark)');
+    const saved = () => { try { return localStorage.getItem('milestone-theme'); } catch { return null; } };
+    const apply = (dark) => {
+        root.classList.toggle('dark', dark);
+        root.dataset.theme = dark ? 'dark' : 'light';
+        buttons.forEach((button) => {
+            button.setAttribute('aria-pressed', String(dark));
+            button.title = dark ? 'Dark mode is on' : 'Dark mode is off';
+        });
+    };
 
     buttons.forEach((button) => button.addEventListener('click', () => {
         const dark = root.dataset.theme !== 'dark';
-        if (dark) root.dataset.theme = 'dark';
-        else delete root.dataset.theme;
         try { localStorage.setItem('milestone-theme', dark ? 'dark' : 'light'); } catch { /* Private mode: the choice lasts for this page only. */ }
-        sync();
+        apply(dark);
     }));
-    sync();
+    media?.addEventListener?.('change', (event) => { if (!saved()) apply(event.matches); });
+    apply(root.dataset.theme === 'dark');
 }
 
 // Notifications preview in the bell dropdown (Raghad's data and read state, shared with the Notifications page).
@@ -138,10 +146,9 @@ function initNotifications() {
         try { return JSON.parse(localStorage.getItem(notificationStorageKey) || '{}'); }
         catch { return {}; }
     };
+    // The navbar's one current role, from the server. Never the address bar or what another page remembered.
     const currentRole = () => {
-        const params = new URLSearchParams(window.location.search);
-        const selectedRole = document.querySelector('#notification-role')?.value;
-        const role = selectedRole || params.get('role') || toggle.dataset.notificationsRole || readStore().activeRole || 'student';
+        const role = toggle.dataset.notificationsRole;
         return previewNotifications[role] ? role : 'student';
     };
     const renderPreview = () => {
@@ -154,13 +161,13 @@ function initNotifications() {
         toggle.classList.toggle('has-unread', unread > 0);
         const viewAll = popover.querySelector('[data-notifications-view-all]');
         const base = viewAll?.href.split('?')[0];
-        if (viewAll) viewAll.href = `${base}?role=${encodeURIComponent(role)}&showNotifications=1`;
+        if (viewAll) viewAll.href = `${base}?showNotifications=1`;
         preview.replaceChildren();
         items.slice(0, 3).forEach((item) => {
             const link = document.createElement(base ? 'a' : 'div');
             const isRead = roleState.read?.[item.id] === true;
             link.className = `ms-notification-preview__item${isRead ? ' is-read' : ''}`;
-            if (base) link.href = `${base}?role=${encodeURIComponent(role)}&notification=${encodeURIComponent(item.id)}`;
+            if (base) link.href = `${base}?notification=${encodeURIComponent(item.id)}`;
             link.innerHTML = '<span class="ms-notification-preview__dot" aria-hidden="true"></span><span><strong></strong><small></small></span>';
             link.querySelector('strong').textContent = item.title;
             link.querySelector('small').textContent = item.time;
