@@ -40,6 +40,7 @@ class AdminDemoStateController extends Controller
                 'snapshot' => ['required', 'array'],
                 'snapshot.semestersHtml' => ['required', 'string', 'max:100000'],
                 'snapshot.coursesHtml' => ['required', 'string', 'max:100000'],
+                'snapshot.catalogHtml' => ['required', 'string', 'max:100000'],
                 'snapshot.courseCount' => ['required', 'integer', 'min:0', 'max:500'],
                 'snapshot.studentCount' => ['required', 'integer', 'min:0', 'max:100000'],
             ],

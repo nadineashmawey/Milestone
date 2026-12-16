@@ -4,6 +4,11 @@ const tabs = $$('[data-course-tab]');
 let activeSemesterCard = null;
 let activeCourseButton = null;
 let pendingConfirmation = null;
+let activeCatalogRow = null;
+
+function catalogCourses() {
+    return $$('[data-catalog-row]').map((row) => ({code: row.dataset.code, name: row.dataset.name, professor: row.dataset.professor, tas: row.dataset.tas || '', enrollment: Number(row.dataset.enrollment || 0), capacity: Number(row.dataset.capacity), projects: Number(row.dataset.projects || 0), allowance: Number(row.dataset.allowance || 0)}));
+}
 
 function escapeHtml(value) {
     const node = document.createElement('span');
@@ -82,6 +87,7 @@ async function persistAcademic(audit) {
     const snapshot = {
         semestersHtml: $('#semestersPanel').innerHTML,
         coursesHtml: $('#coursesTable tbody').innerHTML,
+        catalogHtml: $('#catalogTable tbody').innerHTML,
         courseCount: courseButtons.filter((button) => button.closest('tr').dataset.archived !== 'true').length,
         studentCount: courseButtons.reduce((sum, button) => sum + Number(button.dataset.students || 0), 0),
     };
@@ -189,6 +195,8 @@ function bindCourseButton(button) {
     button.onclick = () => {
         activeCourseButton = button;
         $('#courseDrawerTitle').textContent = `Manage ${button.dataset.code}`;
+        $('#courseCatalogField').hidden = true;
+        $('#saveCourse').textContent = 'Save course';
         $('#courseCode').value = button.dataset.code;
         $('#courseCode').readOnly = true;
         $('#courseName').value = button.dataset.name;
@@ -210,7 +218,9 @@ function bindDynamicContent() {
     $$('.semester-card').forEach(normalizeSemesterCard);
     $$('[data-manage]').forEach(bindSemesterButton);
     $$('[data-manage-course]').forEach(bindCourseButton);
+    $$('[data-manage-catalog]').forEach(bindCatalogButton);
     updateSemesterOptions();
+    updateCatalogAssignmentCounts();
     updateSummary();
     filterSemesters();
     filterCourses();
@@ -222,6 +232,7 @@ async function restoreAcademic() {
         const payload = await response.json();
         if (payload.snapshot?.semestersHtml) $('#semestersPanel').innerHTML = payload.snapshot.semestersHtml;
         if (payload.snapshot?.coursesHtml) $('#coursesTable tbody').innerHTML = payload.snapshot.coursesHtml;
+        if (payload.snapshot?.catalogHtml) $('#catalogTable tbody').innerHTML = payload.snapshot.catalogHtml;
     } catch (_) {}
     bindDynamicContent();
 }
@@ -267,13 +278,205 @@ function closeCourseDrawer() {
 function startAddingCourse(semesterName = '') {
     activeCourseButton = null;
     $('#courseForm').reset();
-    $('#courseDrawerTitle').textContent = 'Add course';
-    $('#courseCode').readOnly = false;
+    $('#courseDrawerTitle').textContent = 'Assign existing course';
+    $('#courseCatalogField').hidden = false;
+    $('#saveCourse').textContent = 'Assign course';
+    $('#courseCode').readOnly = true;
     $('#archiveCourse').hidden = true;
     $('#courseCapacity').value = 30;
     openCourseDrawer();
     if (semesterName && $$('option', $('#courseSemester')).some((option) => option.value === semesterName)) $('#courseSemester').value = semesterName;
+    updateAvailableCatalog();
 }
+
+function updateAvailableCatalog() {
+    const semester = $('#courseSemester').value;
+    const assignedCodes = new Set($$('[data-manage-course]').filter((button) => button.closest('tr').dataset.archived !== 'true' && button.dataset.semester === semester).map((button) => button.dataset.code));
+    const selected = $('#courseCatalog').value;
+    $('#courseCatalog').innerHTML = '<option value="">Choose an existing course</option>';
+    catalogCourses().filter((course) => !assignedCodes.has(course.code)).forEach((course) => $('#courseCatalog').add(new Option(`${course.code} — ${course.name}`, course.code)));
+    if ($$('option', $('#courseCatalog')).some((option) => option.value === selected)) $('#courseCatalog').value = selected;
+}
+
+$('#courseCatalog').onchange = () => {
+    const course = catalogCourses().find((item) => item.code === $('#courseCatalog').value);
+    $('#courseCatalogError').hidden = Boolean(course);
+    if (!course) { $('#courseCode').value = ''; $('#courseName').value = ''; $('#assignmentCourseSummary').textContent = 'Choose a catalog course to see all saved information.'; return; }
+    $('#courseCode').value = course.code;
+    $('#courseName').value = course.name;
+    $('#courseStudents').value = course.enrollment;
+    $('#courseCapacity').value = course.capacity;
+    $('#courseProjects').value = course.projects;
+    $('#courseAllowance').value = course.allowance;
+    const professors = course.professor.split(',').map((value) => value.trim());
+    $$('#courseProfessor option').forEach((option) => (option.selected = professors.includes(option.value)));
+    const tas = course.tas.split(',').map((value) => value.trim()).filter(Boolean);
+    $$('#courseTas option').forEach((option) => (option.selected = tas.includes(option.value)));
+    $('#assignmentCourseSummary').textContent = `${course.code} · ${course.name} · ${course.professor} · ${course.tas || 'No TAs'} · ${course.enrollment}/${course.capacity} students · ${course.projects} projects · allowance ${course.allowance}`;
+};
+
+$('#courseSemester').onchange = () => {
+    if (!activeCourseButton) {
+        $('#courseCatalog').value = '';
+        $('#courseCode').value = '';
+        $('#courseName').value = '';
+        updateAvailableCatalog();
+    }
+};
+
+function updateCatalogAssignmentCounts() {
+    $$('[data-catalog-row]').forEach((row) => {
+        const count = $$('[data-manage-course]').filter((button) => button.dataset.code === row.dataset.code && button.closest('tr').dataset.archived !== 'true').length;
+        $('[data-assignment-count]', row).textContent = `${count} semester${count === 1 ? '' : 's'}`;
+    });
+    $('#catalogCountCopy').textContent = `${$$('[data-catalog-row]').length} reusable course${$$('[data-catalog-row]').length === 1 ? '' : 's'}`;
+}
+
+function filterCatalog() {
+    const term = $('#catalogSearch').value.trim().toLowerCase();
+    let visible = 0;
+    $$('[data-catalog-row]').forEach((row) => {
+        const shown = !term || `${row.dataset.code} ${row.dataset.name}`.toLowerCase().includes(term);
+        row.hidden = !shown;
+        if (shown) visible++;
+    });
+    $('#catalogTable').hidden = visible === 0;
+    $('#catalogEmptyState').hidden = visible > 0;
+}
+
+function openCatalogDrawer(row = null) {
+    activeCatalogRow = row;
+    $('#catalogForm').reset();
+    $$('.error', $('#catalogForm')).forEach((error) => (error.hidden = true));
+    $('#catalogDrawerTitle').textContent = row ? `Manage ${row.dataset.code}` : 'Add course to catalog';
+    $('#saveCatalogCourse').textContent = row ? 'Save course' : 'Add course';
+    $('#catalogCode').readOnly = Boolean(row);
+    if (row) {
+        $('#catalogCode').value = row.dataset.code;
+        $('#catalogName').value = row.dataset.name;
+        const professors = row.dataset.professor.split(',').map((value) => value.trim());
+        $$('#catalogProfessor input[type="checkbox"]').forEach((option) => (option.checked = professors.includes(option.value)));
+        const tas = (row.dataset.tas || '').split(',').map((value) => value.trim()).filter(Boolean);
+        $$('#catalogTas option').forEach((option) => (option.selected = tas.includes(option.value)));
+        $('#catalogEnrollment').value = row.dataset.enrollment || 0;
+        $('#catalogCapacity').value = row.dataset.capacity;
+        $('#catalogProjects').value = row.dataset.projects || 0;
+        $('#catalogAllowance').value = row.dataset.allowance || 0;
+    }
+    updateProfessorPicker();
+    $('#catalogDrawer').classList.add('open');
+    $('#catalogDrawer').setAttribute('aria-hidden', 'false');
+    $('#catalogOverlay').hidden = false;
+    (row ? $('#catalogName') : $('#catalogCode')).focus();
+}
+
+function closeCatalogDrawer() {
+    closeProfessorPicker();
+    $('#catalogDrawer').classList.remove('open');
+    $('#catalogDrawer').setAttribute('aria-hidden', 'true');
+    $('#catalogOverlay').hidden = true;
+    activeCatalogRow = null;
+}
+
+function bindCatalogButton(button) {
+    button.onclick = () => openCatalogDrawer(button.closest('[data-catalog-row]'));
+}
+
+$('#catalogForm').onsubmit = (event) => {
+    event.preventDefault();
+    const code = $('#catalogCode').value.trim().toUpperCase().replace(/\s+/g, ' ');
+    const name = $('#catalogName').value.trim();
+    const professors = $$('#catalogProfessor input[type="checkbox"]:checked').map((option) => option.value);
+    const professor = professors.join(', ');
+    const tas = $$('#catalogTas option:checked').map((option) => option.value).join(', ');
+    const enrollment = Number($('#catalogEnrollment').value || 0);
+    const capacity = Number($('#catalogCapacity').value);
+    const projects = Number($('#catalogProjects').value || 0);
+    const allowance = Number($('#catalogAllowance').value);
+    const duplicate = $$('[data-catalog-row]').some((row) => row !== activeCatalogRow && row.dataset.code.toLowerCase() === code.toLowerCase());
+    const errors = [[!/^([A-Z]{2,4})\s\d{3}$/.test(code), $('#catalogCodeError'), 'Use a code such as CS 420.'], [duplicate, $('#catalogCodeError'), 'This course code already exists in the catalog.'], [!name, $('#catalogNameError'), 'Enter the course name.'], [professors.length < 1 || professors.length > 3, $('#catalogProfessorError'), professors.length > 3 ? 'Choose no more than three professors.' : 'Choose at least one professor.'], [!Number.isInteger(capacity) || capacity < 1 || enrollment > capacity, $('#catalogCapacityError'), enrollment > capacity ? 'Capacity cannot be less than enrollment.' : 'Enter a valid capacity.'], [!Number.isInteger(allowance) || allowance < 0 || allowance > 3, $('#catalogAllowanceError'), 'Project allowance must be between zero and three.']];
+    $$('.error', $('#catalogForm')).forEach((error) => (error.hidden = true));
+    errors.forEach(([bad, error, message]) => { if (bad) { error.textContent = message; error.hidden = false; } });
+    if (errors.some(([bad]) => bad)) return;
+    const adding = !activeCatalogRow;
+    if (adding) {
+        activeCatalogRow = document.createElement('tr');
+        activeCatalogRow.dataset.catalogRow = '';
+        activeCatalogRow.innerHTML = '<td><strong></strong><br><small></small></td><td></td><td></td><td data-assignment-count>0 semesters</td><td><button type="button" data-manage-catalog>Manage</button></td>';
+        $('#catalogTable tbody').append(activeCatalogRow);
+    }
+    Object.assign(activeCatalogRow.dataset, {code, name, professor, tas, enrollment, capacity, projects, allowance});
+    $('td:nth-child(1) strong', activeCatalogRow).textContent = code;
+    $('td:nth-child(1) small', activeCatalogRow).textContent = name;
+    activeCatalogRow.children[1].textContent = professor;
+    activeCatalogRow.children[2].textContent = capacity;
+    $$('[data-manage-course]').filter((button) => button.dataset.code === code).forEach((button) => { button.dataset.name = name; button.closest('tr').querySelector('td:first-child small').textContent = name; });
+    bindCatalogButton($('[data-manage-catalog]', activeCatalogRow));
+    updateCatalogAssignmentCounts();
+    filterCatalog();
+    closeCatalogDrawer();
+    persistAcademic({action: adding ? 'Added catalog course' : 'Updated catalog course', target: code, result: 'Success', reason: 'Validated reusable course catalog', details: `${name}; ${professors.length} professor(s); ${tas || 'no TAs'}; capacity ${capacity}`});
+    showToast(`${code} was ${adding ? 'added to the course catalog' : 'updated'} successfully.`);
+};
+
+function updateProfessorPicker(changed = null) {
+    const choices = $$('#catalogProfessor input[type="checkbox"]');
+    let selected = choices.filter((choice) => choice.checked);
+    if (selected.length > 3 && changed) {
+        changed.checked = false;
+        selected = choices.filter((choice) => choice.checked);
+    }
+    choices.forEach((choice) => (choice.disabled = !choice.checked && selected.length >= 3));
+    $('#catalogProfessorCount').textContent = `${selected.length} of 3 selected`;
+    $('#catalogProfessorSummary').textContent = selected.length ? `${selected.length} professor${selected.length === 1 ? '' : 's'} selected` : 'Choose up to three professors';
+    $('#catalogProfessorChips').innerHTML = selected.map((choice) => `<button type="button" data-remove-professor="${choice.value}" aria-label="Remove ${choice.value}">${choice.value}<span aria-hidden="true">×</span></button>`).join('');
+    $$('[data-remove-professor]', $('#catalogProfessorChips')).forEach((button) => {
+        button.onclick = () => {
+            const choice = choices.find((item) => item.value === button.dataset.removeProfessor);
+            if (choice) choice.checked = false;
+            updateProfessorPicker();
+        };
+    });
+    $('#catalogProfessorError').hidden = true;
+}
+
+$$('#catalogProfessor input[type="checkbox"]').forEach((choice) => {
+    choice.onchange = () => updateProfessorPicker(choice);
+});
+
+function closeProfessorPicker() {
+    $('#catalogProfessorPopover').hidden = true;
+    $('#catalogProfessorTrigger').setAttribute('aria-expanded', 'false');
+}
+
+$('#catalogProfessorTrigger').onclick = () => {
+    const opening = $('#catalogProfessorPopover').hidden;
+    $('#catalogProfessorPopover').hidden = !opening;
+    $('#catalogProfessorTrigger').setAttribute('aria-expanded', String(opening));
+    if (opening) {
+        $('#catalogProfessorSearch').value = '';
+        $$('.professor-options label', $('#catalogProfessor')).forEach((option) => (option.hidden = false));
+        $('#catalogProfessorEmpty').hidden = true;
+        $('#catalogProfessorSearch').focus();
+    }
+};
+
+$('#catalogProfessorSearch').oninput = () => {
+    const term = $('#catalogProfessorSearch').value.trim().toLowerCase();
+    let visible = 0;
+    $$('.professor-options label', $('#catalogProfessor')).forEach((option) => {
+        option.hidden = term !== '' && !option.textContent.toLowerCase().includes(term);
+        if (!option.hidden) visible++;
+    });
+    $('#catalogProfessorEmpty').hidden = visible > 0;
+};
+
+document.addEventListener('click', (event) => {
+    if (!$('#catalogProfessor').contains(event.target)) closeProfessorPicker();
+});
+
+$('#catalogSearch').oninput = filterCatalog;
+$('#closeCatalog').onclick = $('#cancelCatalog').onclick = $('#catalogOverlay').onclick = closeCatalogDrawer;
 
 tabs.forEach((tab) => (tab.onclick = () => {
     tabs.forEach((item) => item.classList.toggle('active', item === tab));
@@ -281,24 +484,26 @@ tabs.forEach((tab) => (tab.onclick = () => {
     $('#semestersPanel').hidden = coursesActive;
     $('#semesterToolbar').hidden = coursesActive;
     $('#semestersEmptyState').hidden = true;
-    $('#coursesPanel').hidden = !coursesActive;
+    $('#catalogPanel').hidden = !coursesActive;
+    $('#coursesPanel').hidden = true;
     $('#addAcademic').textContent = coursesActive ? '+ Add course' : '+ Add semester';
-    coursesActive ? filterCourses() : filterSemesters();
+    coursesActive ? filterCatalog() : filterSemesters();
 }));
 
-$('#addAcademic').onclick = () => tabs.find((tab) => tab.classList.contains('active')).dataset.courseTab === 'courses' ? startAddingCourse() : startAddingSemester();
+$('#addAcademic').onclick = () => tabs.find((tab) => tab.classList.contains('active')).dataset.courseTab === 'courses' ? openCatalogDrawer() : startAddingSemester();
 $('#emptyAddSemester').onclick = startAddingSemester;
 $('#viewSemesterCourses').onclick = () => {
     const semesterName = $('h2', activeSemesterCard).textContent;
     closeSemesterDrawer();
     tabs.find((tab) => tab.dataset.courseTab === 'courses').click();
+    $('#catalogPanel').hidden = true;
+    $('#coursesPanel').hidden = false;
     $('#courseSemesterFilter').value = semesterName;
     filterCourses();
 };
 $('#addSemesterCourse').onclick = () => {
     const semesterName = $('h2', activeSemesterCard).textContent;
     closeSemesterDrawer();
-    tabs.find((tab) => tab.dataset.courseTab === 'courses').click();
     startAddingCourse(semesterName);
 };
 $('#closeSemester').onclick = $('#cancelSemester').onclick = $('#semesterOverlay').onclick = closeSemesterDrawer;
@@ -370,8 +575,9 @@ $('#courseForm').onsubmit = (event) => {
     const students = Number($('#courseStudents').value || 0);
     const capacity = Number($('#courseCapacity').value || 0);
     const allowance = Number($('#courseAllowance').value);
+    const missingCatalogCourse = !activeCourseButton && !$('#courseCatalog').value;
     const duplicate = $$('[data-manage-course]').some((button) => button !== activeCourseButton && button.dataset.code.toLowerCase() === code.toLowerCase() && button.dataset.semester === $('#courseSemester').value && button.closest('tr').dataset.archived !== 'true');
-    const errors = [[!code, $('#courseCodeError'), 'Enter a course code.'], [duplicate, $('#courseCodeError'), 'This course code already exists in the selected semester.'], [!name, $('#courseNameError'), 'Enter a course name.'], [professors.length < 1 || professors.length > 3, $('#courseProfessorError'), professors.length > 3 ? 'Choose no more than three professors.' : 'Choose at least one eligible professor.'], [capacity < 1 || students > capacity, $('#courseCapacityError'), students > capacity ? 'Capacity cannot be less than current enrollment.' : 'Enter a valid capacity.'], [!Number.isInteger(allowance) || allowance < 0 || allowance > 3, $('#courseAllowanceError'), 'Academic Project allowance must be between zero and three.']];
+    const errors = [[missingCatalogCourse, $('#courseCatalogError'), 'Choose an available course.'], [!code, $('#courseCodeError'), 'Choose an available course.'], [duplicate, $('#courseCodeError'), 'This course is already assigned to the selected semester.'], [!name, $('#courseNameError'), 'Choose an available course.'], [professors.length < 1 || professors.length > 3, $('#courseProfessorError'), professors.length > 3 ? 'Choose no more than three professors.' : 'Choose at least one eligible professor.'], [capacity < 1 || students > capacity, $('#courseCapacityError'), students > capacity ? 'Capacity cannot be less than current enrollment.' : 'Enter a valid capacity.'], [!Number.isInteger(allowance) || allowance < 0 || allowance > 3, $('#courseAllowanceError'), 'Academic Project allowance must be between zero and three.']];
     $$('.error', $('#courseForm')).forEach((error) => (error.hidden = true));
     errors.forEach(([bad, error, message]) => { if (bad) { error.textContent = message; error.hidden = false; } });
     if (errors.some(([bad]) => bad)) return;
@@ -381,7 +587,7 @@ $('#courseForm').onsubmit = (event) => {
         const row = document.createElement('tr');
         row.dataset.courseRow = '';
         row.dataset.archived = 'false';
-        row.innerHTML = `<td><strong>${escapeHtml(code)}</strong><br><small></small></td><td></td><td></td><td></td><td></td><td><button type="button" data-manage-course>Manage</button></td>`;
+        row.innerHTML = `<td><strong>${escapeHtml(code)}</strong><br><small></small></td><td></td><td></td><td></td><td></td><td><button type="button" hidden data-manage-course>Assigned</button></td>`;
         $('#coursesTable tbody').append(row);
         activeCourseButton = $('[data-manage-course]', row);
     }
@@ -403,7 +609,7 @@ $('#courseForm').onsubmit = (event) => {
     bindDynamicContent();
     closeCourseDrawer();
     persistAcademic({action: adding ? 'Added course' : 'Updated course', target: code, result: 'Success', reason: 'Validated course assignment and capacity', details: `${students} of ${capacity} seats; ${professors.length} professor(s)`});
-    showToast(`${code} was ${adding ? 'added' : 'updated'} successfully.`);
+    showToast(`${code} was ${adding ? 'assigned to the semester' : 'updated'} successfully.`);
 };
 
 $('#archiveCourse').onclick = () => {
@@ -422,6 +628,6 @@ $('#archiveCourse').onclick = () => {
 const requestedState = new URLSearchParams(location.search).get('state');
 restoreAcademic().then(() => {
     if (requestedState === 'empty-semesters') { $('#semestersPanel').innerHTML = ''; bindDynamicContent(); }
-    if (requestedState === 'empty-courses') { tabs[1].click(); $$('[data-course-row]').forEach((row) => (row.hidden = true)); $('#coursesTable').hidden = true; $('#coursesEmptyState').hidden = false; }
-    if (requestedState === 'error') { $('#semestersPanel').hidden = true; $('#semesterToolbar').hidden = true; $('#coursesPanel').hidden = true; $('#academicSummary')?.setAttribute('hidden', ''); $('#academicErrorState').hidden = false; }
+    if (requestedState === 'empty-courses') { tabs[1].click(); $('#catalogPanel').hidden = true; $('#coursesPanel').hidden = false; $$('[data-course-row]').forEach((row) => (row.hidden = true)); $('#coursesTable').hidden = true; $('#coursesEmptyState').hidden = false; }
+    if (requestedState === 'error') { $('#semestersPanel').hidden = true; $('#semesterToolbar').hidden = true; $('#catalogPanel').hidden = true; $('#coursesPanel').hidden = true; $('#academicSummary')?.setAttribute('hidden', ''); $('#academicErrorState').hidden = false; }
 });
