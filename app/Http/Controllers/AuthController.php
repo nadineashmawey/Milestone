@@ -17,8 +17,8 @@ class AuthController extends Controller
     public function login(Request $request)
     {
         $credentials = $request->validate([
-            'email' => ['required', 'email'],
-            'password' => ['required', 'string'],
+            'email' => ['required', 'string', 'email:filter', 'max:255'],
+            'password' => ['required', 'string', 'max:4096'],
         ]);
 
         if (! Auth::attempt($credentials + ['status' => 'active'], $request->boolean('remember'))) {
@@ -32,10 +32,16 @@ class AuthController extends Controller
     public function register(Request $request)
     {
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:161'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'name' => ['required', 'string', 'max:161', 'regex:/\A[^\p{C}]+\z/u'],
+            'email' => ['required', 'string', 'email:filter', 'max:255', 'unique:users,email'],
             'account_type' => ['required', 'in:miu,independent'],
-            'password' => ['required', 'confirmed', Password::min(8)],
+            'password' => ['required', 'confirmed', Password::min(8)->max(128)],
+        ], [
+            'name.regex' => 'Enter a name without control characters.',
+            'email.unique' => 'An account already uses this email. Sign in instead or use another email.',
+            'password.confirmed' => 'The passwords do not match. Check both fields and try again.',
+            'password.min' => 'Use at least 8 characters for your password.',
+            'password.max' => 'Use 128 characters or fewer for your password.',
         ]);
 
         if ($validated['account_type'] === 'miu' && ! str_ends_with(strtolower($validated['email']), '@miuegypt.edu.eg')) {

@@ -21,21 +21,27 @@
         <p class="auth-lead">Use your MIU or independent-project account to continue.</p>
 
         @if ($errors->any())
-            <div class="auth-error" role="alert">{{ $errors->first() }}</div>
+            <div class="auth-error" role="alert" tabindex="-1" data-error-summary>
+                <strong>We couldn’t sign you in.</strong>
+                <p>Check the highlighted fields and try again.</p>
+                <ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+            </div>
         @endif
 
         <form method="POST" action="{{ route('login.submit') }}" class="auth-form">
             @csrf
             <div class="ms-field">
                 <label for="email">Email address</label>
-                <input class="ms-input" type="email" id="email" name="email" value="{{ old('email') }}" autocomplete="email" placeholder="you@example.com" required autofocus>
+                <input class="ms-input" type="email" id="email" name="email" value="{{ old('email') }}" autocomplete="email" placeholder="you@example.com" maxlength="255" required autofocus @if ($errors->has('email')) aria-invalid="true" aria-describedby="email-error" @endif>
+                @error('email')<small class="field-error" id="email-error">{{ $message }}</small>@enderror
             </div>
             <div class="ms-field">
                 <label for="password">Password</label>
                 <div class="password-wrap">
-                    <input class="ms-input" type="password" id="password" name="password" autocomplete="current-password" placeholder="Enter your password" required>
+                    <input class="ms-input" type="password" id="password" name="password" autocomplete="current-password" placeholder="Enter your password" maxlength="4096" required @if ($errors->has('password')) aria-invalid="true" aria-describedby="password-error" @endif>
                     <button type="button" class="password-toggle" data-toggle-password="password" aria-pressed="false">Show</button>
                 </div>
+                @error('password')<small class="field-error" id="password-error">{{ $message }}</small>@enderror
             </div>
             <div class="auth-row">
                 <label class="check-inline"><input type="checkbox" name="remember" value="1"> Remember me</label>
@@ -79,5 +85,7 @@ document.querySelectorAll('[data-toggle-password]').forEach(function (button) {
         button.setAttribute('aria-pressed', show);
     });
 });
+var errorSummary = document.querySelector('[data-error-summary]');
+if (errorSummary) errorSummary.focus();
 </script>
 @endsection
