@@ -33,9 +33,8 @@
                             </div>
                         </div>
                         <label><span class="sr-only">Date range</span><select class="control" id="auditRange"><option value="all">All retained records</option><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option></select></label>
-                        <p>
-                            <span id="visibleCount">5</span> records · Showing
-                            the last 30 days
+                        <p id="auditRangeSummary">
+                            <span id="visibleCount">5</span> records · Showing the last 30 days
                         </p>
                     </div>
                     <div class="table-wrap">
@@ -78,7 +77,7 @@
                     <button
                         class="btn"
                         type="button"
-                        onclick="location.href = '/admin/audit'"
+                        onclick="location.href = @json(route('admin.audit'))"
                     >
                         Retry
                     </button>

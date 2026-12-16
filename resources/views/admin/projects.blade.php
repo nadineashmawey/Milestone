@@ -17,6 +17,7 @@
                     <section class="card project-card" id="projectRecordsCard">
                         <div class="project-toolbar">
                             <div class="project-filters">
+                                <label class="project-record-search"><span class="sr-only">Search project records</span><input class="control" id="projectRecordSearch" type="search" placeholder="Search project, course, or owner"></label>
                                 <div class="select" data-project-select="mode">
                                     <button
                                         class="select-trigger"
@@ -111,7 +112,7 @@
                         <button
                             class="btn"
                             type="button"
-                            onclick="location.href = '/admin/projects'"
+                            onclick="location.href = @json(route('admin.projects'))"
                         >
                             Retry
                         </button>
@@ -411,5 +412,6 @@
 @endpush
 
 @push('scripts')
+    <script>window.adminDemoStateUrl = @json(route('admin.demo-state.store', 'projects')); window.adminCsrf = @json(csrf_token());</script>
     <script src="{{ route('admin.assets.js', ['path' => 'pages/admin-projects.js']) }}"></script>
 @endpush

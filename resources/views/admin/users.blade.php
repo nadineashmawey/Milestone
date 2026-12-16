@@ -111,7 +111,7 @@
                         <button
                             class="btn"
                             type="button"
-                            onclick="location.href = '/admin/users'"
+                            onclick="location.href = @json(route('admin.users'))"
                         >
                             Retry
                         </button>
@@ -506,6 +506,6 @@
 @endpush
 
 @push('scripts')
-    <script>window.adminApprovedDomains = @json(config('demo.university_domains', ['miuegypt.edu.eg'])); window.adminSessionUsers = @json(session('admin_demo.users', []));</script>
+    <script>window.adminApprovedDomains = @json(config('demo.university_domains', ['miuegypt.edu.eg'])); window.adminSessionUsers = @json(session('admin_demo.users', [])); window.adminDemoStateUrl = @json(route('admin.demo-state.store', 'users')); window.adminCsrf = @json(csrf_token());</script>
     <script src="{{ route('admin.assets.js', ['path' => 'pages/admin-users.js']) }}"></script>
 @endpush

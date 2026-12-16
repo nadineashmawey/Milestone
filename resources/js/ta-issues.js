@@ -23,6 +23,12 @@ if (app) {
     const badge = (text, tone) => `<span class="ms-badge${tone && tone !== 'neutral' ? ` ms-badge--${tone}` : ''}">${escapeHtml(text)}</span>`;
     const selected = () => list.querySelector(`[data-issue-id="${activeId}"]`);
 
+    async function persistIssues() {
+        const snapshot = [{html: list.innerHTML, details, nextId}];
+        const response = await fetch(window.taStateUrl, {method: 'PUT', headers: {'Content-Type': 'application/json', 'X-CSRF-TOKEN': window.taCsrf, Accept: 'application/json'}, body: JSON.stringify({snapshot})});
+        if (!response.ok) throw new Error('Issue could not be saved.');
+    }
+
     function renderComments(issue) {
         const target = app.querySelector('[data-comment-list]');
         target.replaceChildren();
@@ -86,7 +92,8 @@ if (app) {
         if (!card) return;
         card.dataset.status = event.target.value;
         card.querySelector('.issue-card__meta .ms-badge:first-child').outerHTML = badge(statusNames[event.target.value], statusTones[event.target.value]);
-        selectIssue(activeId); applyFilters(); showToast(`Issue status changed to ${statusNames[event.target.value]}.`);
+        selectIssue(activeId); applyFilters();
+        persistIssues().then(() => showToast(`Issue status changed to ${statusNames[event.target.value]}.`)).catch((error) => showToast(error.message));
     });
 
     app.querySelector('[data-comment-form]').addEventListener('submit', (event) => {
@@ -95,7 +102,8 @@ if (app) {
         const text = input.value.trim();
         if (!text || !details[activeId]) return;
         details[activeId].comments.push({ author: 'Sarah Ahmed', initials: 'SA', time: 'Just now', text });
-        input.value = ''; renderComments(details[activeId]); showToast('Mock comment added to this issue.');
+        input.value = ''; renderComments(details[activeId]);
+        persistIssues().then(() => showToast('Comment saved to the Phase 1 TA workspace.')).catch((error) => showToast(error.message));
     });
 
     app.querySelector('[data-report-form]').addEventListener('submit', (event) => {
@@ -112,6 +120,18 @@ if (app) {
         list.prepend(card);
         event.currentTarget.reset();
         app.querySelector('#status-filter').value = 'all'; app.querySelector('#priority-filter').value = 'all'; app.querySelector('#issue-search').value = '';
-        applyFilters(); selectIssue(id); showToast('Mock issue added to the list. Nothing was sent to a server.');
+        applyFilters(); selectIssue(id);
+        persistIssues().then(() => showToast('Issue saved to the Phase 1 TA workspace.')).catch((error) => showToast(error.message));
     });
+
+    fetch(window.taStateReadUrl, {headers: {Accept: 'application/json'}}).then((response) => response.json()).then((payload) => {
+        const saved = payload.snapshot?.[0];
+        if (!saved?.html || !saved?.details) return;
+        list.innerHTML = saved.html;
+        Object.assign(details, saved.details);
+        nextId = Number(saved.nextId) || nextId;
+        applyFilters();
+        const first = cards()[0];
+        if (first) selectIssue(first.dataset.issueId);
+    }).catch(() => {});
 }

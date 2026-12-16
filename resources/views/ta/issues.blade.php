@@ -96,5 +96,6 @@
 @endsection
 
 @push('scripts')
+    <script>window.taStateUrl = @json(route('ta.demo-state.store', 'issues')); window.taStateReadUrl = @json(route('ta.demo-state.show', 'issues')); window.taCsrf = @json(csrf_token());</script>
     @vite('resources/js/ta-issues.js')
 @endpush

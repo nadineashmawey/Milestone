@@ -44,10 +44,19 @@ const projects = [
 ];
 let modeFilter = "all",
     stateFilter = "all",
+    recordSearch = "",
     deleteIndex = null,
     transferIndex = null,
     pendingProjectAction = null,
     selectedProject = null;
+async function persistProjects(audit) {
+    try { await fetch(window.adminDemoStateUrl,{method:"PUT",headers:{"Content-Type":"application/json","X-CSRF-TOKEN":window.adminCsrf,"Accept":"application/json"},body:JSON.stringify({snapshot:projects,audit})}); }
+    catch (_) { toast("Visible change could not be saved for refresh."); }
+}
+async function restoreProjects() {
+    try { const response=await fetch(window.adminDemoStateUrl,{headers:{"Accept":"application/json"}}),payload=await response.json(); if(Array.isArray(payload.snapshot)){projects.splice(0,projects.length,...payload.snapshot);render();renderPicker();} }
+    catch (_) {}
+}
 const rows = document.querySelector("#projectRows");
 const deleteOverlayElement = document.querySelector("#deleteOverlay");
 const deleteDialogElement = document.querySelector("#deleteDialog");
@@ -86,7 +95,7 @@ function render() {
                     project.mode.toLowerCase() === modeFilter) &&
                 (stateFilter === "all" ||
                     project.state.toLowerCase().replace(/\s/g, "") ===
-                        stateFilter),
+                        stateFilter) && `${project.name} ${project.meta} ${project.owner}`.toLowerCase().includes(recordSearch),
         );
     function actions(project, index) {
         if (project.state === "Transfer needed")
@@ -140,6 +149,7 @@ document.querySelectorAll("[data-project-select]").forEach((select) => {
             }),
     );
 });
+document.querySelector("#projectRecordSearch").addEventListener("input", (event) => { recordSearch = event.target.value.trim().toLowerCase(); render(); });
 const actionOverlayElement = document.querySelector("#actionOverlay");
 const actionDialogElement = document.querySelector("#actionDialog");
 function openProjectAction(index) {
@@ -175,6 +185,7 @@ document.querySelector("#confirmProjectAction").addEventListener("click", () => 
     const { index, action } = pendingProjectAction;
     const project = projects[index];
     project.state = action === "restore" ? "Active" : "Archived";
+    persistProjects({action: action === "restore" ? "Restored project" : "Archived project",target:project.name,result:"Success",reason:"Confirmed administrative record action",before:action === "restore" ? "Archived" : "Active record",after:project.state});
     closeProjectAction();
     render();
     renderPicker();
@@ -225,6 +236,7 @@ document.querySelector("#confirmTransfer").addEventListener("click", () => {
     const previousOwner = project.owner;
     project.owner = transferProfessorElement.value;
     project.state = "Active";
+    persistProjects({action:"Transferred ownership",target:project.name,result:"Success",reason:transferReasonElement.value,before:previousOwner,after:project.owner,details:"Project history, submissions and grades preserved."});
     closeTransfer();
     render();
     renderPicker();
@@ -284,6 +296,7 @@ confirmDeleteButton.addEventListener("click", () => {
     const permanent = project.state === "Soft deleted";
     if (permanent) projects.splice(deleteIndex, 1);
     else project.state = "Soft deleted";
+    persistProjects({action:permanent?"Permanently deleted project":"Soft-deleted project",target:name,result:"Success",reason:deleteReasonElement.value,before:permanent?"Soft deleted":"Draft",after:permanent?"Removed":"Soft deleted",details:"Deletion eligibility was confirmed before the action."});
     closeDelete();
     render();
     renderPicker();
@@ -342,11 +355,13 @@ supportForm.onsubmit = (event) => {
     supportSessions.hidden = false;
     supportSessions.innerHTML = `<article class="session-item"><strong>${selectedProject}</strong><p>${reason}</p><span class="badge success">Active · 30 minutes</span></article>`;
     toast("Read-only support session started.");
+    persistProjects({action:"Started support access",target:selectedProject,result:"Success",reason,details:"Read-only 30-minute demonstration session; no grading or project decisions permitted."});
     supportForm.reset();
     selectedProject = null;
     renderPicker();
 };
 render();
+restoreProjects();
 const projectPageParams = new URLSearchParams(location.search);
 if (projectPageParams.get("state") === "empty") {
     document.querySelector("#projectRecordsCard").hidden = true;

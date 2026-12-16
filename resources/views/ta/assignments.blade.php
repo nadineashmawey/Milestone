@@ -131,5 +131,6 @@
 @endsection
 
 @push('scripts')
+    <script>window.taDashboardUrl = @json(route('ta.dashboard'));</script>
     <script src="{{ route('ta.assets.js', ['path' => 'pages/ta-invitations.js']) }}"></script>
 @endpush

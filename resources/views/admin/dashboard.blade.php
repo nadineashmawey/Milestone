@@ -9,8 +9,13 @@
 
 @section('content')
 @php
-    $sessionUsers = session('admin_demo.users');
+    $sessionUsers = session('admin_demo.state.users', session('admin_demo.users'));
     $activeAccountCount = $sessionUsers ? collect($sessionUsers)->where('status', 'Active')->count() : 3;
+    $academicState = session('admin_demo.state.courses', []);
+    $courseCount = $academicState['courseCount'] ?? 3;
+    $studentCount = $academicState['studentCount'] ?? 83;
+    $projectState = session('admin_demo.state.projects');
+    $activeProjectCount = $projectState ? collect($projectState)->whereIn('state', ['Active', 'Transfer needed'])->count() : 3;
     $recentSessionAudit = collect(session('admin_demo.audit', []))->take(3);
 @endphp
 <x-admin.page-header eyebrow="System administration" title="University workspace" description="Manage people, academic structure, and retained project records.">
@@ -45,7 +50,7 @@
                         ></span>
                         <div>
                             <p>Courses</p>
-                            <strong>3</strong>
+                            <strong>{{ $courseCount }}</strong>
                             <p>Fall 2026</p>
                         </div>
                     </article>
@@ -59,7 +64,7 @@
                         ></span>
                         <div>
                             <p>Active projects</p>
-                            <strong>3</strong>
+                            <strong>{{ $activeProjectCount }}</strong>
                             <p>Academic and independent</p>
                         </div>
                     </article>
@@ -143,7 +148,7 @@
                         <dl class="semester-stats">
                             <div>
                                 <dt>Courses</dt>
-                                <dd>3</dd>
+                                <dd>{{ $courseCount }}</dd>
                             </div>
                             <div>
                                 <dt>Projects</dt>
@@ -151,12 +156,12 @@
                             </div>
                             <div>
                                 <dt>Students</dt>
-                                <dd>83</dd>
+                                <dd>{{ $studentCount }}</dd>
                             </div>
                         </dl>
                         <a
                             class="btn secondary"
-                            href="/admin/courses"
+                            href="{{ route('admin.courses') }}"
                             data-manage-semester
                             >Manage semester</a
                         >

@@ -18,6 +18,7 @@ function draw(){
  visible=records.filter(r=>(active==="all"||r.category===active)&&(range==="all"||age(r.timestamp)<=Number(range))&&`${r.actor} ${r.action} ${r.target} ${r.result}`.toLowerCase().includes(search));
  auditBody.innerHTML=visible.map((r,index)=>`<tr tabindex="0" role="button" data-audit="${index}"><td>${escapeHtml(r.display)}</td><td>${escapeHtml(r.actor)}</td><td>${escapeHtml(r.action)}</td><td>${escapeHtml(r.target)}</td><td><span class="badge ${/success|retained/i.test(r.result)?"success":"review"}">${escapeHtml(r.result)}</span></td></tr>`).join("");
  visibleCount.textContent=visible.length;auditEmpty.hidden=!!visible.length;
+ auditRangeSummary.lastChild.textContent = range === "all" ? " · Showing all retained records" : ` · Showing the last ${range} days`;
  document.querySelectorAll("[data-audit]").forEach(row=>{const open=()=>openDetail(visible[Number(row.dataset.audit)]);row.addEventListener("click",open);row.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();open();}});});
 }
 const trigger=auditSelect.querySelector(".select-trigger"),menu=auditSelect.querySelector(".select-menu");

@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\AdminImportController;
+use App\Http\Controllers\AdminDemoStateController;
+use App\Http\Controllers\AdminAnnouncementController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Professor\ProjectController as ProfessorProjectController;
 use App\Http\Controllers\ProfessorCourseController;
@@ -9,6 +11,7 @@ use App\Http\Controllers\ProfessorRiskRadarController;
 use App\Http\Controllers\ProfessorSubmissionController;
 use App\Http\Controllers\ProfessorTeamController;
 use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\TaDemoStateController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -105,8 +108,13 @@ Route::prefix('admin')->name('admin.')->middleware('role:admin')->group(function
     Route::view('/users', 'admin.users')->name('users');
     Route::view('/courses', 'admin.courses')->name('courses');
     Route::view('/projects', 'admin.projects')->name('projects');
-    Route::view('/announcements', 'admin.announcements')->name('announcements');
+    Route::get('/announcements', [AdminAnnouncementController::class, 'index'])->name('announcements');
+    Route::post('/announcements', [AdminAnnouncementController::class, 'store'])->name('announcements.store');
     Route::view('/audit', 'admin.audit')->name('audit');
+    Route::get('/demo-state/{resource}', [AdminDemoStateController::class, 'show'])
+        ->whereIn('resource', ['users', 'courses', 'projects'])->name('demo-state.show');
+    Route::put('/demo-state/{resource}', [AdminDemoStateController::class, 'store'])
+        ->whereIn('resource', ['users', 'courses', 'projects'])->name('demo-state.store');
 
     Route::middleware('auth')->group(function () {
         Route::get('/imports', [AdminImportController::class, 'index'])->name('imports');
@@ -142,6 +150,10 @@ Route::prefix('ta')->name('ta.')->middleware('role:ta')->group(function () {
     Route::view('/issues', 'ta.issues')->name('issues');
     Route::view('/invitations', 'ta.assignments')->name('assignments');
     Route::view('/tasks', 'ta.tasks')->name('tasks');
+    Route::get('/demo-state/{resource}', [TaDemoStateController::class, 'show'])
+        ->whereIn('resource', ['tasks', 'reviews', 'issues'])->name('demo-state.show');
+    Route::put('/demo-state/{resource}', [TaDemoStateController::class, 'store'])
+        ->whereIn('resource', ['tasks', 'reviews', 'issues'])->name('demo-state.store');
 });
 
 require __DIR__.'/home.php'; // Home page and Help center. Loaded last, so its "/" replaces the welcome route above.
