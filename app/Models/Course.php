@@ -4,17 +4,20 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['professor_id', 'code', 'name', 'semester', 'starts_on', 'ends_on', 'schedule', 'tone', 'project_allowance'])]
+#[Fillable(['professor_id', 'code', 'name', 'semester', 'starts_on', 'ends_on', 'schedule', 'tone', 'default_capacity', 'project_allowance', 'is_active'])]
 class Course extends Model
 {
+    use HasFactory;
+
     protected function casts(): array
     {
-        return ['starts_on' => 'date', 'ends_on' => 'date'];
+        return ['starts_on' => 'date', 'ends_on' => 'date', 'is_active' => 'boolean'];
     }
 
     /** "CS 490 · Software Engineering", as the wizard and the pages show it. */
@@ -44,5 +47,15 @@ class Course extends Model
     {
         $query->where(fn ($q) => $q->where('professor_id', $professor->id)
             ->orWhereHas('members', fn ($q) => $q->where('users.id', $professor->id)->where('course_user.role', 'professor')));
+    }
+
+    public function eligibleProfessors(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'course_professor', 'course_id', 'professor_id')->withTimestamps();
+    }
+
+    public function offerings(): HasMany
+    {
+        return $this->hasMany(CourseOffering::class);
     }
 }

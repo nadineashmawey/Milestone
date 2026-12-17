@@ -10,14 +10,18 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\DB;
 
 #[Fillable([
     'course_id', 'professor_id', 'owner_id', 'type', 'title', 'description', 'goals', 'total_grade', 'team_min', 'team_max',
     'formation_deadline', 'leftover_mode', 'status', 'settings', 'submission_key', 'join_code', 'published_at',
+    'completed_at', 'retention_until', 'archived_at',
 ])]
 class Project extends Model
 {
+    use SoftDeletes;
+
     public const STATUSES = ['draft' => 'Draft', 'active' => 'Active', 'archived' => 'Archived'];
 
     protected $attributes = ['type' => 'academic', 'status' => 'draft', 'leftover_mode' => 'auto'];
@@ -29,6 +33,9 @@ class Project extends Model
             'settings' => 'array',
             'formation_deadline' => 'date',
             'published_at' => 'datetime',
+            'completed_at' => 'datetime',
+            'retention_until' => 'datetime',
+            'archived_at' => 'datetime',
         ];
     }
 
@@ -60,6 +67,40 @@ class Project extends Model
     public function teams(): HasMany
     {
         return $this->hasMany(Team::class);
+    }
+
+    public function teachingAssistants(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'project_ta_permissions', 'project_id', 'ta_id')
+            ->withPivot(['permission', 'assigned_by', 'revoked_at'])->withTimestamps();
+    }
+
+    public function taInvitations(): HasMany
+    {
+        return $this->hasMany(TaInvitation::class);
+    }
+
+    public function taTasks(): HasMany
+    {
+        return $this->hasMany(TaTask::class);
+    }
+
+    public function taReviews(): HasMany
+    {
+        return $this->hasMany(TaReview::class);
+    }
+
+    public function taIssues(): HasMany
+    {
+        return $this->hasMany(TaIssue::class);
+    }
+
+    public function canBePermanentlyDeleted(): bool
+    {
+        return $this->status === 'draft'
+            && ! $this->published_at
+            && ! $this->milestones()->exists()
+            && ! $this->teams()->exists();
     }
 
     /**

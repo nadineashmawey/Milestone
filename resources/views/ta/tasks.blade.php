@@ -300,12 +300,12 @@
 @endsection
 
 @push('overlays')
-        <dialog class="task-dialog" id="taskPreview">
+        <dialog class="task-dialog" id="taskPreview" aria-labelledby="taskPreviewTitle">
             <form method="dialog">
                 <header>
                     <div>
                         <p class="eyebrow">Confirm official task</p>
-                        <h2>Review before publishing</h2>
+                        <h2 id="taskPreviewTitle">Review before publishing</h2>
                     </div>
                     <button
                         class="icon-close"
@@ -339,5 +339,7 @@
 @endpush
 
 @push('scripts')
+    <script>window.taStateUrl = @json(route('ta.demo-state.store', 'tasks')); window.taStateReadUrl = @json(route('ta.demo-state.show', 'tasks')); window.taDashboardUrl = @json(route('ta.dashboard')); window.taTasksUrl = @json(route('ta.tasks')); window.taCsrf = @json(csrf_token()); window.taPhaseTwoApi={assignments:@json(route('ta.api.assignments')),tasks:@json(route('ta.api.tasks.store'))};</script>
     <script src="{{ route('ta.assets.js', ['path' => 'pages/ta-tasks.js']) }}"></script>
+    <script src="{{ route('ta.assets.js', ['path' => 'pages/ta-phase2.js']) }}"></script>
 @endpush

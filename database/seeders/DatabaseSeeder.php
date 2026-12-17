@@ -35,7 +35,7 @@ class DatabaseSeeder extends Seeder
                 );
             }
 
-            $this->call([ProjectSeeder::class, TeamWorkSeeder::class]);
+            $this->call([ProjectSeeder::class, AdminPhaseTwoSeeder::class, TeamWorkSeeder::class, TaWorkflowSeeder::class]);
         }
 
         $this->call(ProblemReportSeeder::class);

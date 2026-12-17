@@ -46,6 +46,8 @@ if (app) {
     };
 
     const roleNames = { student: 'Student', ta: 'Teaching Assistant', professor: 'Professor', admin: 'Admin' };
+    const liveAnnouncements = Array.isArray(window.liveAnnouncementNotifications) ? window.liveAnnouncementNotifications : [];
+    if (liveAnnouncements.length) mockNotifications[roleSelect.value] = [...liveAnnouncements, ...(mockNotifications[roleSelect.value] || [])];
     Object.values(mockNotifications).forEach((items) => items.forEach((item) => { item.email = true; }));
     let store = { activeRole: 'student', roles: {} };
     let activeFilter = 'all';
@@ -69,6 +71,16 @@ if (app) {
     const isRead = (item) => Object.hasOwn(roleState().read, item.id) ? roleState().read[item.id] : !item.unread;
     const escapeHtml = (value) => { const node = document.createElement('span'); node.textContent = value; return node.innerHTML; };
     const saveStore = () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); } catch { /* The page still works for this session without storage. */ } };
+    const deliveryId = (id) => String(id).startsWith('announcement-') ? String(id).slice('announcement-'.length) : null;
+    const syncDelivery = async (id, action) => {
+        const value = deliveryId(id);
+        if (!value || !window.notificationApi) return;
+        const response = await fetch(`${window.notificationApi.readBase}/${value}${action === 'read' ? '/read' : ''}`, {
+            method: action === 'read' ? 'PATCH' : 'DELETE',
+            headers: {'X-CSRF-TOKEN': window.notificationApi.csrf, Accept: 'application/json'},
+        });
+        if (!response.ok) throw new Error('The notification state could not be saved.');
+    };
     const iconMarkup = (item) => `<span class="notification-icon notification-icon--${item.tone}" aria-hidden="true">${iconSvgs[item.icon] || iconSvgs.bell}</span>`;
 
     function updateCounts() {
@@ -121,7 +133,7 @@ if (app) {
         toastTimer = window.setTimeout(() => { toast.hidden = true; }, 2500);
     }
 
-    function markRead(id) {
+    async function markRead(id) {
         roleState().read[id] = true;
         saveStore();
         renderList();
@@ -132,9 +144,10 @@ if (app) {
             markButton.textContent = 'Read';
         }
         if (item) showToast('Notification marked as read.');
+        try { await syncDelivery(id, 'read'); } catch (error) { showToast(error.message); }
     }
 
-    function dismissNotification(id) {
+    async function dismissNotification(id) {
         const dismissed = roleState().dismissed;
         if (!dismissed.includes(id)) dismissed.push(id);
         saveStore();
@@ -142,6 +155,7 @@ if (app) {
         activeNotificationId = null;
         renderList();
         showToast('Notification dismissed.');
+        try { await syncDelivery(id, 'dismiss'); } catch (error) { showToast(error.message); }
     }
 
     function openDetails(id) {
@@ -200,7 +214,7 @@ if (app) {
         renderList();
     });
 
-    app.querySelector('[data-mark-all]').addEventListener('click', () => {
+    app.querySelector('[data-mark-all]').addEventListener('click', async () => {
         mockNotifications[store.activeRole].forEach((item) => { roleState().read[item.id] = true; });
         saveStore();
         renderList();
@@ -209,6 +223,10 @@ if (app) {
             app.querySelector('[data-detail-mark-read]').textContent = 'Read';
         }
         showToast('All notifications marked as read.');
+        if (window.notificationApi) {
+            try { await fetch(window.notificationApi.readAll, {method:'PATCH',headers:{'X-CSRF-TOKEN':window.notificationApi.csrf,Accept:'application/json'}}); }
+            catch { showToast('Some notification state could not be saved.'); }
+        }
     });
 
     list.addEventListener('click', (event) => {

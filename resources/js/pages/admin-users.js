@@ -6,6 +6,7 @@ const users = [
         role: "Student",
         status: "Active",
         active: "Today",
+        protected: true,
     },
     {
         initials: "PL",
@@ -14,6 +15,7 @@ const users = [
         role: "Professor",
         status: "Active",
         active: "Today",
+        protected: true,
     },
     {
         initials: "SA",
@@ -22,6 +24,7 @@ const users = [
         role: "TA",
         status: "Active",
         active: "Today",
+        protected: true,
     },
     {
         initials: "DL",
@@ -30,6 +33,7 @@ const users = [
         role: "Student",
         status: "Pending role",
         active: "Never",
+        protected: false,
     },
     {
         initials: "NK",
@@ -38,21 +42,58 @@ const users = [
         role: "Student",
         status: "Deactivated",
         active: "Sep 28",
+        protected: false,
     },
 ];
+(window.adminSessionUsers || []).forEach((record) => {
+    if (users.some((user) => user.email.toLowerCase() === String(record.email).toLowerCase())) return;
+    const parts = String(record.name).trim().split(/\s+/);
+    users.push({
+        initials: parts.slice(0, 2).map((part) => part[0]).join("").toUpperCase(),
+        name: record.name, email: record.email, role: record.role, status: record.status || "Active",
+        active: "Imported", protected: record.role === "Student",
+    });
+});
 const body = document.querySelector("#usersBody");
 const toast = document.querySelector("#toast");
 const toastMessage = document.querySelector("#toastMessage");
 let filter = "all";
+let statusFilter = "all";
+let searchTerm = "";
 let pendingDeactivationIndex = null;
 let pendingStatusAction = null;
+let statusDialogTrigger = null;
+
+async function persistUsers(audit) {
+    return audit;
+}
+async function restoreUsers() {
+    try {
+        const response = await fetch(window.adminAccessApi.users, {headers: {"Accept": "application/json"}});
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.message || "Users could not be loaded.");
+        const records = (payload.data || []).map((record) => ({
+            id: record.id,
+            initials: String(record.name).trim().split(/\s+/).slice(0,2).map((part)=>part[0]).join("").toUpperCase(),
+            name: record.name,
+            email: record.email,
+            role: record.role,
+            status: record.deleted_at ? "Soft deleted" : record.status === "deactivated" ? "Deactivated" : record.status === "pending role" ? "Pending role" : "Active",
+            active: record.updated_at ? new Date(record.updated_at).toLocaleDateString() : "Never",
+            protected: Number(record.projects_count || 0) > 0 || Number(record.eligible_courses_count || 0) > 0,
+        }));
+        users.splice(0, users.length, ...records); draw();
+    } catch (error) { showToast(error.message); }
+}
 
 function visibleUsers() {
     return users
         .map((user, index) => ({ user, index }))
         .filter(
             ({ user }) =>
-                filter === "all" || user.role.toLowerCase() === filter,
+                (filter === "all" || user.role.toLowerCase() === filter) &&
+                (statusFilter === "all" || user.status.toLowerCase() === statusFilter) &&
+                (`${user.name} ${user.email}`.toLowerCase().includes(searchTerm)),
         );
 }
 function showToast(message) {
@@ -84,7 +125,7 @@ function draw() {
     <td><span class="badge info">${user.role}</span></td>
     <td><span class="badge ${user.status === "Active" ? "success" : "warning"}">${user.status}</span></td>
     <td>${user.active}</td>
-    <td><button type="button" class="row-action" data-toggle-status="${index}">${user.status === "Deactivated" ? "Activate" : "Deactivate"}</button></td>
+    <td><div class="user-actions"><button type="button" class="row-action" data-toggle-status="${index}" ${user.status === "Soft deleted" ? "disabled" : ""}>${user.status === "Deactivated" ? "Activate" : user.status === "Soft deleted" ? "Soft deleted" : "Deactivate"}</button>${user.status === "Deactivated" ? `<button type="button" class="row-action danger-link" data-soft-delete="${index}">Soft delete</button>` : ""}${user.status === "Soft deleted" ? (user.protected ? `<button type="button" class="row-action" disabled title="Protected academic records must be retained">Deletion unavailable</button>` : `<button type="button" class="row-action danger-link" data-permanent-delete="${index}">Delete permanently</button>`) : ""}</div></td>
   </tr>`,
         )
         .join("");
@@ -100,19 +141,33 @@ function draw() {
                 toggleStatus(Number(button.dataset.toggleStatus)),
             ),
         );
+    document.querySelectorAll("[data-soft-delete]").forEach((button) => button.addEventListener("click", () => {
+        const index = Number(button.dataset.softDelete);
+        openDeactivateDialog(index, "soft-delete");
+    }));
+    document.querySelectorAll("[data-permanent-delete]").forEach((button) => button.addEventListener("click", () => {
+        const index = Number(button.dataset.permanentDelete);
+        if (!users[index].protected) openDeactivateDialog(index, "permanent-delete");
+    }));
     updateSelection();
 }
-function assignRole(role) {
+async function assignRole(role) {
     const selected = selectedIndexes();
     if (!selected.length) return;
-    selected.forEach((index) => {
+    const eligible = selected.filter((index) => users[index].role === "Student" && !["Deactivated", "Soft deleted"].includes(users[index].status));
+    const excluded = selected.length - eligible.length;
+    if (!eligible.length) { showToast("No selected accounts are eligible. Choose active Student or Pending role accounts."); return; }
+    try { await Promise.all(eligible.map((index) => fetch(`${window.adminAccessApi.users}/${users[index].id}`, {method:"PATCH",headers:{"Content-Type":"application/json","X-CSRF-TOKEN":window.adminCsrf,Accept:"application/json"},body:JSON.stringify({role})}).then(async(response)=>{if(!response.ok)throw new Error((await response.json()).message||"Role update failed.");}))); }
+    catch(error){ showToast(error.message); return; }
+    eligible.forEach((index) => {
         users[index].role = role;
         if (users[index].status === "Pending role")
             users[index].status = "Active";
     });
     draw();
+    persistUsers({action: `Assigned ${role} role`, target: `${eligible.length} account${eligible.length === 1 ? "" : "s"}`, result: "Success", reason: "Eligible verified accounts only", before: "Student", after: role, details: excluded ? `${excluded} ineligible selection${excluded === 1 ? " was" : "s were"} excluded.` : "All selected accounts were eligible."});
     showToast(
-        `${selected.length} user${selected.length === 1 ? "" : "s"} assigned the ${role} role.`,
+        `${eligible.length} user${eligible.length === 1 ? "" : "s"} assigned the ${role} role.${excluded ? ` ${excluded} ineligible account${excluded === 1 ? " was" : "s were"} excluded.` : ""}`,
     );
 }
 function toggleStatus(index) {
@@ -123,25 +178,32 @@ function toggleStatus(index) {
 
 const deactivateDialog = document.querySelector("#deactivateDialog");
 const deactivateOverlay = document.querySelector("#deactivateOverlay");
-function openDeactivateDialog(index, activating) {
+function openDeactivateDialog(index, action) {
+    statusDialogTrigger = document.activeElement;
     pendingDeactivationIndex = index;
-    pendingStatusAction = activating ? "activate" : "deactivate";
+    const activating = action === true || action === "activate";
+    pendingStatusAction = typeof action === "string" ? action : (activating ? "activate" : "deactivate");
     const user = users[index];
     const title = document.querySelector("#deactivateTitle");
     const message = document.querySelector("#statusDialogMessage");
     const notice = document.querySelector("#statusDialogNotice");
     const icon = document.querySelector("#statusDialogIcon");
     const confirmButton = document.querySelector("#confirmDeactivate");
-    title.textContent = activating ? "Activate account?" : "Deactivate account?";
+    const softDeleting = pendingStatusAction === "soft-delete";
+    const permanentDeleting = pendingStatusAction === "permanent-delete";
+    title.textContent = activating ? "Activate account?" : permanentDeleting ? "Permanently delete account?" : softDeleting ? "Soft-delete account?" : "Deactivate account?";
     message.innerHTML = activating
         ? `<strong>${user.name}</strong> will be able to sign in and access the workspace again.`
+        : permanentDeleting ? `<strong>${user.name}</strong> will be removed from this demonstration. This separate action cannot be undone.`
+        : softDeleting ? `<strong>${user.name}</strong> will move to Soft deleted while retained history remains available.`
         : `<strong>${user.name}</strong> will no longer be able to sign in or access the workspace.`;
     notice.textContent = activating
         ? "The user’s existing role and retained historical records will be restored without creating a new account."
+        : permanentDeleting ? "Permanent deletion is available only because this account has no protected academic records."
         : "Historical project records, submissions, activity, and role history will remain available.";
     icon.textContent = activating ? "✓" : "!";
     icon.classList.toggle("activation", activating);
-    confirmButton.textContent = activating ? "Confirm activation" : "Confirm deactivation";
+    confirmButton.textContent = activating ? "Confirm activation" : permanentDeleting ? "Delete permanently" : softDeleting ? "Confirm soft deletion" : "Confirm deactivation";
     confirmButton.classList.toggle("danger-button", !activating);
     confirmButton.classList.toggle("success-button", activating);
     deactivateDialog.hidden = false;
@@ -153,21 +215,42 @@ function closeDeactivateDialog() {
     deactivateOverlay.hidden = true;
     pendingDeactivationIndex = null;
     pendingStatusAction = null;
+    statusDialogTrigger?.focus();
+    statusDialogTrigger = null;
 }
 document.querySelector("#cancelDeactivate").addEventListener("click", closeDeactivateDialog);
 deactivateOverlay.addEventListener("click", closeDeactivateDialog);
-document.querySelector("#confirmDeactivate").addEventListener("click", () => {
+document.querySelector("#confirmDeactivate").addEventListener("click", async () => {
     if (pendingDeactivationIndex === null) return;
     const user = users[pendingDeactivationIndex];
-    const activating = pendingStatusAction === "activate";
-    user.status = activating ? "Active" : "Deactivated";
+    const action = pendingStatusAction;
+    const activating = action === "activate";
+    const before = user.status;
+    try {
+        const base = `${window.adminAccessApi.users}/${user.id}`;
+        const response = action === "activate"
+            ? await fetch(`${base}/activate`, {method:"POST",headers:{"X-CSRF-TOKEN":window.adminCsrf,Accept:"application/json"}})
+            : action === "deactivate"
+                ? await fetch(`${base}/deactivate`, {method:"POST",headers:{"X-CSRF-TOKEN":window.adminCsrf,Accept:"application/json"}})
+                : await fetch(base, {method:"DELETE",headers:{"X-CSRF-TOKEN":window.adminCsrf,Accept:"application/json"}});
+        if (!response.ok) { const payload=await response.json(); throw new Error(payload.message||"The account change could not be saved."); }
+    } catch(error) { showToast(error.message); return; }
+    if (action === "permanent-delete") {
+        const name = user.name;
+        users.splice(pendingDeactivationIndex, 1);
+        closeDeactivateDialog(); draw();
+        persistUsers({action: "Permanently deleted account", target: name, result: "Success", reason: "Eligible soft-deleted account without protected records", before, after: "Removed"});
+        showToast(`${name} was permanently deleted.`); return;
+    }
+    user.status = activating ? "Active" : action === "soft-delete" ? "Soft deleted" : "Deactivated";
     if (activating) user.active = "Today";
     closeDeactivateDialog();
     draw();
+    persistUsers({action: activating ? "Activated account" : action === "soft-delete" ? "Soft-deleted account" : "Deactivated account", target: user.name, result: activating ? "Success" : "History retained", before, after: user.status, details: "Historical project records, submissions, activity, and role history remain available."});
     showToast(
         activating
             ? `${user.name} was activated and can access the workspace again.`
-            : `${user.name} was deactivated. Historical records were retained.`,
+            : action === "soft-delete" ? `${user.name} was soft-deleted. Historical records were retained.` : `${user.name} was deactivated. Historical records were retained.`,
     );
 });
 document.addEventListener("keydown", (event) => {
@@ -364,8 +447,9 @@ const userFormRules = {
     email: (value) => {
         const email = value.trim().toLowerCase();
         if (!email) return "University email is required.";
-        if (!/^[^\s@]+@miuegypt\.edu\.eg$/i.test(email))
-            return "Enter a valid email ending in @miuegypt.edu.eg.";
+        const domains = window.adminApprovedDomains || ["miuegypt.edu.eg"];
+        if (!/^[^\s@]+@[^\s@]+$/i.test(email) || !domains.some((domain) => email.endsWith(`@${domain}`)))
+            return `Use an approved university domain: ${domains.join(", ")}.`;
         if (users.some((user) => user.email.toLowerCase() === email))
             return "A user with this email already exists.";
         return "";
@@ -389,7 +473,7 @@ Object.keys(userFormRules).forEach((id) => {
     });
 });
 
-document.querySelector("#userForm").addEventListener("submit", (event) => {
+document.querySelector("#userForm").addEventListener("submit", async (event) => {
     event.preventDefault();
     let valid = true;
     Object.keys(userFormRules).forEach((id) => {
@@ -402,14 +486,30 @@ document.querySelector("#userForm").addEventListener("submit", (event) => {
     const firstName = document.querySelector("#first").value.trim();
     const lastName = document.querySelector("#last").value.trim();
     const role = document.querySelector("#role").value;
+    const roleLabel = role === "ta" ? "TA" : "Professor";
+    let createdUser;
+    try {
+        createdUser = await fetch(window.adminAccessApi.users, {method: "POST", headers: {"Content-Type": "application/json", "X-CSRF-TOKEN": window.adminCsrf, Accept: "application/json"}, body: JSON.stringify({name: `${firstName} ${lastName}`, email: document.querySelector("#email").value.trim().toLowerCase(), role: roleLabel})}).then(async (response) => {
+            const payload = await response.json();
+            if (!response.ok) throw new Error(payload.message || Object.values(payload.errors || {})[0]?.[0] || "The user could not be created.");
+            return payload;
+        });
+    } catch (error) {
+        const errorNode = document.querySelector('[data-error="email"]');
+        errorNode.textContent = error.message;
+        errorNode.hidden = false;
+        return;
+    }
     users.unshift({
+        id: createdUser.id,
         initials: `${firstName[0]}${lastName[0]}`.toUpperCase(),
         name: `${firstName} ${lastName}`,
         email: document.querySelector("#email").value.trim().toLowerCase(),
-        role: role === "ta" ? "TA" : "Professor",
+        role: roleLabel,
         status: "Active",
         active: "Just added",
     });
+    persistUsers({action: "Created staff account", target: `${firstName} ${lastName}`, result: "Success", reason: "Approved university domain and unique email", before: "No account", after: role === "ta" ? "TA" : "Professor"});
     toggleDrawer(false);
     document.querySelector("#userForm").reset();
     filter = "all";
@@ -422,7 +522,14 @@ document.querySelector("#clearUserFilter").addEventListener("click", () => {
     draw();
 });
 draw();
+restoreUsers();
+document.querySelector("#userSearch").addEventListener("input", (event) => { searchTerm = event.target.value.trim().toLowerCase(); draw(); });
+document.querySelector("#userStatus").addEventListener("change", (event) => { statusFilter = event.target.value; draw(); });
 const usersPageState = new URLSearchParams(location.search).get("state");
+const usersPageTab = new URLSearchParams(location.search).get("tab");
+if (["all", "pending", "requests"].includes(usersPageTab)) {
+    document.querySelector(`[data-tab="${usersPageTab}"]`)?.click();
+}
 if (usersPageState === "error") {
     document.querySelector("#usersToolbar").hidden = true;
     document.querySelector("#usersTableWrap").hidden = true;

@@ -1,314 +1,40 @@
 @extends('layouts.admin')
-
 @section('title', 'Semesters and Courses')
 @section('page-class', 'page courses')
-
 @push('styles')
-    <link rel="stylesheet" href="{{ route('admin.assets.css', ['path' => 'pages/admin-courses.css']) }}">
+<link rel="stylesheet" href="{{ route('admin.assets.css', ['path' => 'pages/admin-courses.css']) }}?v={{ filemtime(resource_path('css/pages/admin-courses.css')) }}">
 @endpush
-
 @section('content')
-<x-admin.page-header eyebrow="Academic structure" title="Semesters and courses" description="Maintain catalog periods and the work by semester, course, then project.">
-                    <button class="btn" id="addSemester">+ Add semester</button>
-</x-admin.page-header>
-                <nav class="course-tabs" aria-label="Academic structure">
-                    <button class="active" data-course-tab="semesters">
-                        Semesters</button
-                    ><button data-course-tab="courses">Courses</button>
-                </nav>
-                <section id="semestersPanel" class="semester-grid">
-                    <article class="card semester-card">
-                        <span class="badge success">Active</span>
-                        <h2>Fall 2026</h2>
-                        <p>Sep 1–Dec 20, 2026</p>
-                        <footer>
-                            <div>
-                                <strong>18 courses</strong
-                                ><small>452 students</small>
-                            </div>
-                            <button data-manage="Fall 2026">Manage</button>
-                        </footer>
-                    </article>
-                    <article class="card semester-card">
-                        <span class="badge review">Scheduled</span>
-                        <h2>Spring 2026</h2>
-                        <p>Jan 12–May 15, 2026</p>
-                        <footer>
-                            <div>
-                                <strong>16 courses</strong
-                                ><small>421 students</small>
-                            </div>
-                            <button data-manage="Spring 2026">Manage</button>
-                        </footer>
-                    </article>
-                    <article class="card semester-card">
-                        <span class="badge">Archived</span>
-                        <h2>Fall 2025</h2>
-                        <p>Sep 1–Dec 20, 2025</p>
-                        <footer>
-                            <div>
-                                <strong>15 courses</strong
-                                ><small>398 students</small>
-                            </div>
-                            <button data-manage="Fall 2025">Manage</button>
-                        </footer>
-                    </article>
-                </section>
-                <section id="coursesPanel" class="card courses-table" hidden>
-                    <header>
-                        <h2>Fall 2026 courses</h2>
-                        <p>18 courses in the active semester</p>
-                    </header>
-                    <table id="coursesTable">
-                        <thead>
-                            <tr>
-                                <th>Course</th>
-                                <th>Professor</th>
-                                <th>Students</th>
-                                <th>Projects</th>
-                                <th></th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr>
-                                <td>
-                                    <strong>CS 490</strong><br /><small
-                                        >Senior Project</small
-                                    >
-                                </td>
-                                <td>Professor Lee</td>
-                                <td>24</td>
-                                <td>8</td>
-                                <td>
-                                    <button
-                                        type="button"
-                                        data-manage-course
-                                        data-code="CS 490"
-                                        data-name="Senior Project"
-                                        data-professor="Professor Lee"
-                                        data-students="24"
-                                        data-projects="8"
-                                    >
-                                        Manage
-                                    </button>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td>
-                                    <strong>CS 342</strong><br /><small
-                                        >Database Systems</small
-                                    >
-                                </td>
-                                <td>Dr. Lina Haddad</td>
-                                <td>31</td>
-                                <td>6</td>
-                                <td>
-                                    <button
-                                        type="button"
-                                        data-manage-course
-                                        data-code="CS 342"
-                                        data-name="Database Systems"
-                                        data-professor="Dr. Lina Haddad"
-                                        data-students="31"
-                                        data-projects="6"
-                                    >
-                                        Manage
-                                    </button>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td>
-                                    <strong>CS 301</strong><br /><small
-                                        >Software Engineering</small
-                                    >
-                                </td>
-                                <td>Professor Nabil</td>
-                                <td>28</td>
-                                <td>7</td>
-                                <td>
-                                    <button
-                                        type="button"
-                                        data-manage-course
-                                        data-code="CS 301"
-                                        data-name="Software Engineering"
-                                        data-professor="Professor Nabil"
-                                        data-students="28"
-                                        data-projects="7"
-                                    >
-                                        Manage
-                                    </button>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                    <div class="page-state" id="coursesEmptyState" hidden>
-                        <span class="state-icon">0</span>
-                        <h2>No courses yet</h2>
-                        <p>Add the first course to the active semester.</p>
-                    </div>
-                </section>
-                <section
-                    class="card page-state"
-                    id="semestersEmptyState"
-                    hidden
-                >
-                    <span class="state-icon">0</span>
-                    <h2>No semesters yet</h2>
-                    <p>
-                        Create a semester before adding courses and academic
-                        projects.
-                    </p>
-                    <button class="btn" type="button" id="emptyAddSemester">
-                        + Add semester
-                    </button>
-                </section>
-                <section
-                    class="card page-state error-state"
-                    id="academicErrorState"
-                    hidden
-                >
-                    <span class="state-icon">!</span>
-                    <h2>Academic structure could not be loaded</h2>
-                    <p>
-                        Something went wrong while loading semesters and
-                        courses.
-                    </p>
-                    <button
-                        class="btn"
-                        type="button"
-                        onclick="location.href = '/admin/courses'"
-                    >
-                        Retry
-                    </button>
-                </section>
+<x-admin.page-header eyebrow="Academic structure" title="Semesters and courses" description="Maintain catalog periods and the work by semester, course, then project."><button class="btn" id="addAcademic">+ Add semester</button></x-admin.page-header>
+<nav class="course-tabs" aria-label="Academic structure"><button class="active" data-course-tab="semesters">Semesters</button><button data-course-tab="courses">Courses</button></nav>
+<section class="academic-summary" aria-label="Academic structure summary"><article><span>Semesters</span><strong id="summarySemesters">3</strong></article><article><span>Courses</span><strong id="summaryCourses">3</strong></article><article><span>Students</span><strong id="summaryStudents">83</strong></article><article><span>Professors</span><strong id="summaryProfessors">3</strong></article><article><span>Projects</span><strong id="summaryProjects">21</strong></article></section>
+<div class="academic-toolbar" id="semesterToolbar"><label><span class="sr-only">Search semesters</span><input class="control" id="semesterSearch" type="search" placeholder="Search semesters"></label><label><span class="sr-only">Filter semester status</span><select class="control" id="semesterStatusFilter"><option value="all">All statuses</option><option value="upcoming">Upcoming</option><option value="active">Active</option><option value="completed">Completed</option><option value="archived">Archived</option></select></label></div>
+<section id="semestersPanel" class="semester-grid">
+@foreach ([['Fall 2026','active','2026-09-01','2026-12-20',3,83],['Spring 2026','completed','2026-01-12','2026-05-15',16,421],['Fall 2025','archived','2025-09-01','2025-12-20',15,398]] as [$name,$status,$start,$end,$courses,$students])
+<article class="card semester-card" data-status="{{ $status }}" data-start="{{ $start }}" data-end="{{ $end }}" data-courses="{{ $courses }}" data-students="{{ $students }}"><span class="badge {{ $status === 'active' ? 'success' : ($status === 'completed' ? 'review' : '') }}">{{ ucfirst($status) }}</span><h2>{{ $name }}</h2><p>{{ date('M j', strtotime($start)) }}–{{ date('M j, Y', strtotime($end)) }}</p><footer><div><strong>{{ $courses }} courses</strong><small>{{ $students }} students</small></div><button type="button" data-manage="{{ $name }}">Manage</button></footer></article>
+@endforeach
+</section>
+<section id="catalogPanel" class="card courses-table" hidden><header><div><h2>Course catalog</h2><p id="catalogCountCopy">7 reusable courses</p></div><label class="catalog-search"><span class="sr-only">Search course catalog</span><input class="control" id="catalogSearch" type="search" placeholder="Search code or course name"></label></header><div class="table-scroll"><table id="catalogTable"><thead><tr><th>Course</th><th>Default professor</th><th>Default capacity</th><th>Semester assignments</th><th></th></tr></thead><tbody>
+@foreach ([['CS 205','Data Structures','Dr. Mona Adel',35],['CS 220','Web Development','Professor Nabil',30],['CS 301','Software Engineering','Professor Nabil',30],['CS 315','Software Testing','Professor Lee',30],['CS 342','Database Systems','Dr. Lina Haddad',35],['CS 410','Artificial Intelligence','Dr. Mona Adel',30],['CS 490','Senior Project','Professor Lee',30]] as [$code,$name,$professor,$capacity])
+<tr data-catalog-row data-code="{{ $code }}" data-name="{{ $name }}" data-professor="{{ $professor }}" data-tas="" data-enrollment="0" data-capacity="{{ $capacity }}" data-projects="0" data-allowance="3"><td><strong>{{ $code }}</strong><br><small>{{ $name }}</small></td><td>{{ $professor }}</td><td>{{ $capacity }}</td><td data-assignment-count>0 semesters</td><td><button type="button" data-manage-catalog>Manage</button></td></tr>
+@endforeach
+</tbody></table></div><div class="page-state" id="catalogEmptyState" hidden><span class="state-icon">0</span><h2>No catalog courses found</h2><p>Add a course to make it available for semester assignment.</p></div></section>
+<section id="coursesPanel" class="card courses-table" hidden><header><div><h2>Semester course assignments</h2><p id="courseCountCopy">3 courses shown</p></div><div class="academic-toolbar course-toolbar"><label><span class="sr-only">Search assigned courses</span><input class="control" id="courseSearch" type="search" placeholder="Search code, course or professor"></label><label><span class="sr-only">Filter by semester</span><select class="control" id="courseSemesterFilter"><option value="all">All semesters</option><option>Fall 2026</option><option>Spring 2026</option><option>Fall 2025</option></select></label></div></header><div class="table-scroll"><table id="coursesTable"><thead><tr><th>Course</th><th>Professor</th><th>Semester</th><th>Enrollment</th><th>Projects</th><th></th></tr></thead><tbody>
+@foreach ([['CS 490','Senior Project','Professor Lee',24,30,8],['CS 342','Database Systems','Dr. Lina Haddad',31,35,6],['CS 301','Software Engineering','Professor Nabil',28,30,7]] as [$code,$name,$professor,$students,$capacity,$projects])
+<tr data-course-row data-semester="Fall 2026" data-archived="false"><td><strong>{{ $code }}</strong><br><small>{{ $name }}</small></td><td>{{ $professor }}</td><td>Fall 2026</td><td>{{ $students }} / {{ $capacity }}</td><td><strong>{{ min($projects, 3) }} of 3 used</strong><br><small>{{ $projects >= 3 ? 'Project limit reached' : (3 - $projects).' available' }}</small></td><td><button type="button" hidden data-manage-course data-code="{{ $code }}" data-name="{{ $name }}" data-professor="{{ $professor }}" data-semester="Fall 2026" data-students="{{ $students }}" data-capacity="{{ $capacity }}" data-projects="{{ min($projects, 3) }}" data-tas="" data-allowance="3">Assigned</button></td></tr>
+@endforeach
+</tbody></table></div><div class="page-state" id="coursesEmptyState" hidden><span class="state-icon">0</span><h2>No courses found</h2><p id="coursesEmptyCopy">Add the first course to the selected semester.</p></div></section>
+<section class="card page-state" id="semestersEmptyState" hidden><span class="state-icon">0</span><h2>No semesters found</h2><p id="semestersEmptyCopy">Create a semester before adding courses and academic projects.</p><button class="btn" type="button" id="emptyAddSemester">+ Add semester</button></section>
+<section class="card page-state error-state" id="academicErrorState" hidden><span class="state-icon">!</span><h2>Academic structure could not be loaded</h2><p>Something went wrong while loading semesters and courses.</p><a class="btn" href="{{ route('admin.courses') }}">Retry</a></section>
+<section class="card ta-access-admin" id="ta-access"><header><div><p class="eyebrow">Access administration</p><h2>Teaching assistant access</h2><p>Review course assignments and project-level permissions. Removing a course TA immediately revokes related project access.</p></div><span class="badge info" id="taAccessCount">0 active</span></header><div class="ta-access-columns"><div><h3>Course assignments</h3><div id="courseTaAssignments" class="ta-access-list"><p>Loading course assignments…</p></div></div><div><h3>Project permissions</h3><div id="projectTaPermissions" class="ta-access-list"><p>Loading project permissions…</p></div></div></div><div class="permission-history"><h3>Recent permission history</h3><div id="taPermissionHistory"><p>No permission changes recorded.</p></div></div><p id="taAccessStatus" class="settings-status" role="status" aria-live="polite"></p></section>
 @endsection
-
 @push('overlays')
-            <div class="course-overlay" id="semesterOverlay" hidden></div>
-            <aside
-                class="semester-drawer"
-                id="semesterDrawer"
-                aria-hidden="true"
-            >
-                <button class="drawer-x" id="closeSemester">×</button>
-                <p class="eyebrow">Academic structure</p>
-                <h2 id="semesterDrawerTitle">Add semester</h2>
-                <form id="semesterForm" novalidate>
-                    <label class="field"
-                        ><span>Semester name</span
-                        ><input
-                            class="control"
-                            id="semesterName"
-                            placeholder="Fall 2027" /><small
-                            class="error"
-                            id="semesterNameError"
-                            hidden
-                        ></small
-                    ></label>
-                    <div class="date-grid">
-                        <label class="field"
-                            ><span>Start date</span
-                            ><input
-                                class="control"
-                                id="semesterStart"
-                                type="date" /><small
-                                class="error"
-                                id="semesterStartError"
-                                hidden
-                            ></small></label
-                        ><label class="field"
-                            ><span>End date</span
-                            ><input
-                                class="control"
-                                id="semesterEnd"
-                                type="date" /><small
-                                class="error"
-                                id="semesterEndError"
-                                hidden
-                            ></small
-                        ></label>
-                    </div>
-                    <label class="invite"
-                        ><input type="checkbox" id="semesterActive" /> Set as
-                        active semester</label
-                    >
-                    <div class="drawer-actions">
-                        <button
-                            type="button"
-                            class="btn secondary"
-                            id="cancelSemester"
-                        >
-                            Cancel</button
-                        ><button class="btn">Save semester</button>
-                    </div>
-                </form>
-            </aside>
-            <div class="course-overlay" id="courseOverlay" hidden></div>
-            <aside class="semester-drawer" id="courseDrawer" aria-hidden="true">
-                <button type="button" class="drawer-x" id="closeCourse">
-                    ×
-                </button>
-                <p class="eyebrow">Academic structure</p>
-                <h2 id="courseDrawerTitle">Manage course</h2>
-                <form id="courseForm" novalidate>
-                    <label class="field"
-                        ><span>Course code</span
-                        ><input
-                            class="control"
-                            id="courseCode"
-                            readonly /></label
-                    ><label class="field"
-                        ><span>Course name</span
-                        ><input class="control" id="courseName" /><small
-                            class="error"
-                            id="courseNameError"
-                            hidden
-                        ></small></label
-                    ><label class="field"
-                        ><span>Professor</span
-                        ><input class="control" id="courseProfessor" /><small
-                            class="error"
-                            id="courseProfessorError"
-                            hidden
-                        ></small
-                    ></label>
-                    <div class="date-grid">
-                        <label class="field"
-                            ><span>Students</span
-                            ><input
-                                class="control"
-                                id="courseStudents"
-                                type="number"
-                                min="0" /></label
-                        ><label class="field"
-                            ><span>Projects</span
-                            ><input
-                                class="control"
-                                id="courseProjects"
-                                type="number"
-                                min="0"
-                        /></label>
-                    </div>
-                    <div class="drawer-actions">
-                        <button
-                            type="button"
-                            class="btn secondary"
-                            id="cancelCourse"
-                        >
-                            Cancel</button
-                        ><button class="btn">Save course</button>
-                    </div>
-                </form>
-            </aside>
-            <div class="toast" id="semesterToast" hidden>
-                <div>
-                    <strong>Saved</strong>
-                    <p>Semester details updated.</p>
-                </div>
-                <button>×</button>
-            </div>
+<div class="course-overlay" id="catalogOverlay" hidden></div><aside class="semester-drawer" id="catalogDrawer" aria-hidden="true" aria-labelledby="catalogDrawerTitle"><button type="button" class="drawer-x" id="closeCatalog" aria-label="Close course catalog form">×</button><p class="eyebrow">Course catalog</p><h2 id="catalogDrawerTitle">Add course</h2><form id="catalogForm" novalidate><label class="field"><span>Course code</span><input class="control" id="catalogCode" placeholder="CS 420"><small class="error" id="catalogCodeError" hidden></small></label><label class="field"><span>Course name</span><input class="control" id="catalogName" placeholder="Machine Learning"><small class="error" id="catalogNameError" hidden></small></label><fieldset class="field professor-picker" id="catalogProfessor"><legend>Eligible professors <small id="catalogProfessorCount">0 of 3 selected</small></legend><button class="control professor-trigger" id="catalogProfessorTrigger" type="button" aria-haspopup="listbox" aria-expanded="false"><span id="catalogProfessorSummary">Choose up to three professors</span><span aria-hidden="true">⌄</span></button><div class="professor-popover" id="catalogProfessorPopover" hidden><label class="professor-search"><span class="sr-only">Search professors</span><input class="control" id="catalogProfessorSearch" type="search" placeholder="Search professors…" autocomplete="off"></label><div class="professor-options" role="listbox" aria-multiselectable="true"><label><input type="checkbox" value="Professor Lee"><span>Professor Lee</span></label><label><input type="checkbox" value="Dr. Lina Haddad"><span>Dr. Lina Haddad</span></label><label><input type="checkbox" value="Professor Nabil"><span>Professor Nabil</span></label><label><input type="checkbox" value="Dr. Mona Adel"><span>Dr. Mona Adel</span></label></div><p class="professor-no-results" id="catalogProfessorEmpty" hidden>No professors match your search.</p></div><div class="professor-chips" id="catalogProfessorChips"></div><small class="field-help">Search and select up to three eligible professors.</small><small class="error" id="catalogProfessorError" hidden></small></fieldset><label class="field"><span>Course teaching assistants</span><select class="control" id="catalogTas" multiple size="2"><option>Sara Ahmed</option><option>Nour Karim</option></select></label><div class="date-grid"><label class="field"><span>Default enrollment</span><input class="control" id="catalogEnrollment" type="number" min="0" value="0"></label><label class="field"><span>Capacity</span><input class="control" id="catalogCapacity" type="number" min="1" value="30"><small class="error" id="catalogCapacityError" hidden></small></label></div><div class="date-grid"><label class="field"><span>Projects</span><input class="control" id="catalogProjects" type="number" min="0" value="0"></label><label class="field"><span>Academic Project allowance</span><input class="control" id="catalogAllowance" type="number" min="0" max="3" value="3"><small class="error" id="catalogAllowanceError" hidden></small></label></div><aside class="course-roster-note"><strong>Reusable catalog course</strong><p>All saved information will be copied when this course is assigned to a semester.</p></aside><div class="drawer-actions"><button type="button" class="btn secondary" id="cancelCatalog">Cancel</button><button class="btn" id="saveCatalogCourse">Add course</button></div></form></aside>
+<div class="course-overlay" id="semesterOverlay" hidden></div><aside class="semester-drawer" id="semesterDrawer" aria-hidden="true" aria-labelledby="semesterDrawerTitle"><button type="button" class="drawer-x" id="closeSemester" aria-label="Close semester form">×</button><p class="eyebrow">Academic structure</p><h2 id="semesterDrawerTitle">Add semester</h2><form id="semesterForm" novalidate><label class="field"><span>Semester name</span><input class="control" id="semesterName" placeholder="Fall 2027"><small class="error" id="semesterNameError" hidden></small></label><div class="date-grid"><label class="field"><span>Start date</span><input class="control" id="semesterStart" type="date"><small class="error" id="semesterStartError" hidden></small></label><label class="field"><span>End date</span><input class="control" id="semesterEnd" type="date"><small class="error" id="semesterEndError" hidden></small></label></div><label class="field"><span>Status</span><select class="control" id="semesterStatus"><option value="upcoming">Upcoming</option><option value="active">Active</option><option value="completed">Completed</option><option value="archived">Archived</option></select><small>Only one semester can be active at a time.</small></label><aside class="semester-course-summary" id="semesterCourseSummary" hidden><div><span>Courses in this semester</span><strong id="managedSemesterCourseCount">0 courses</strong><small id="managedSemesterStudentCount">0 enrolled students</small></div><div><button type="button" class="btn secondary" id="viewSemesterCourses">View courses</button><button type="button" class="btn" id="addSemesterCourse">+ Assign course</button></div></aside><div class="drawer-actions"><button type="button" class="btn danger secondary" id="archiveSemester" hidden>Archive</button><button type="button" class="btn secondary" id="cancelSemester">Cancel</button><button class="btn">Save semester</button></div></form></aside>
+<div class="course-overlay" id="courseOverlay" hidden></div><aside class="semester-drawer simple-assignment" id="courseDrawer" aria-hidden="true" aria-labelledby="courseDrawerTitle"><button type="button" class="drawer-x" id="closeCourse" aria-label="Close course form">×</button><p class="eyebrow">Semester courses</p><h2 id="courseDrawerTitle">Assign course</h2><form id="courseForm" novalidate><label class="field" id="courseCatalogField"><span>Available course</span><select class="control" id="courseCatalog"><option value="">Choose an existing course</option></select><small class="error" id="courseCatalogError" hidden></small><small>Only catalog courses not already assigned to this semester are shown.</small></label><div class="assignment-detail" hidden><input id="courseCode"><input id="courseName"><select id="courseSemester"></select><select id="courseProfessor" multiple><option>Professor Lee</option><option>Dr. Lina Haddad</option><option>Professor Nabil</option><option>Dr. Mona Adel</option></select><select id="courseTas" multiple><option>Sara Ahmed</option><option>Nour Karim</option></select><input id="courseStudents" type="number"><input id="courseCapacity" type="number"><input id="courseProjects" type="number"><input id="courseAllowance" type="number"><small class="error" id="courseCodeError" hidden></small><small class="error" id="courseNameError" hidden></small><small class="error" id="courseProfessorError" hidden></small><small class="error" id="courseCapacityError" hidden></small><small class="error" id="courseAllowanceError" hidden></small></div><aside class="course-roster-note"><strong>Course information</strong><p id="assignmentCourseSummary">Choose a catalog course to see the saved professor, TA, capacity, enrollment, projects, and allowance.</p></aside><div class="drawer-actions"><button type="button" class="btn secondary" id="cancelCourse">Cancel</button><button class="btn" id="saveCourse">Assign course</button><button type="button" id="archiveCourse" hidden>Archive course</button></div></form></aside>
+<div class="toast" id="semesterToast" hidden><div><strong>Saved</strong><p>Academic structure updated.</p></div><button type="button" aria-label="Dismiss notification">×</button></div><div class="confirm-overlay" id="academicConfirmOverlay" hidden></div><section class="academic-confirm" id="academicConfirm" role="dialog" aria-modal="true" aria-labelledby="academicConfirmTitle" hidden><p class="eyebrow">Confirm change</p><h2 id="academicConfirmTitle">Confirm action</h2><p id="academicConfirmCopy"></p><div><button type="button" class="btn secondary" id="academicConfirmCancel">Cancel</button><button type="button" class="btn" id="academicConfirmAccept">Confirm</button></div></section>
+<div class="confirm-overlay" id="taAccessConfirmOverlay" hidden></div><section class="academic-confirm ta-access-confirm" id="taAccessConfirm" role="alertdialog" aria-modal="true" aria-labelledby="taAccessConfirmTitle" aria-describedby="taAccessConfirmCopy" hidden><span class="ta-access-confirm__icon" aria-hidden="true">!</span><p class="eyebrow">Access administration</p><h2 id="taAccessConfirmTitle">Confirm access change</h2><p id="taAccessConfirmCopy"></p><aside><strong>What happens next</strong><span id="taAccessConfirmImpact"></span></aside><div><button type="button" class="btn secondary" id="taAccessConfirmCancel">Cancel</button><button type="button" class="btn danger" id="taAccessConfirmAccept">Confirm</button></div></section>
 @endpush
-
 @push('scripts')
-    <script src="{{ route('admin.assets.js', ['path' => 'pages/admin-courses.js']) }}"></script>
+<script>window.adminDatabaseAcademic = true; window.adminDemoStateUrl = @json(route('admin.demo-state.store', 'courses')); window.adminCsrf = @json(csrf_token()); window.adminAcademicApi = {academic:@json(route('admin.api.academic.index')), projects:@json(route('admin.api.projects.index')), users:@json(route('admin.api.users.index')), audit:@json(route('admin.api.audit')), projectBase:@json(url('/admin/api/projects')), offeringBase:@json(url('/admin/api/course-offerings')), semesterBase:@json(url('/admin/api/semesters')), courseBase:@json(url('/admin/api/courses'))};</script><script src="{{ route('admin.assets.js', ['path' => 'pages/admin-courses.js']) }}?v={{ filemtime(resource_path('js/pages/admin-courses.js')) }}"></script><script src="{{ route('admin.assets.js', ['path' => 'pages/admin-academic-database.js']) }}?v={{ filemtime(resource_path('js/pages/admin-academic-database.js')) }}"></script><script src="{{ route('admin.assets.js', ['path' => 'pages/admin-ta-access.js']) }}"></script>
 @endpush

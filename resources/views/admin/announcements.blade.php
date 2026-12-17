@@ -50,7 +50,7 @@
                         <h1>New announcement</h1>
                         <span
                             >Send a system-wide message through Milestone and
-                            university email.</span
+                            university email. Email delivery is simulated during Phase 1.</span
                         >
                     </header>
                     <div class="compose-layout">
@@ -264,7 +264,7 @@
 
 @push('overlays')
             <div class="confirm-overlay" id="confirmOverlay" hidden></div>
-            <section class="confirm" id="confirmDialog" hidden>
+            <section class="confirm" id="confirmDialog" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" hidden>
                 <h2 id="confirmTitle">Send announcement?</h2>
                 <p id="confirmCopy"></p>
                 <div>
@@ -283,5 +283,6 @@
 @endpush
 
 @push('scripts')
+    <script>window.announcementStoreUrl = @json(route('admin.announcements.store')); window.announcementCsrf = @json(csrf_token()); window.initialAnnouncements = @json($announcements);</script>
     <script src="{{ route('admin.assets.js', ['path' => 'pages/admin-announcements.js']) }}"></script>
 @endpush

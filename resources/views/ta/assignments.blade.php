@@ -131,5 +131,7 @@
 @endsection
 
 @push('scripts')
+    <script>window.taDashboardUrl = @json(route('ta.dashboard')); window.taReviewPage=@json(route('ta.reviews')); window.taCsrf=@json(csrf_token()); window.taPhaseTwoApi={assignments:@json(route('ta.api.assignments')),invitationBase:@json(url('/ta/api/invitations'))};</script>
     <script src="{{ route('ta.assets.js', ['path' => 'pages/ta-invitations.js']) }}"></script>
+    <script src="{{ route('ta.assets.js', ['path' => 'pages/ta-phase2.js']) }}"></script>
 @endpush

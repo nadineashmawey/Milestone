@@ -8,7 +8,7 @@
 @endprepend
 
 @prepend('scripts')
-    <script src="{{ route('ta.assets.js', ['path' => 'components/ta-dropdowns.js']) }}"></script>
+    <script src="{{ route('ta.assets.js', ['path' => 'components/admin-dropdowns.js']) }}"></script>
 @endprepend
 
 @section('page')
@@ -16,6 +16,7 @@
         <div class="ta-container">
             @yield('content')
         </div>
+        <x-dashboard-confirm />
     </main>
     @stack('overlays')
 @endsection

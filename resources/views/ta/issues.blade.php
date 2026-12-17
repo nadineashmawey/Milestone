@@ -96,5 +96,7 @@
 @endsection
 
 @push('scripts')
+    <script>window.taStateUrl = @json(route('ta.demo-state.store', 'issues')); window.taStateReadUrl = @json(route('ta.demo-state.show', 'issues')); window.taCsrf = @json(csrf_token()); window.taPhaseTwoApi={assignments:@json(route('ta.api.assignments')),issues:@json(route('ta.api.issues.store'))};</script>
     @vite('resources/js/ta-issues.js')
+    <script src="{{ route('ta.assets.js', ['path' => 'pages/ta-phase2.js']) }}"></script>
 @endpush

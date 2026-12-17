@@ -9,9 +9,12 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::table('courses', function (Blueprint $table) {
-            $table->unsignedTinyInteger('project_allowance')->default(3);
-        });
+        // The Admin tables add project_allowance too, so it's only added here when they haven't run.
+        if (! Schema::hasColumn('courses', 'project_allowance')) {
+            Schema::table('courses', function (Blueprint $table) {
+                $table->unsignedTinyInteger('project_allowance')->default(3);
+            });
+        }
         Schema::table('teams', function (Blueprint $table) {
             $table->foreignId('leader_id')->nullable()->constrained('users')->restrictOnDelete();
         });
@@ -162,6 +165,6 @@ return new class extends Migration
             Schema::dropIfExists($table);
         }
         Schema::table('teams', fn (Blueprint $table) => $table->dropConstrainedForeignId('leader_id'));
-        Schema::table('courses', fn (Blueprint $table) => $table->dropColumn('project_allowance'));
+        // project_allowance stays: the Admin tables' rollback drops it.
     }
 };

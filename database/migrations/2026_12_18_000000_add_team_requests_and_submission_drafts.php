@@ -135,7 +135,11 @@ return new class extends Migration
         }
         Schema::table('attachments', fn (Blueprint $table) => $table->dropColumn('label'));
         Schema::table('tasks', fn (Blueprint $table) => $table->dropColumn(['description', 'priority', 'blocked_reason']));
-        Schema::table('teams', fn (Blueprint $table) => $table->dropConstrainedForeignId('leader_assigned_by'));
+        Schema::table('teams', function (Blueprint $table) {
+            $table->dropForeign(['leader_assigned_by']);
+            $table->dropIndex(['leader_assigned_by']);
+            $table->dropColumn('leader_assigned_by');
+        });
         Schema::table('projects', function (Blueprint $table) {
             $table->dropUnique(['join_code']);
             $table->dropColumn('join_code');

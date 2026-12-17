@@ -16,6 +16,7 @@
         <div class="container">
             @yield('content')
         </div>
+        <x-dashboard-confirm />
         @stack('overlays')
     </main>
 @endsection

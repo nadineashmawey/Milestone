@@ -2,7 +2,15 @@
 
 use App\Http\Controllers\AcademicReportController;
 use App\Http\Controllers\AdminImportController;
+use App\Http\Controllers\AdminDemoStateController;
+use App\Http\Controllers\AdminAnnouncementController;
+use App\Http\Controllers\AdminAcademicController;
+use App\Http\Controllers\AdminDomainController;
+use App\Http\Controllers\AdminProjectBackendController;
+use App\Http\Controllers\AdminOverviewController;
+use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Professor\ProjectController as ProfessorProjectController;
 use App\Http\Controllers\ProfessorCourseController;
 use App\Http\Controllers\ProfessorExtensionController;
@@ -10,6 +18,8 @@ use App\Http\Controllers\ProfessorRiskRadarController;
 use App\Http\Controllers\ProfessorSubmissionController;
 use App\Http\Controllers\ProfessorTeamController;
 use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\TaDemoStateController;
+use App\Http\Controllers\TaWorkflowController;
 use App\Http\Middleware\EnsureAcademicAccountIsActive;
 use Illuminate\Support\Facades\Route;
 
@@ -114,13 +124,57 @@ Route::prefix('admin')->name('admin.')->middleware('role:admin')->group(function
     Route::view('/users', 'admin.users')->name('users');
     Route::view('/courses', 'admin.courses')->name('courses');
     Route::view('/projects', 'admin.projects')->name('projects');
-    Route::view('/announcements', 'admin.announcements')->name('announcements');
+    Route::get('/announcements', [AdminAnnouncementController::class, 'index'])->name('announcements');
     Route::view('/audit', 'admin.audit')->name('audit');
+    Route::get('/demo-state/{resource}', [AdminDemoStateController::class, 'show'])
+        ->whereIn('resource', ['users', 'courses', 'projects'])->name('demo-state.show');
+    Route::put('/demo-state/{resource}', [AdminDemoStateController::class, 'store'])
+        ->whereIn('resource', ['users', 'courses', 'projects'])->name('demo-state.store');
 
     Route::middleware('auth')->group(function () {
+        Route::post('/announcements', [AdminAnnouncementController::class, 'store'])->name('announcements.store');
+        Route::post('/announcements/{announcement}/retry', [AdminAnnouncementController::class, 'retry'])->name('announcements.retry');
+
+        Route::get('/api/users', [AdminUserController::class, 'index'])->name('api.users.index');
+        Route::post('/api/users', [AdminUserController::class, 'store'])->name('api.users.store');
+        Route::patch('/api/users/{user}', [AdminUserController::class, 'update'])->name('api.users.update');
+        Route::post('/api/users/{user}/deactivate', [AdminUserController::class, 'deactivate'])->name('api.users.deactivate');
+        Route::post('/api/users/{user}/activate', [AdminUserController::class, 'activate'])->name('api.users.activate');
+        Route::delete('/api/users/{user}', [AdminUserController::class, 'destroy'])->name('api.users.destroy');
+
+        Route::get('/api/domains', [AdminDomainController::class, 'index'])->name('api.domains.index');
+        Route::post('/api/domains', [AdminDomainController::class, 'store'])->name('api.domains.store');
+        Route::patch('/api/domains/{domain}', [AdminDomainController::class, 'update'])->name('api.domains.update');
+        Route::delete('/api/domains/{domain}', [AdminDomainController::class, 'destroy'])->name('api.domains.destroy');
+
+        Route::get('/api/academic', [AdminAcademicController::class, 'index'])->name('api.academic.index');
+        Route::get('/api/dashboard', [AdminOverviewController::class, 'dashboard'])->name('api.dashboard');
+        Route::get('/api/audit', [AdminOverviewController::class, 'audit'])->name('api.audit');
+        Route::post('/api/semesters', [AdminAcademicController::class, 'storeSemester'])->name('api.semesters.store');
+        Route::patch('/api/semesters/{semester}', [AdminAcademicController::class, 'updateSemester'])->name('api.semesters.update');
+        Route::post('/api/courses', [AdminAcademicController::class, 'storeCourse'])->name('api.courses.store');
+        Route::patch('/api/courses/{course}', [AdminAcademicController::class, 'updateCourse'])->name('api.courses.update');
+        Route::post('/api/semesters/{semester}/courses', [AdminAcademicController::class, 'assignCourse'])->name('api.semesters.courses.store');
+        Route::delete('/api/course-offerings/{offering}/teaching-assistants/{ta}', [AdminAcademicController::class, 'removeTa'])->name('api.offerings.ta.remove');
+
+        Route::get('/api/projects', [AdminProjectBackendController::class, 'index'])->name('api.projects.index');
+        Route::post('/api/projects/{project}/transfer', [AdminProjectBackendController::class, 'transfer'])->name('api.projects.transfer');
+        Route::post('/api/projects/{project}/complete', [AdminProjectBackendController::class, 'complete'])->name('api.projects.complete');
+        Route::post('/api/projects/{project}/archive', [AdminProjectBackendController::class, 'archive'])->name('api.projects.archive');
+        Route::post('/api/projects/{project}/restore', [AdminProjectBackendController::class, 'restore'])->name('api.projects.restore');
+        Route::delete('/api/projects/{project}', [AdminProjectBackendController::class, 'destroy'])->name('api.projects.destroy');
+        Route::post('/api/projects/{project}/teaching-assistants', [AdminProjectBackendController::class, 'assignTa'])->name('api.projects.ta.assign');
+        Route::post('/api/projects/{project}/teaching-assistants/invite', [AdminProjectBackendController::class, 'inviteTa'])->name('api.projects.ta.invite');
+        Route::delete('/api/projects/{project}/teaching-assistants/{ta}', [AdminProjectBackendController::class, 'revokeTa'])->name('api.projects.ta.revoke');
+
         Route::get('/imports', [AdminImportController::class, 'index'])->name('imports');
+        Route::get('/imports/template/{type}', [AdminImportController::class, 'template'])
+            ->whereIn('type', ['students', 'staff'])
+            ->name('imports.template');
         Route::post('/imports/preview', [AdminImportController::class, 'preview'])->name('imports.preview');
         Route::post('/imports/confirm', [AdminImportController::class, 'confirm'])->name('imports.confirm');
+        Route::get('/imports/conflicts', [AdminImportController::class, 'conflicts'])->name('imports.conflicts');
+        Route::patch('/imports/conflicts/{row}', [AdminImportController::class, 'resolveConflict'])->name('imports.conflicts.resolve');
     });
 });
 
@@ -148,11 +202,33 @@ Route::prefix('ta')->name('ta.')->middleware('role:ta')->group(function () {
     Route::view('/issues', 'ta.issues')->name('issues');
     Route::view('/invitations', 'ta.assignments')->name('assignments');
     Route::view('/tasks', 'ta.tasks')->name('tasks');
+    Route::get('/demo-state/{resource}', [TaDemoStateController::class, 'show'])
+        ->whereIn('resource', ['tasks', 'reviews', 'issues'])->name('demo-state.show');
+    Route::put('/demo-state/{resource}', [TaDemoStateController::class, 'store'])
+        ->whereIn('resource', ['tasks', 'reviews', 'issues'])->name('demo-state.store');
+
+    Route::prefix('api')->name('api.')->middleware('auth')->controller(TaWorkflowController::class)->group(function () {
+        Route::get('/dashboard', 'dashboard')->name('dashboard');
+        Route::get('/assignments', 'assignments')->name('assignments');
+        Route::post('/invitations/{invitation}/respond', 'respond')->name('invitations.respond');
+        Route::get('/tasks', 'tasks')->name('tasks.index');
+        Route::post('/tasks', 'storeTask')->name('tasks.store');
+        Route::get('/reviews', 'reviews')->name('reviews.index');
+        Route::post('/reviews', 'storeReview')->name('reviews.store');
+        Route::get('/issues', 'issues')->name('issues.index');
+        Route::post('/issues', 'storeIssue')->name('issues.store');
+        Route::post('/issues/{issue}/comments', 'comment')->name('issues.comments.store');
+    });
 });
 
 require __DIR__.'/home.php'; // Home page and Help center. Loaded last, so its "/" replaces the welcome route above.
 require __DIR__.'/zina.php'; // Zina's signed-in prototype pages: dashboards, milestones, team and profile.
 
-Route::view('/notifications', 'shared.notifications')->name('notifications');
+Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications');
+Route::middleware('auth')->group(function (): void {
+    Route::patch('/notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
+    Route::patch('/notifications/{delivery}/read', [NotificationController::class, 'read'])->name('notifications.read');
+    Route::delete('/notifications/{delivery}', [NotificationController::class, 'dismiss'])->name('notifications.dismiss');
+});
 
 require __DIR__.'/academic.php';

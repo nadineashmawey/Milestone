@@ -14,6 +14,7 @@
 </x-admin.page-header>
                 <section class="card audit-card" id="auditCard">
                     <div class="audit-toolbar">
+                        <label class="audit-search"><span class="sr-only">Search audit records</span><input class="control" id="auditSearch" type="search" placeholder="Search actor, action or target"></label>
                         <div class="select" id="auditSelect">
                             <button class="select-trigger">
                                 <span>All actions</span>⌄
@@ -31,9 +32,9 @@
                                 </button>
                             </div>
                         </div>
-                        <p>
-                            <span id="visibleCount">5</span> records · Showing
-                            the last 30 days
+                        <label><span class="sr-only">Date range</span><select class="control" id="auditRange"><option value="all">All retained records</option><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option></select></label>
+                        <p id="auditRangeSummary">
+                            <span id="visibleCount">5</span> records · Showing the last 30 days
                         </p>
                     </div>
                     <div class="table-wrap">
@@ -76,7 +77,7 @@
                     <button
                         class="btn"
                         type="button"
-                        onclick="location.href = '/admin/audit'"
+                        onclick="location.href = @json(route('admin.audit'))"
                     >
                         Retry
                     </button>
@@ -94,5 +95,6 @@
 @endpush
 
 @push('scripts')
+    <script>window.adminSessionAudit = @json(session('admin_demo.audit', [])); window.adminAuditApi = @json(route('admin.api.audit'));</script>
     <script src="{{ route('admin.assets.js', ['path' => 'pages/admin-audit.js']) }}"></script>
 @endpush

@@ -13,6 +13,9 @@ return [
     // moment and the sample deadlines stay meaningful. Set DEMO_CLOCK= (empty) to use the real time.
     'clock' => env('DEMO_CLOCK', '2026-10-13 09:00'),
 
+    // Shared Phase 1 allowlist used by Admin account forms and CSV validation.
+    'university_domains' => ['miuegypt.edu.eg', 'university.edu'],
+
     'accounts' => [
         ['name' => 'Aya Hassan', 'email' => 'student@demo.milestone.test', 'role' => 'Student', 'project_type' => 'miu', 'label' => 'Student · university projects'],
         ['name' => 'Omar Khaled', 'email' => 'independent@demo.milestone.test', 'role' => 'Student', 'project_type' => 'independent', 'label' => 'Student · independent projects'],

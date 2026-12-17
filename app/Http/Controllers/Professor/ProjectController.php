@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\AcademicNotifications;
 use App\Support\CurrentUser;
 use App\Support\ProfessorProjects;
+use App\Services\CourseAccess;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -175,6 +176,7 @@ class ProjectController extends Controller
     {
         $data = $request->validated();
         $project->participants()->sync(collect($data['students'] ?? [])->mapWithKeys(fn ($id) => [$id => ['permission' => 'student']])->union(collect($data['tas'] ?? [])->mapWithKeys(fn ($id) => [$id => ['permission' => ($data['permission'] ?? '') === 'Full review' ? 'review' : 'comment']]))->all());
+        app(CourseAccess::class)->copyProjectTas($project, $request->user());
         if ($request->hasFile('brief')) {
             $file = $request->file('brief');
             $content = $file->getContent();

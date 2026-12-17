@@ -102,10 +102,14 @@
         </aside>
     </section>
     <p class="review-toast" role="status" aria-live="polite" data-toast hidden></p>
-    <dialog class="review-dialog" data-dialog>
+    <dialog class="review-dialog" data-dialog aria-labelledby="reviewDialogTitle">
         <form method="dialog"><button class="review-dialog__close" aria-label="Close">×</button></form>
-        <span class="review-dialog__icon">↗</span><h2 data-dialog-title>Review sent</h2><p data-dialog-message>Your feedback is ready for the team.</p>
+        <span class="review-dialog__icon">↗</span><h2 id="reviewDialogTitle" data-dialog-title>Review sent</h2><p data-dialog-message>Your feedback is ready for the team.</p>
         <button type="button" class="review-action review-action--primary" data-dialog-close>Done</button>
     </dialog>
 </div>
 @endsection
+@push('scripts')
+<script>window.taStateUrl = @json(route('ta.demo-state.store', 'reviews')); window.taStateReadUrl = @json(route('ta.demo-state.show', 'reviews')); window.taDashboardUrl = @json(route('ta.dashboard')); window.taCsrf = @json(csrf_token()); window.taPhaseTwoApi={assignments:@json(route('ta.api.assignments')),reviews:@json(route('ta.api.reviews.store'))};</script>
+<script src="{{ route('ta.assets.js', ['path' => 'pages/ta-phase2.js']) }}"></script>
+@endpush

@@ -8,6 +8,16 @@
 @endpush
 
 @section('content')
+@php
+    $sessionUsers = session('admin_demo.state.users', session('admin_demo.users'));
+    $activeAccountCount = $sessionUsers ? collect($sessionUsers)->where('status', 'Active')->count() : 3;
+    $academicState = session('admin_demo.state.courses', []);
+    $courseCount = $academicState['courseCount'] ?? 3;
+    $studentCount = $academicState['studentCount'] ?? 83;
+    $projectState = session('admin_demo.state.projects');
+    $activeProjectCount = $projectState ? collect($projectState)->whereIn('state', ['Active', 'Transfer needed'])->count() : 3;
+    $recentSessionAudit = collect(session('admin_demo.audit', []))->take(3);
+@endphp
 <x-admin.page-header eyebrow="System administration" title="University workspace" description="Manage people, academic structure, and retained project records.">
                     <a class="btn" href="{{ route('admin.imports') }}"
                         ><svg viewBox="0 0 24 24">
@@ -27,8 +37,8 @@
                         ></span>
                         <div>
                             <p>Active accounts</p>
-                            <strong>486</strong>
-                            <p>12 pending verification</p>
+                            <strong>{{ $activeAccountCount }}</strong>
+                            <p>1 pending role · 1 deactivated</p>
                         </div>
                     </article>
                     <article class="card metric">
@@ -40,7 +50,7 @@
                         ></span>
                         <div>
                             <p>Courses</p>
-                            <strong>18</strong>
+                            <strong>{{ $courseCount }}</strong>
                             <p>Fall 2026</p>
                         </div>
                     </article>
@@ -54,8 +64,8 @@
                         ></span>
                         <div>
                             <p>Active projects</p>
-                            <strong>31</strong>
-                            <p>Across 6 departments</p>
+                            <strong>{{ $activeProjectCount }}</strong>
+                            <p>Academic and independent</p>
                         </div>
                     </article>
                     <article class="card metric">
@@ -67,8 +77,8 @@
                         ></span>
                         <div>
                             <p>Needs review</p>
-                            <strong>5</strong>
-                            <p>Role, data, and duplicate issues</p>
+                            <strong id="dashboardReviewTotal">6</strong>
+                            <p>Role, data, import, and transfer items</p>
                         </div>
                     </article>
                 </section>
@@ -80,7 +90,7 @@
                         </header>
                         <ul class="queue-list">
                             <li>
-                                <a href="/admin/imports"
+                                <a href="{{ route('admin.users') }}?tab=pending"
                                     ><i class="queue-marker"></i
                                     ><span class="queue-copy"
                                         ><strong>Assign professor role</strong
@@ -93,12 +103,11 @@
                                 ></a>
                             </li>
                             <li>
-                                <a href="/admin/projects?transfer=1"
+                                <a href="{{ route('admin.users', ['tab' => 'requests']) }}"
                                     ><i class="queue-marker"></i
                                     ><span class="queue-copy"
                                         ><strong
-                                            >Resolve 3 duplicate CSV
-                                            rows</strong
+                                            >Resolve <span id="dashboardRosterConflicts">3</span> roster conflicts</strong
                                         ><span
                                             >students-fall-2026.csv</span
                                         ></span
@@ -107,7 +116,7 @@
                                 ></a>
                             </li>
                             <li>
-                                <a href="{{ route('admin.users') }}"
+                                <a href="{{ route('admin.projects', ['transfer' => 1]) }}"
                                     ><i class="queue-marker"></i
                                     ><span class="queue-copy"
                                         ><strong
@@ -119,6 +128,13 @@
                                         <path d="m9 18 6-6-6-6" /></svg
                                 ></a>
                             </li>
+                        </ul>
+                    </article>
+                    <article class="card panel">
+                        <header><h2>Access and retention</h2><p>Items requiring an administrator decision</p></header>
+                        <ul class="queue-list">
+                            <li><a href="{{ route('admin.courses') }}#ta-access"><i class="queue-marker"></i><span class="queue-copy"><strong><span id="dashboardTaReviews">0</span> TA access reviews</strong><span>Permissions and pending invitations</span></span><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></svg></a></li>
+                            <li><a href="{{ route('admin.projects', ['retention' => 'expiring']) }}"><i class="queue-marker"></i><span class="queue-copy"><strong><span id="dashboardRetentionExpiry">0</span> retention deadlines approaching</strong><span>Projects expiring within 60 days</span></span><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></svg></a></li>
                         </ul>
                     </article>
                     <article class="card panel">
@@ -138,20 +154,20 @@
                         <dl class="semester-stats">
                             <div>
                                 <dt>Courses</dt>
-                                <dd>18</dd>
+                                <dd>{{ $courseCount }}</dd>
                             </div>
                             <div>
                                 <dt>Projects</dt>
-                                <dd>31</dd>
+                                <dd>6</dd>
                             </div>
                             <div>
                                 <dt>Students</dt>
-                                <dd>452</dd>
+                                <dd>{{ $studentCount }}</dd>
                             </div>
                         </dl>
                         <a
                             class="btn secondary"
-                            href="/admin/courses"
+                            href="{{ route('admin.courses') }}"
                             data-manage-semester
                             >Manage semester</a
                         >
@@ -166,6 +182,10 @@
                         <a href="{{ route('admin.audit') }}">View audit history</a>
                     </header>
                     <ul class="activity-list">
+                        @foreach ($recentSessionAudit as $entry)
+                        <li><span class="avatar">UA</span><div><strong>{{ $entry['action'] }} · {{ $entry['target'] }}</strong><time>{{ $entry['time'] }}</time></div></li>
+                        @endforeach
+                        @if ($recentSessionAudit->isEmpty())
                         <li>
                             <span class="avatar">SA</span>
                             <div>
@@ -193,6 +213,11 @@
                                 ><time>Oct 5</time>
                             </div>
                         </li>
+                        @endif
                     </ul>
                 </section>
 @endsection
+
+@push('scripts')
+<script>fetch(@json(route('admin.api.dashboard')), {headers:{Accept:'application/json'}}).then(response=>response.json()).then(data=>{dashboardRosterConflicts.textContent=data.roster_conflicts;dashboardTaReviews.textContent=data.ta_access_reviews;dashboardRetentionExpiry.textContent=data.retention_expiring;dashboardReviewTotal.textContent=data.roster_conflicts+data.ta_access_reviews+data.retention_expiring;}).catch(()=>{});</script>
+@endpush
