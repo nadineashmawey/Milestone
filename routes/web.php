@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AdminImportController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Professor\ProjectController as ProfessorProjectController;
 use App\Http\Controllers\ProfessorCourseController;
 use App\Http\Controllers\ProfessorExtensionController;
@@ -152,4 +153,7 @@ Route::prefix('ta')->name('ta.')->middleware('role:ta')->group(function () {
 require __DIR__.'/home.php'; // Home page and Help center. Loaded last, so its "/" replaces the welcome route above.
 require __DIR__.'/zina.php'; // Zina's signed-in prototype pages: dashboards, milestones, team and profile.
 
-Route::view('/notifications', 'shared.notifications')->name('notifications');
+Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications');
+Route::post('/notifications/{notification}/read', [NotificationController::class, 'read'])->name('notifications.read');
+Route::post('/notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
+Route::delete('/notifications/{notification}', [NotificationController::class, 'dismiss'])->name('notifications.dismiss');

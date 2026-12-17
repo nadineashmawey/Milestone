@@ -7,16 +7,10 @@
 @endpush
 
 @section('content')
-    @php
-        // Email preferences shown on the Email tab: the same settings the Profile page saves (DLN-6).
-        $profile = app(\App\Support\ZinaDemoData::class)->profile();
-        $emailPreferences = collect(\App\Support\ZinaDemoData::NOTIFICATION_CATEGORIES)->map(fn ($category, $key) => [
-            'label' => $category[0],
-            'hint' => $category[1],
-            'email' => (bool) ($profile['values']['notifications'][$key]['email'] ?? false),
-        ]);
-    @endphp
-    <div class="as-page notifications-page" data-notifications-app>
+    <div class="as-page notifications-page" data-notifications-app
+        data-read-template="{{ route('notifications.read', ['notification' => '__ID__']) }}"
+        data-dismiss-template="{{ route('notifications.dismiss', ['notification' => '__ID__']) }}"
+        data-read-all-url="{{ route('notifications.read-all') }}">
         <header class="as-head">
             <div>
                 <p class="as-eyebrow">Your updates</p>
@@ -24,7 +18,7 @@
                 <p class="as-head-lede">Personal alerts are separate from each project's activity feed.</p>
             </div>
             {{-- The role is the navbar's one current role (Navigation::role()); this page never picks its own. --}}
-            <input type="hidden" id="notification-role" value="{{ \App\Support\Navigation::role() }}">
+        <input type="hidden" id="notification-role" value="{{ \App\Support\Navigation::role() }}">
         </header>
 
         <div class="notifications-tabs" role="tablist" aria-label="Notification channel">
@@ -88,6 +82,7 @@
                 <x-button type="button" data-detail-mark-read>Mark as read</x-button>
             </div>
         </dialog>
+        <script type="application/json" data-notification-json>@json($notifications)</script>
         <p class="notifications-toast" data-notification-toast role="status" aria-live="polite" hidden></p>
     </div>
 @endsection
