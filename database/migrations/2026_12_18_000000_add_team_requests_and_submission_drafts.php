@@ -15,9 +15,15 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // The Admin tables add the student ID too, so it's only added here when they haven't run.
+        if (! Schema::hasColumn('users', 'student_id')) {
+            Schema::table('users', function (Blueprint $table) {
+                $table->string('student_id', 30)->nullable()->unique()->after('email');
+            });
+        }
+
         Schema::table('users', function (Blueprint $table) {
             // FR-10: student ID is read-only on the profile; program and department are shown per role.
-            $table->string('student_id', 20)->nullable()->unique()->after('email');
             $table->string('program', 120)->nullable()->after('student_id');
             $table->string('department', 120)->nullable()->after('program');
             // Display options and notification channels (FR-75, UR-13).
@@ -117,7 +123,7 @@ return new class extends Migration
             $table->binary('content');
             $table->timestamps();
         });
-        if (DB::getDriverName() === 'mysql') {
+        if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
             DB::statement('ALTER TABLE submission_draft_files MODIFY content LONGBLOB NOT NULL');
         }
     }
@@ -134,9 +140,7 @@ return new class extends Migration
             $table->dropUnique(['join_code']);
             $table->dropColumn('join_code');
         });
-        Schema::table('users', function (Blueprint $table) {
-            $table->dropUnique(['student_id']);
-            $table->dropColumn(['student_id', 'program', 'department', 'preferences']);
-        });
+        // student_id stays: the Admin tables may have added it.
+        Schema::table('users', fn (Blueprint $table) => $table->dropColumn(['program', 'department', 'preferences']));
     }
 };
