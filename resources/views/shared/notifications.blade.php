@@ -7,7 +7,7 @@
 @endpush
 
 @push('scripts')
-    <script>window.liveAnnouncementNotifications = @json($announcementNotifications ?? []); window.notificationApi = {readBase:@json(url('/notifications')), readAll:@json(route('notifications.read-all')), csrf:@json(csrf_token())};</script>
+    <script>window.liveAnnouncementNotifications = @json($announcementNotifications ?? []); window.storedNotifications = @json($storedNotifications ?? []); window.notificationApi = {readBase:@json(url('/notifications')), readAll:@json(route('notifications.read-all')), csrf:@json(csrf_token())};</script>
 @endpush
 
 @section('content')
@@ -88,6 +88,7 @@
             <p class="notification-detail__description" data-detail-description></p>
             <p class="notification-detail__time" data-detail-time></p>
             <div class="notification-detail__actions">
+                <a class="ms-button" data-detail-link href="#" hidden>Open</a>
                 <x-button type="button" variant="secondary" data-detail-dismiss>Dismiss</x-button>
                 <x-button type="button" data-detail-mark-read>Mark as read</x-button>
             </div>

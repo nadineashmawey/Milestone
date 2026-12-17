@@ -248,6 +248,8 @@ require __DIR__.'/zina.php'; // Zina's signed-in prototype pages: dashboards, mi
 Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications');
 Route::middleware('auth')->group(function (): void {
     Route::patch('/notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
+    Route::patch('/notifications/stored/{id}/read', [NotificationController::class, 'readStored'])->name('notifications.stored.read');
+    Route::delete('/notifications/stored/{id}', [NotificationController::class, 'dismissStored'])->name('notifications.stored.dismiss');
     Route::patch('/notifications/{delivery}/read', [NotificationController::class, 'read'])->name('notifications.read');
     Route::delete('/notifications/{delivery}', [NotificationController::class, 'dismiss'])->name('notifications.dismiss');
 });

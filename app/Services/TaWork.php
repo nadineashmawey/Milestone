@@ -47,8 +47,8 @@ class TaWork
             $submitted = Submission::where('team_id', $team->id)->where('milestone_id', $milestone->id)->value('status');
 
             return ['project' => $project, 'team' => $team, 'milestone' => $milestone, 'due' => $due, 'status' => $submitted ?? 'Not started',
-                'overdue' => $due && $due->lessThan($now) && ! $submitted, 'soon' => $due && $due->greaterThanOrEqualTo($now) && $due->lessThan($now->addDays(7))];
-        })))->filter(fn ($row) => $row['overdue'] || $row['soon'])->sortBy(fn ($row) => $row['due'])->values();
+                'overdue' => $due && $due->lessThan($now) && $due->greaterThan($now->subDays(14)) && ! $submitted, 'soon' => $due && $due->greaterThanOrEqualTo($now) && $due->lessThan($now->addDays(7))];
+        })))->filter(fn ($row) => $row['overdue'] || $row['soon'])->sortBy(fn ($row) => $row['due'])->take(10)->values();
 
         return [
             'projects' => $projects->map(fn (Project $project) => ['model' => $project, 'permission' => $this->permission($ta, $project)]),

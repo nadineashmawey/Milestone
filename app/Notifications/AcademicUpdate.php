@@ -41,7 +41,7 @@ class AcademicUpdate extends Notification implements ShouldQueue
 
     public function toArray(object $notifiable): array
     {
-        return ['message' => $this->message, 'url' => $this->url];
+        return ['message' => $this->message, 'url' => $this->url, 'category' => $this->category];
     }
 
     public function toMail(object $notifiable): MailMessage

@@ -63,4 +63,26 @@ class NotificationsPageTest extends TestCase
         $this->assertStringContainsString("ArrowRight", $script);
         $this->assertStringContainsString("ArrowLeft", $script);
     }
+
+    public function test_the_list_shows_the_accounts_stored_notifications_and_saves_reads(): void
+    {
+        $this->seed();
+        $aya = User::where('email', 'student@demo.milestone.test')->first();
+        $aya->notify(new \App\Notifications\AcademicUpdate('Lee marked “API contract” done.', url('/tasks/1'), 'feedback'));
+        $note = $aya->notifications()->latest()->first();
+
+        $html = $this->actingAs($aya)->get(route('notifications'))->assertOk()->getContent();
+        $this->assertStringContainsString('stored-'.$note->id, $html);
+        $this->assertStringNotContainsString('Storage usage is above 80%', file_get_contents(resource_path('js/notifications.js')));
+
+        $this->patchJson(route('notifications.stored.read', $note->id))->assertOk();
+        $this->assertNotNull($note->fresh()->read_at);
+        $this->deleteJson(route('notifications.stored.dismiss', $note->id))->assertNoContent();
+        $this->assertNull($note->fresh());
+
+        // Someone else's notification can't be touched.
+        $other = User::where('email', 'ta@demo.milestone.test')->first();
+        $other->notify(new \App\Notifications\AcademicUpdate('Private', url('/'), 'tasks'));
+        $this->patchJson(route('notifications.stored.read', $other->notifications()->first()->id))->assertNotFound();
+    }
 }

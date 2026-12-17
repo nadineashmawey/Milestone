@@ -17,37 +17,13 @@ if (app) {
         bell: '<svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>',
         shield: '<svg viewBox="0 0 24 24"><path d="M12 3 20 6v5c0 5-3.4 8.2-8 10-4.6-1.8-8-5-8-10V6Z"/><path d="m9 12 2 2 4-4"/></svg>',
     };
-    const mockNotifications = {
-        student: [
-            { id: 'student-deadline', icon: 'calendar', tone: 'blue', category: 'Submission deadline', title: 'M2 Design Document is due in 3 days', description: 'Your team’s M2 Design Document for Software Engineering Capstone is due Friday at 11:59 PM. Submit the final document from your project workspace.', time: '12 minutes ago', email: true, unread: true },
-            { id: 'student-update', icon: 'folder', tone: 'violet', category: 'Project update', title: 'Professor Lee posted a project update', description: 'The project brief has been updated with the latest milestone requirements. Review the new acceptance criteria before your next team meeting.', time: 'Yesterday', unread: true },
-            { id: 'student-feedback', icon: 'comment', tone: 'green', category: 'Feedback received', title: 'New feedback on your M1 Proposal', description: 'Dr. Lina Haddad left feedback on your team’s M1 Proposal. Open your submission to read the comments.', time: 'Yesterday', unread: true },
-            { id: 'student-invite', icon: 'users', tone: 'violet', category: 'Team invitation', title: 'You were invited to join Team 4', description: 'Your teammate invited you to join Team 4 in Database Systems. Review the project invitation and respond when you are ready.', time: 'Monday', unread: false },
-            { id: 'student-risk', icon: 'chart', tone: 'coral', category: 'Project update', title: 'Risk status changed to Medium', description: 'Team 3 risk status changed to Medium in the project activity overview.', time: 'Yesterday', unread: true },
-        ],
-        ta: [
-            { id: 'ta-submission', icon: 'calendar', tone: 'blue', category: 'New submission', title: 'Team 3 submitted an M2 Design Document', description: 'Team 3 submitted their M2 Design Document for Software Engineering Capstone. Review the submission and leave feedback for Professor Lee.', time: '12 minutes ago', unread: true },
-            { id: 'ta-review-deadline', icon: 'bell', tone: 'yellow', category: 'Review deadline', title: 'Two reviews are due today', description: 'You have two assigned submissions waiting for review. The oldest submission was received yesterday.', time: '1 hour ago', unread: true },
-            { id: 'ta-issue', icon: 'shield', tone: 'coral', category: 'Reported issue', title: 'Team 3 reported a project issue', description: 'Team 3 reported that their project has no active team leader. The professor has been notified.', time: 'Yesterday', unread: true },
-            { id: 'ta-invitation', icon: 'users', tone: 'violet', category: 'TA invitation', title: 'Invitation to Database Systems', description: 'Dr. Lina Haddad invited you to support Database Systems as a teaching assistant with comment-only project access.', time: 'Monday', unread: false },
-        ],
-        professor: [
-            { id: 'prof-submission', icon: 'calendar', tone: 'blue', category: 'New submission', title: 'Team 3 submitted an M2 Design Document', description: 'Team 3 submitted their M2 Design Document for Software Engineering Capstone. The submission is ready for review.', time: '12 minutes ago', unread: true },
-            { id: 'prof-review', icon: 'comment', tone: 'green', category: 'Review completed', title: 'Sarah Ahmed completed a submission review', description: 'Your teaching assistant finished the review for Team 1’s M2 Design Document and left feedback for the team.', time: '2 hours ago', unread: true },
-            { id: 'prof-progress', icon: 'chart', tone: 'violet', category: 'Project progress', title: 'Software Engineering Capstone reached 70%', description: 'Most teams have completed the current milestone. Three teams still have outstanding submissions.', time: 'Yesterday', unread: true },
-            { id: 'prof-activity', icon: 'users', tone: 'yellow', category: 'Student activity', title: 'Team 4 added a new project member', description: 'A student accepted the invitation to join Team 4 in Database Systems.', time: 'Monday', unread: false },
-        ],
-        admin: [
-            { id: 'admin-registration', icon: 'users', tone: 'blue', category: 'New registration', title: '12 new student registrations', description: 'Twelve students registered for courses today. Review the registration queue for any accounts that need attention.', time: '18 minutes ago', unread: true },
-            { id: 'admin-alert', icon: 'shield', tone: 'coral', category: 'System alert', title: 'Storage usage is above 80%', description: 'Project file storage has reached 83% of its current capacity. Review storage usage and plan the next maintenance step.', time: '1 hour ago', unread: true },
-            { id: 'admin-course', icon: 'folder', tone: 'violet', category: 'Course update', title: 'CS 342 course details were updated', description: 'The Database Systems course schedule and project term dates were updated by the course coordinator.', time: 'Yesterday', unread: true },
-            { id: 'admin-task', icon: 'bell', tone: 'yellow', category: 'Administrative task', title: 'Review pending TA access requests', description: 'There are three teaching assistant access requests waiting for administrative review.', time: 'Monday', unread: false },
-        ],
-    };
+    // The signed-in person's stored notifications and Admin announcements (DLN-6), newest first.
+    const mockNotifications = { student: [], ta: [], professor: [], admin: [] };
 
     const roleNames = { student: 'Student', ta: 'Teaching Assistant', professor: 'Professor', admin: 'Admin' };
     const liveAnnouncements = Array.isArray(window.liveAnnouncementNotifications) ? window.liveAnnouncementNotifications : [];
-    if (liveAnnouncements.length) mockNotifications[roleSelect.value] = [...liveAnnouncements, ...(mockNotifications[roleSelect.value] || [])];
+    const storedNotifications = Array.isArray(window.storedNotifications) ? window.storedNotifications : [];
+    if (mockNotifications[roleSelect.value]) mockNotifications[roleSelect.value] = [...storedNotifications, ...liveAnnouncements];
     Object.values(mockNotifications).forEach((items) => items.forEach((item) => { item.email = true; }));
     let store = { activeRole: 'student', roles: {} };
     let activeFilter = 'all';
@@ -71,7 +47,8 @@ if (app) {
     const isRead = (item) => Object.hasOwn(roleState().read, item.id) ? roleState().read[item.id] : !item.unread;
     const escapeHtml = (value) => { const node = document.createElement('span'); node.textContent = value; return node.innerHTML; };
     const saveStore = () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); } catch { /* The page still works for this session without storage. */ } };
-    const deliveryId = (id) => String(id).startsWith('announcement-') ? String(id).slice('announcement-'.length) : null;
+    const deliveryId = (id) => String(id).startsWith('announcement-') ? String(id).slice('announcement-'.length)
+        : String(id).startsWith('stored-') ? `stored/${String(id).slice('stored-'.length)}` : null;
     const syncDelivery = async (id, action) => {
         const value = deliveryId(id);
         if (!value || !window.notificationApi) return;
@@ -168,6 +145,8 @@ if (app) {
         app.querySelector('[data-detail-title]').textContent = item.title;
         app.querySelector('[data-detail-description]').textContent = item.description;
         app.querySelector('[data-detail-time]').textContent = item.time;
+        const link = app.querySelector('[data-detail-link]');
+        if (link) { link.hidden = !item.url; if (item.url) link.href = item.url; }
         if (!isRead(item)) markRead(id);
         const markButton = app.querySelector('[data-detail-mark-read]');
         markButton.disabled = isRead(item);

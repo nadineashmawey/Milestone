@@ -1,10 +1,10 @@
-# SRS check
+﻿# SRS check
 
-The merged `zina/phase1` branch checked against every requirement in the SRS, on Dec 17 2026. "Done" means the rule is
+The merged `zina/phase1` branch checked against every requirement in the SRS, on Dec 17 2026 and updated Dec 18 after building the missing backend for Jana's, Habiba's and Raghad's pages. "Done" means the rule is
 enforced on the server and covered by a test, or is visible in the code; "Partial" says what is missing; "Missing"
 means there is no working backend. Owners are the people whose pages the requirement lives on.
 
-Automated tests: `php artisan test` (271 passing, 2 skipped). They run on SQLite; nothing was measured on MySQL yet.
+Automated tests: `php artisan test` (294 passing, 2 skipped). They run on SQLite; nothing was measured on MySQL yet.
 
 ## Accounts and access
 
@@ -21,7 +21,7 @@ Automated tests: `php artisan test` (271 passing, 2 skipped). They run on SQLite
 | ACC-9 | Partial | Students get a skippable first-visit tour. Professors, TAs and Admins get none. | Zina |
 | ACC-10 | Done | Profile: email, student ID and role read-only. Help has an FAQ and a problem report form. | Zina |
 | ACC-11 | Done | Home page. | Zina |
-| ACC-12 | Done | No limit on projects per student; DEC-04 is still open. | — |
+| ACC-12 | Done | No limit on projects per student; DEC-04 is still open. | â€” |
 
 ## Projects
 
@@ -29,17 +29,17 @@ Automated tests: `php artisan test` (271 passing, 2 skipped). They run on SQLite
 | --- | --- | --- | --- |
 | PRJ-1 | Done | Type badge on project cards, dashboards, Milestones and Team. | All |
 | PRJ-2 | Done | Create an independent project, become its leader, invite up to 10. | Jana, Zina |
-| PRJ-3 | Done | No way to change a project's type. | — |
+| PRJ-3 | Done | No way to change a project's type. | â€” |
 | PRJ-4 | Done | Create Project wizard. | Nadine |
 | PRJ-5 | Partial | Drafts are saved and hidden from students; there is no autosave while typing. | Nadine |
 | PRJ-6 | Partial | Publishing notifies students and TAs and puts milestones in the calendar data. There's no task board to open (see Tasks). | Nadine, Jana |
 | PRJ-7 | Done | Edits to a published project need confirmation and notify students. | Nadine |
 | PRJ-8 | Done | Only drafts can be deleted; others are archived (Admin projects). | Habiba |
-| PRJ-9 | Missing | The project overview still shows sample data for academic projects. | Jana |
-| PRJ-10 | Partial | My Projects lists the student's own independent projects from the database; academic projects, search and filters are sample data. | Jana |
+| PRJ-9 | Done | The project overview reads the team, board counts, next milestone, open tasks and broadcasts from the database. | Jana (built by Zina) |
+| PRJ-10 | Done | My Projects lists every academic and independent project from the database, with search and Academic, Independent and Completed filters. | Jana (built by Zina) |
 | PRJ-11 | Missing (Could) | Copy a previous semester's project. | Nadine |
 | PRJ-12 | Missing | Academic projects don't become read-only 30 days after the semester ends. | Habiba, Nadine |
-| PRJ-13 | Missing (Could) | Leader-proposed academic projects. | — |
+| PRJ-13 | Missing (Could) | Leader-proposed academic projects. | â€” |
 
 ## Professor supervision
 
@@ -53,7 +53,7 @@ Automated tests: `php artisan test` (271 passing, 2 skipped). They run on SQLite
 | PROF-6 | Done | Risk Radar and the dashboard's at-risk teams with reasons. | Nadine, Zina |
 | PROF-7 | Partial | CSV reports for submissions, extensions and risk. No contribution-per-student report, no PDF. | Nadine |
 | PROF-8 | Done | Publishing, deadline changes, removals, TA access and grades are audit-logged. | All |
-| PROF-9 | Missing | A professor can't broadcast to a class or project. Admin announcements exist and could be reused. | Habiba, Nadine |
+| PROF-9 | Done | The professor broadcasts to one project or to all their projects in the course; students and TAs are notified and see it in chat. | Habiba, Nadine (built by Zina) |
 
 ## Teams and membership
 
@@ -63,13 +63,13 @@ Automated tests: `php artisan test` (271 passing, 2 skipped). They run on SQLite
 | TEAM-2 | Done | Requests close at the formation deadline. | Zina |
 | TEAM-3 | Done | At the deadline teams lock and pending requests are cancelled (`teams:lock`, every 15 minutes). | Zina |
 | TEAM-4 | Done | Auto mode places students without a team at random, then forms new teams that reach the minimum; the professor hears who is left. Manual mode only tells the professor. | Zina |
-| TEAM-5 | Partial | The leader is shown as assigned by the professor or TA. Professor Teams can't assign or replace one yet (session data). | Jana |
+| TEAM-5 | Done | Professor Teams assigns or replaces the leader; there is no vote. | Jana (built by Zina) |
 | TEAM-6 | Partial | Only the leader submits, and can't remove members in academic projects. Tasks and the board are not built (see Tasks). | Zina, Jana |
 | TEAM-7 | Done | New teams are named Team N. | Zina |
-| TEAM-8 | Partial | Students send a leave request with a reason. The professor can't approve or reject it yet (Professor Teams). | Zina, Jana |
-| TEAM-9 | Missing | Professor removes or moves a student, with task redistribution. | Jana |
-| TEAM-10 | Partial | The professor is warned at the lock when a team is below the minimum. Removals don't warn yet (TEAM-9). | Zina, Jana |
-| TEAM-11 | Missing | Move, swap, change leader, merge or split after the lock. | Jana |
+| TEAM-8 | Done | Students send a leave request; the professor approves (optionally into another team) or rejects it. | Zina, Jana |
+| TEAM-9 | Done | Remove or move with confirmation. Open tasks go to the teammate with the lightest workload, finished work stays credited, the team is notified. | Jana (built by Zina) |
+| TEAM-10 | Done | Locks, removals, moves, merges and splits warn when a team drops below the minimum, without blocking. | Zina, Jana |
+| TEAM-11 | Done | Move, swap, change leader, rename, merge or split, each confirmed and audit-logged. A team that already submitted work can't be merged away. | Jana (built by Zina) |
 | TEAM-12 | Done | Invite by email or username with expiry, join code and link, join requests, remove members. Leadership transfer isn't built. | Zina |
 | TEAM-13 | Done | Invitation statuses with clear messages for expired and cancelled ones. | Zina |
 | TEAM-14 | Missing | Dropping a course isn't handled like a removal. | Habiba, Jana |
@@ -78,8 +78,8 @@ Automated tests: `php artisan test` (271 passing, 2 skipped). They run on SQLite
 
 | ID | Status | Where, or what is missing | Owner |
 | --- | --- | --- | --- |
-| TSK-1 to TSK-9 | Missing | The `tasks` and `task_comments` tables exist, but My Tasks and the task pages keep their changes in the browser session. There's no board, status history, overdue flag on tasks or mentions. Dashboards already read tasks from the table. | Jana |
-| TSK-10 | Missing | Students can't report a blocker. TAs report issues to the professor (`ta_issues`), which covers TA-5 only. | Jana, Habiba |
+| TSK-1 to TSK-9 | Done | Tasks live in the database: official tasks from the professor or a full-review TA, sub-tasks from the leader, own tasks in independent projects; title, description, assignee, due date, priority and files; four columns with Changes requested, Blocked and Overdue flags; only reviewers mark official work done; status history; overdue reminders with no penalty (`tasks:overdue`); comments with @mentions; My Tasks and the Team Board. | Jana (built by Zina) |
+| TSK-10 | Done | Students report Technical, Academic, Team, Resources or Other blockers (20 to 2,000 characters). TAs and the professor, or the independent leader, acknowledge, answer, resolve or reopen them. | Jana, Habiba (built by Zina) |
 
 ## Submissions, review and grades
 
@@ -91,10 +91,10 @@ Automated tests: `php artisan test` (271 passing, 2 skipped). They run on SQLite
 | SUB-4 | Done | The six statuses. | Nadine |
 | SUB-5 | Done | Review queue sorted by deadline with filters; professor and TAs notified. | Nadine |
 | SUB-6 | Done | Professor review, drafts, rubric, final grade. | Nadine |
-| SUB-7 | Partial | The server lets a TA comment or review without grading (`/ta/submissions/{id}/review`). The TA Reviews page doesn't use it yet; it saves to its own table and the browser session. | Habiba |
+| SUB-7 | Done | The TA review page shows every version and writes feedback through `/ta/submissions/{id}/review`, with no grade fields. | Habiba, Nadine (built by Zina) |
 | SUB-8 | Done | The professor's decision is final. | Nadine |
 | SUB-9 | Done | Team grade, optional individual adjustment with reason, locked once released. | Nadine, Zina |
-| SUB-10 | Done | Grade disputes are by email, outside the app. | — |
+| SUB-10 | Done | Grade disputes are by email, outside the app. | â€” |
 | SUB-11 | Done | The team is notified of feedback and status changes. | Nadine |
 
 ## Deadlines, communication and files
@@ -105,21 +105,21 @@ Automated tests: `php artisan test` (271 passing, 2 skipped). They run on SQLite
 | DLN-2 | Done | Original dates kept; extended date shown everywhere; team notified. | Nadine, Zina |
 | DLN-3 | Done | Reminders 3 days and 1 day before, which the professor can turn off. | Nadine |
 | DLN-4 | Partial | Calendar data and a downloadable calendar file exist. There's no calendar page in the app, and no personal reminders. | Zina, Nadine |
-| DLN-5 | Missing | Project chat is a browser-only prototype; professor broadcasts are missing (PROF-9). | Jana |
-| DLN-6 | Partial | Notifications are stored and emailed, follow the Profile's choices, and can be marked read at `/academic-updates`. The Notifications page still shows sample items plus Admin announcements. | Raghad |
+| DLN-5 | Done | Each team has a project chat shared with its TAs and professor, plus professor broadcasts. Task comments are on each task. There are no private messages. | Jana (built by Zina) |
+| DLN-6 | Done | The Notifications page lists the stored notifications and Admin announcements, links to each item, and saves read and dismiss. | Raghad (built by Zina) |
 | DLN-7 | Done | 25 MB, many types, every version kept, the draft is kept after a failed upload. | Zina, Nadine |
 
 ## Teaching assistants
 
 | ID | Status | Where, or what is missing | Owner |
 | --- | --- | --- | --- |
-| TA-1 | Partial | The TA dashboard counts come from the database (`/ta/api/dashboard`); the lists are sample data. | Habiba |
+| TA-1 | Done | The TA dashboard shows assigned projects, teams, the review queue, blockers, issues, notifications and an empty state, all from the database. | Habiba (built by Zina) |
 | TA-2 | Done | TAs see only projects they're assigned to, also by direct URL. | Habiba, Nadine |
-| TA-3 | Partial | Deadlines on the TA dashboard are sample data. | Habiba |
-| TA-4 | Missing | Needs project chat (DLN-5). | Jana |
-| TA-5 | Partial | Reporting issues works through the API; the Issues page keeps its list in the session. | Habiba |
+| TA-3 | Done | The TA dashboard lists deadlines in the next 7 days and missed ones from the last 14, with extensions applied. | Habiba (built by Zina) |
+| TA-4 | Done | TAs write in the project chat of their assigned teams. | Jana (built by Zina) |
+| TA-5 | Done | The Issues page saves reports with project, team, description and date; the professor sets the status on Professor Teams and the TA sees it. | Habiba (built by Zina) |
 | TA-6 | Done | Comment-only or full review checked on every action; removing access is immediate. | Habiba, Nadine |
-| TA-7 | Partial | TA tasks go to `ta_tasks`, which students never see. They should go to `tasks` once the board exists. | Habiba, Jana |
+| TA-7 | Done | A full-review TA creates official tasks on a team's board, which students see. The Tasks page lists open work, review first. | Habiba, Jana (built by Zina) |
 
 ## Risk and contribution
 
@@ -128,7 +128,7 @@ Automated tests: `php artisan test` (271 passing, 2 skipped). They run on SQLite
 | RSK-1 | Partial | Logistic regression with reasons and fixed bands. No reviewed training data was supplied, so it reports "unavailable" until a model is approved. | Nadine |
 | RSK-2 | Done | Alerts go only to the project's people. | Nadine |
 | RSK-3 | Done | Completed tasks, uploads and comments, never a grade. GitHub evidence (Should) isn't built. | Nadine |
-| RSK-4 | Missing (Could) | — | — |
+| RSK-4 | Missing (Could) | â€” | â€” |
 
 ## Administration and dashboards
 
