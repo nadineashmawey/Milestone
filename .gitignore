@@ -28,3 +28,7 @@ Homestead.yaml
 Thumbs.db
 .runtime/
 .runtime
+
+/risk_service/model.json
+/risk_service/data/
+/risk_service/__pycache__/
