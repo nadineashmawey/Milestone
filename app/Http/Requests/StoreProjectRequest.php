@@ -107,7 +107,7 @@ class StoreProjectRequest extends FormRequest
             'leftover' => [$required, 'nullable', Rule::in(array_keys(self::LEFTOVER))],
             'students' => ['nullable', 'array'],
             'students.*' => ['integer', 'distinct', Rule::exists('course_user', 'user_id')->where('course_id', $this->input('course'))->where('role', 'student')],
-            'tas' => ['nullable', 'array'],
+            'tas' => ['nullable', 'array', 'max:2'], // PROF-5: at most two TAs a project
             'tas.*' => ['integer', 'distinct', Rule::exists('course_user', 'user_id')->where('course_id', $this->input('course'))->where('role', 'ta')],
             'brief' => ['nullable', File::types(['pdf'])->max('25mb'), 'extensions:pdf'],
             'confirmed' => $this->route('project')?->status === 'active' ? ['required', 'accepted'] : ['nullable'],

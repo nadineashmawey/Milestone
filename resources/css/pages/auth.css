@@ -302,7 +302,7 @@
 }
 .auth-link { color: var(--color-link); font-size: var(--font-small); font-weight: var(--weight-bold); text-decoration: none; }
 .auth-link:hover { text-decoration: underline; }
-.auth-layout--single { grid-template-columns: minmax(0, 30rem); justify-content: center; }
+.auth-layout--single { grid-template-columns: minmax(0, 36rem); justify-content: center; }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 900px) {

@@ -99,6 +99,8 @@ class AdminUserController extends Controller
         $target = User::withTrashed()->findOrFail($user);
         abort_if($target->is($request->user()), 422, 'You cannot delete your own administrator account.');
         if ($target->trashed()) {
+            // ACC-7 and ADM-2: permanent account deletion stays off until DEC-01 is approved. Remove this line to turn it on.
+            abort(422, 'Permanent deletion is turned off until the retention policy (DEC-01) is approved. The account stays deleted and its history is kept.');
             abort_if($target->projects()->exists() || $target->eligibleCourses()->exists(), 422, 'Protected academic records prevent permanent deletion.');
             AuditLog::record($request->user(), 'user.permanently_deleted', null, ['user_id' => $target->id, 'email' => $target->email]);
             $target->forceDelete();

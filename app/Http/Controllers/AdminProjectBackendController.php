@@ -95,6 +95,9 @@ class AdminProjectBackendController extends Controller
             'ta_id' => ['required', Rule::exists('users', 'id')->where(fn ($query) => $query->whereRaw('LOWER(role) = ?', ['ta']))],
             'permission' => ['required', Rule::in(['comment_only', 'full_review'])],
         ]);
+        // PROF-5: at most two TAs a project.
+        abort_if(ProjectTaPermission::where('project_id', $project->id)->whereNull('revoked_at')->where('ta_id', '!=', $data['ta_id'])->count() >= 2,
+            422, 'This project already has two TAs. Remove one first.');
         $permission = ProjectTaPermission::updateOrCreate(
             ['project_id' => $project->id, 'ta_id' => $data['ta_id']],
             ['permission' => $data['permission'], 'assigned_by' => $request->user()->id, 'revoked_at' => null],
