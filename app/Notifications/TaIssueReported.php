@@ -20,7 +20,7 @@ class TaIssueReported extends Notification
         return [
             'title' => 'A TA reported a project issue',
             'message' => $this->issue->title,
-            'url' => route('ta.issues'),
+            'url' => route('professor.dashboard'),
             'category' => 'Reported issue',
             'icon' => 'shield',
         ];

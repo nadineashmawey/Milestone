@@ -63,6 +63,9 @@ if (app) {
         app.querySelector('[data-detail-title]').textContent = item.title;
         app.querySelector('[data-detail-description]').textContent = item.description;
         app.querySelector('[data-detail-time]').textContent = item.time;
+        const destination = app.querySelector('[data-detail-open]');
+        destination.href = item.url || '#';
+        destination.hidden = !item.url;
         app.querySelector('[data-detail-mark-read]').disabled = !item.unread;
         app.querySelector('[data-detail-mark-read]').textContent = item.unread ? 'Mark as read' : 'Read';
         if (typeof detail.showModal === 'function') detail.showModal();

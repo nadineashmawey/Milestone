@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Models\Submission;
 use App\Models\SubmissionReview;
+use App\Support\Navigation;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -52,7 +53,9 @@ class TaReviewPosted extends Notification implements ShouldQueue
             'message' => $this->review->action === 'needs_resubmission'
                 ? "{$team->name} needs to resubmit {$milestone->name}."
                 : "A TA posted feedback on {$team->name}'s {$milestone->name} submission.",
-            'url' => route('student.projects.show', $team->project_id),
+            'url' => Navigation::normalise((string) $notifiable->role) === 'professor'
+                ? route('professor.submissions.index')
+                : route('student.projects.show', $team->project_id),
             'submission_id' => $this->submission->id,
             'review_id' => $this->review->id,
         ];

@@ -78,6 +78,7 @@
             <p class="notification-detail__description" data-detail-description></p>
             <p class="notification-detail__time" data-detail-time></p>
             <div class="notification-detail__actions">
+                <a class="ms-button" data-detail-open href="#">Open related page</a>
                 <x-button type="button" variant="secondary" data-detail-dismiss>Dismiss</x-button>
                 <x-button type="button" data-detail-mark-read>Mark as read</x-button>
             </div>
