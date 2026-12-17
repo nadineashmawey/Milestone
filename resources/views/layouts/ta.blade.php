@@ -8,7 +8,7 @@
 @endprepend
 
 @prepend('scripts')
-    <script src="{{ route('ta.assets.js', ['path' => 'components/ta-dropdowns.js']) }}"></script>
+    <script src="{{ route('ta.assets.js', ['path' => 'components/admin-dropdowns.js']) }}"></script>
 @endprepend
 
 @section('page')

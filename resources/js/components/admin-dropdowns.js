@@ -1,4 +1,5 @@
-const adminNativeSelects = [...document.querySelectorAll('.page select.control')];
+const adminNativeSelects = [...document.querySelectorAll('.page select:not([multiple]), .ta-page select:not([multiple])')]
+    .filter((select) => !select.closest('.assignment-detail') && !select.dataset.nativeSelect);
 
 function enhanceAdminSelect(select) {
     if (select.dataset.enhancedSelect === 'true') return;
@@ -66,7 +67,16 @@ function enhanceAdminSelect(select) {
     render();
 }
 
+window.enhanceAdminSelect = enhanceAdminSelect;
+
 adminNativeSelects.forEach(enhanceAdminSelect);
+new MutationObserver((records) => {
+    records.flatMap((record) => [...record.addedNodes]).forEach((node) => {
+        if (!(node instanceof Element)) return;
+        const selects = [node, ...node.querySelectorAll('select:not([multiple])')].filter((item) => item.matches?.('select:not([multiple])'));
+        selects.filter((select) => (select.closest('.page') || select.closest('.ta-page')) && !select.closest('.assignment-detail') && !select.dataset.nativeSelect).forEach(enhanceAdminSelect);
+    });
+}).observe(document.body, {childList: true, subtree: true});
 document.querySelectorAll('.select .select-trigger').forEach((trigger) => {
     if (trigger.querySelector('svg')) return;
     [...trigger.childNodes].forEach((node) => {

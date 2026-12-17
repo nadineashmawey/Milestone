@@ -5,18 +5,20 @@
     overflow: visible;
 }
 .project-toolbar {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    justify-content: space-between;
-    gap: 20px;
-    padding: 16px 24px;
+    gap: 14px 24px;
+    padding: 18px 20px;
     border-bottom: 1px solid var(--color-border);
 }
 .project-filters {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(260px,1.35fr) repeat(3,minmax(180px,1fr));
     gap: 12px;
 }
-.project-record-search{min-width:270px}.project-record-search .control{width:100%;min-height:46px;border:1px solid var(--color-border);border-radius:var(--radius-control);background:var(--color-surface);padding:0 13px}
+.project-filters>label{min-width:0}.project-filters .select{width:100%;min-width:0}
+.project-record-search{min-width:0}.project-record-search .control{width:100%;min-height:46px;border:1px solid var(--color-border);border-radius:var(--radius-control);background:var(--color-surface);padding:0 13px}
 .project-toolbar p {
     margin: 0;
     color: var(--color-muted);
@@ -374,37 +376,44 @@
     table-layout: fixed;
 }
 .project-table th:nth-child(1) {
-    width: 34%;
+    width: 27%;
 }
 .project-table th:nth-child(2) {
-    width: 13%;
+    width: 12%;
 }
 .project-table th:nth-child(3) {
-    width: 17%;
+    width: 16%;
 }
 .project-table th:nth-child(4) {
-    width: 15%;
+    width: 14%;
 }
 .project-table th:nth-child(5) {
-    width: 21%;
+    width: 20%;
+}
+.project-table th:nth-child(6) {
+    width: 11%;
 }
 .project-table th,
 .project-table td {
-    padding: 20px;
+    padding: 18px 16px;
+    vertical-align: middle;
 }
 .project-table td:first-child {
     min-width: 0;
 }
 .project-title {
-    display: inline-block;
-    margin-right: 7px;
+    display: block;
+    margin: 0 0 4px;
 }
 .project-meta {
-    display: inline-block;
+    display: block;
+    line-height: 1.45;
 }
 .project-actions {
-    gap: 12px 20px;
-    align-items: center;
+    display: grid;
+    justify-items: start;
+    gap: 6px;
+    align-items: start;
 }
 .project-actions button {
     padding: 4px 0;
@@ -414,6 +423,7 @@
 }
 
 .project-card .table-wrap { overflow-x: auto; }
+@media (max-width:1200px){.project-toolbar{grid-template-columns:1fr}.project-toolbar>p{font-size:var(--font-caption)}.project-filters{grid-template-columns:minmax(240px,1.3fr) repeat(3,minmax(165px,1fr))}.project-table{min-width:1050px}}
 @media (max-width: 560px) {
     .project-table { min-width: 55rem; }
     .project-record-search{min-width:100%;width:100%}

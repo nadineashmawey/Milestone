@@ -146,8 +146,17 @@
 
                 {{-- Notifications preview. The full page and its data are Raghad's (shared/notifications). --}}
                 <div class="ms-navbar__dropdown ms-notification-menu" data-navbar-dropdown>
+                    @php
+                        $liveAnnouncementPreview = auth()->user()?->announcementDeliveries()
+                            ->where('channel', 'in_app')->where('status', 'sent')->with('announcement')
+                            ->latest('delivered_at')->limit(3)->get()->map(fn ($delivery) => [
+                                'id' => 'announcement-'.$delivery->id,
+                                'title' => $delivery->announcement->title,
+                                'time' => $delivery->delivered_at?->diffForHumans() ?? 'Just now',
+                            ])->values() ?? collect();
+                    @endphp
                     <button type="button" class="ms-navbar__icon ms-navbar__bell has-unread" aria-expanded="false" aria-controls="{{ $id }}-notifications"
-                        data-navbar-dropdown-toggle data-notifications-toggle data-notifications-role="{{ $role }}" aria-label="Notifications" title="Notifications">
+                        data-navbar-dropdown-toggle data-notifications-toggle data-notifications-role="{{ $role }}" data-live-notifications='@json($liveAnnouncementPreview)' aria-label="Notifications" title="Notifications">
                         @include('public.partials.icon', ['name' => 'bell', 'size' => 19])
                         <span class="ms-navbar__dot" aria-hidden="true"></span>
                     </button>

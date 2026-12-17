@@ -155,7 +155,9 @@ function initNotifications() {
         const store = readStore();
         const role = currentRole();
         const roleState = store.roles?.[role] || { read: {}, dismissed: [] };
-        const items = (previewNotifications[role] || []).filter((item) => !roleState.dismissed?.includes(item.id));
+        let liveItems = [];
+        try { liveItems = JSON.parse(toggle.dataset.liveNotifications || '[]'); } catch { liveItems = []; }
+        const items = [...liveItems, ...(previewNotifications[role] || [])].filter((item, index, all) => all.findIndex((candidate) => candidate.id === item.id) === index && !roleState.dismissed?.includes(item.id));
         const unread = items.filter((item) => roleState.read?.[item.id] !== true).length;
         toggle.setAttribute('aria-label', unread ? `Notifications, ${unread} unread` : 'Notifications');
         toggle.classList.toggle('has-unread', unread > 0);

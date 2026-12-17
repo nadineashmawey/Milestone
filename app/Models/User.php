@@ -65,4 +65,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(Project::class, 'professor_id');
     }
+
+    public function announcementDeliveries(): HasMany
+    {
+        return $this->hasMany(AnnouncementDelivery::class, 'recipient_id');
+    }
 }

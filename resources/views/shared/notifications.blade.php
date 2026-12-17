@@ -6,6 +6,10 @@
     @vite('resources/css/pages/notifications.css')
 @endpush
 
+@push('scripts')
+    <script>window.liveAnnouncementNotifications = @json($announcementNotifications ?? []);</script>
+@endpush
+
 @section('content')
     @php
         // Email preferences shown on the Email tab: the same settings the Profile page saves (DLN-6).

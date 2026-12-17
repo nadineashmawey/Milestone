@@ -124,6 +124,26 @@ class PhaseTwoProjectTaWorkflowTest extends TestCase
         Queue::assertPushed(SendAnnouncementDelivery::class);
     }
 
+    public function test_in_app_announcement_appears_for_the_admin_recipient(): void
+    {
+        $this->actingAs($this->admin)->postJson(route('admin.announcements.store'), [
+            'title' => 'Admin service notice',
+            'message' => 'The maintenance window starts at 5 PM.',
+            'audiences' => ['Admins'],
+            'channels' => ['In-app'],
+            'delivery' => 'now',
+        ])->assertCreated();
+
+        $this->actingAs($this->admin)->get(route('notifications'))
+            ->assertOk()
+            ->assertSee('Admin service notice')
+            ->assertSee('The maintenance window starts at 5 PM.');
+
+        $this->actingAs($this->admin)->get(route('admin.dashboard'))
+            ->assertOk()
+            ->assertSee('Admin service notice');
+    }
+
     public function test_audit_records_cannot_be_updated_or_deleted(): void
     {
         $log = AuditLog::record($this->admin, 'security.test');

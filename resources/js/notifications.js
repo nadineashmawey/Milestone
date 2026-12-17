@@ -46,6 +46,8 @@ if (app) {
     };
 
     const roleNames = { student: 'Student', ta: 'Teaching Assistant', professor: 'Professor', admin: 'Admin' };
+    const liveAnnouncements = Array.isArray(window.liveAnnouncementNotifications) ? window.liveAnnouncementNotifications : [];
+    if (liveAnnouncements.length) mockNotifications[roleSelect.value] = [...liveAnnouncements, ...(mockNotifications[roleSelect.value] || [])];
     Object.values(mockNotifications).forEach((items) => items.forEach((item) => { item.email = true; }));
     let store = { activeRole: 'student', roles: {} };
     let activeFilter = 'all';

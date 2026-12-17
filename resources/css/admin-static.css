@@ -176,6 +176,7 @@ a {
     color: var(--color-ink);
     cursor: pointer;
 }
+.select-trigger span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.select-menu{max-height:280px;overflow-y:auto}.select-menu[hidden]{display:none}.select-menu button{font:inherit}
 .select-trigger svg {
     width: 18px;
     fill: none;
