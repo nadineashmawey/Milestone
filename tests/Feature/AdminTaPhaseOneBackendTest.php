@@ -2,19 +2,28 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\SendAnnouncementDelivery;
+use App\Models\User;
 use App\Support\ZinaDemoData;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
 
 class AdminTaPhaseOneBackendTest extends TestCase
 {
+    use RefreshDatabase;
+
     private function asRole(string $role): static
     {
         return $this->withSession([ZinaDemoData::SESSION_KEY => ['context' => ['role' => $role]]]);
     }
 
-    public function test_admin_can_store_a_valid_phase_one_announcement(): void
+    public function test_admin_can_store_a_valid_announcement(): void
     {
-        $response = $this->asRole('admin')->postJson(route('admin.announcements.store'), [
+        Queue::fake();
+        $admin = User::factory()->create(['role' => 'Admin', 'status' => 'active']);
+        User::factory()->create(['role' => 'Student', 'status' => 'active']);
+        $response = $this->actingAs($admin)->postJson(route('admin.announcements.store'), [
             'title' => 'Schedule reminder',
             'message' => 'Submit your milestone before the deadline.',
             'audiences' => ['Students'],
@@ -25,14 +34,16 @@ class AdminTaPhaseOneBackendTest extends TestCase
         ]);
 
         $response->assertCreated()
-            ->assertJsonPath('announcement.status', 'Recorded')
-            ->assertJsonPath('announcement.email_delivery', 'Phase 1 simulation — SMTP delivery is not connected');
-        $this->assertCount(1, session('admin_demo.announcements'));
+            ->assertJsonPath('announcement.status', 'Sending')
+            ->assertJsonPath('announcement.email_delivery', 'Queued for university email delivery');
+        $this->assertDatabaseCount('announcements', 1);
+        Queue::assertPushed(SendAnnouncementDelivery::class);
     }
 
     public function test_announcement_rejects_an_invalid_schedule(): void
     {
-        $this->asRole('admin')->postJson(route('admin.announcements.store'), [
+        $admin = User::factory()->create(['role' => 'Admin', 'status' => 'active']);
+        $this->actingAs($admin)->postJson(route('admin.announcements.store'), [
             'title' => 'Invalid schedule', 'message' => 'Test', 'audiences' => ['Students'],
             'channels' => ['In-app'], 'delivery' => 'schedule',
             'schedule_time' => now()->subMinute()->toIso8601String(), 'recipient_count' => 1,
@@ -50,7 +61,8 @@ class AdminTaPhaseOneBackendTest extends TestCase
 
     public function test_role_middleware_protects_phase_one_endpoints(): void
     {
-        $this->asRole('student')->postJson(route('admin.announcements.store'), [])->assertForbidden();
+        $student = User::factory()->create(['role' => 'Student']);
+        $this->actingAs($student)->postJson(route('admin.announcements.store'), [])->assertForbidden();
         $this->asRole('student')->putJson(route('ta.demo-state.store', 'tasks'), ['snapshot' => []])->assertForbidden();
     }
 }

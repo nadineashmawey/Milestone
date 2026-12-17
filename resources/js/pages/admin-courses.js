@@ -363,6 +363,7 @@ function openCatalogDrawer(row = null) {
         $('#catalogProjects').value = row.dataset.projects || 0;
         $('#catalogAllowance').value = row.dataset.allowance || 0;
     }
+    window.refreshCatalogTaPicker?.();
     updateProfessorPicker();
     $('#catalogDrawer').classList.add('open');
     $('#catalogDrawer').setAttribute('aria-hidden', 'false');
@@ -602,7 +603,7 @@ $('#courseForm').onsubmit = (event) => {
     row.children[1].textContent = professors.join(', ');
     row.children[2].textContent = semester;
     row.children[3].textContent = `${students} / ${capacity}`;
-    row.children[4].textContent = projects;
+    row.children[4].innerHTML = `<strong>${projects} of ${allowance} used</strong><br><small>${projects >= allowance ? 'Project limit reached' : `${allowance - projects} available`}</small>`;
     Object.assign(activeCourseButton.dataset, {code, name, professor: professors.join(', '), semester, students, capacity, projects, tas, allowance});
     syncSemesterStats(previousSemester);
     syncSemesterStats(semester);

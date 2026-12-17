@@ -110,5 +110,6 @@
 </div>
 @endsection
 @push('scripts')
-<script>window.taStateUrl = @json(route('ta.demo-state.store', 'reviews')); window.taStateReadUrl = @json(route('ta.demo-state.show', 'reviews')); window.taDashboardUrl = @json(route('ta.dashboard')); window.taCsrf = @json(csrf_token());</script>
+<script>window.taStateUrl = @json(route('ta.demo-state.store', 'reviews')); window.taStateReadUrl = @json(route('ta.demo-state.show', 'reviews')); window.taDashboardUrl = @json(route('ta.dashboard')); window.taCsrf = @json(csrf_token()); window.taPhaseTwoApi={assignments:@json(route('ta.api.assignments')),reviews:@json(route('ta.api.reviews.store'))};</script>
+<script src="{{ route('ta.assets.js', ['path' => 'pages/ta-phase2.js']) }}"></script>
 @endpush

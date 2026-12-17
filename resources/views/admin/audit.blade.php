@@ -85,8 +85,6 @@
 @endsection
 
 @push('overlays')
-            <div class="overlay" id="auditDetailOverlay" hidden></div>
-            <aside class="drawer audit-detail" id="auditDetail" aria-hidden="true"><button class="drawer-close" id="closeAuditDetail" type="button">×</button><p class="eyebrow">Read-only audit event</p><h2 id="auditDetailTitle"></h2><span class="badge" id="auditDetailResult"></span><dl id="auditDetailList"></dl><aside class="history-notice">Append-only prototype record. Passwords, credentials and unnecessary private data are excluded.</aside></aside>
             <div class="toast" id="auditToast" hidden>
                 <div>
                     <strong>Export ready</strong>
@@ -97,6 +95,6 @@
 @endpush
 
 @push('scripts')
-    <script>window.adminSessionAudit = @json(session('admin_demo.audit', []));</script>
+    <script>window.adminSessionAudit = @json(session('admin_demo.audit', [])); window.adminAuditApi = @json(route('admin.api.audit'));</script>
     <script src="{{ route('admin.assets.js', ['path' => 'pages/admin-audit.js']) }}"></script>
 @endpush

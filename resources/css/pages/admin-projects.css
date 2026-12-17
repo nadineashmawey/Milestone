@@ -415,6 +415,6 @@
 
 .project-card .table-wrap { overflow-x: auto; }
 @media (max-width: 560px) {
-    .project-table { min-width: 40rem; }
+    .project-table { min-width: 55rem; }
     .project-record-search{min-width:100%;width:100%}
 }

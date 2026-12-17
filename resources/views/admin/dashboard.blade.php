@@ -77,7 +77,7 @@
                         ></span>
                         <div>
                             <p>Needs review</p>
-                            <strong>6</strong>
+                            <strong id="dashboardReviewTotal">6</strong>
                             <p>Role, data, import, and transfer items</p>
                         </div>
                     </article>
@@ -103,12 +103,11 @@
                                 ></a>
                             </li>
                             <li>
-                                <a href="{{ route('admin.imports') }}"
+                                <a href="{{ route('admin.users', ['tab' => 'requests']) }}"
                                     ><i class="queue-marker"></i
                                     ><span class="queue-copy"
                                         ><strong
-                                            >Resolve 3 duplicate CSV
-                                            rows</strong
+                                            >Resolve <span id="dashboardRosterConflicts">3</span> roster conflicts</strong
                                         ><span
                                             >students-fall-2026.csv</span
                                         ></span
@@ -129,6 +128,13 @@
                                         <path d="m9 18 6-6-6-6" /></svg
                                 ></a>
                             </li>
+                        </ul>
+                    </article>
+                    <article class="card panel">
+                        <header><h2>Access and retention</h2><p>Items requiring an administrator decision</p></header>
+                        <ul class="queue-list">
+                            <li><a href="{{ route('admin.courses') }}#ta-access"><i class="queue-marker"></i><span class="queue-copy"><strong><span id="dashboardTaReviews">0</span> TA access reviews</strong><span>Permissions and pending invitations</span></span><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></svg></a></li>
+                            <li><a href="{{ route('admin.projects', ['retention' => 'expiring']) }}"><i class="queue-marker"></i><span class="queue-copy"><strong><span id="dashboardRetentionExpiry">0</span> retention deadlines approaching</strong><span>Projects expiring within 60 days</span></span><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></svg></a></li>
                         </ul>
                     </article>
                     <article class="card panel">
@@ -211,3 +217,7 @@
                     </ul>
                 </section>
 @endsection
+
+@push('scripts')
+<script>fetch(@json(route('admin.api.dashboard')), {headers:{Accept:'application/json'}}).then(response=>response.json()).then(data=>{dashboardRosterConflicts.textContent=data.roster_conflicts;dashboardTaReviews.textContent=data.ta_access_reviews;dashboardRetentionExpiry.textContent=data.retention_expiring;dashboardReviewTotal.textContent=data.roster_conflicts+data.ta_access_reviews+data.retention_expiring;}).catch(()=>{});</script>
+@endpush

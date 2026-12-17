@@ -44,11 +44,36 @@ const projects = [
 ];
 let modeFilter = "all",
     stateFilter = "all",
+    retentionFilterValue = "all",
     recordSearch = "",
     deleteIndex = null,
     transferIndex = null,
     pendingProjectAction = null,
     selectedProject = null;
+let backendProfessors = [];
+async function backendRequest(url, options = {}) {
+    const response = await fetch(url, {headers: {"Content-Type": "application/json", "X-CSRF-TOKEN": window.adminCsrf, Accept: "application/json"}, ...options});
+    const payload = response.status === 204 ? null : await response.json();
+    if (!response.ok) throw new Error(payload?.message || "The action could not be completed.");
+    return payload;
+}
+function dateLabel(value) { return value ? new Date(value).toLocaleDateString("en-US", {month: "short", day: "numeric", year: "numeric"}) : "Not started"; }
+function retentionMatches(project) {
+    if (retentionFilterValue === "all") return true;
+    const deadline = project.retentionUntil ? new Date(project.retentionUntil) : null;
+    if (retentionFilterValue === "eligible") return Boolean(project.deleteEligible);
+    if (retentionFilterValue === "protected") return deadline && deadline > new Date();
+    return deadline && deadline > new Date() && deadline <= new Date(Date.now() + 60 * 86400000);
+}
+async function loadBackendProjects() {
+    try {
+        const [page, userPage] = await Promise.all([backendRequest(window.adminProjectApi.projects), backendRequest(window.adminProjectApi.users)]);
+        backendProfessors = (userPage.data || []).filter((user) => user.role === "Professor");
+        transferProfessorElement.innerHTML = '<option value="">Choose a professor</option>' + backendProfessors.map((user) => `<option>${user.name}</option>`).join("");
+        const mapped = (page.data || []).map((project) => ({id: project.id, name: project.title, meta: project.course ? `${project.course.code} · Academic course` : "Independent project", mode: project.type === "independent" ? "Independent" : "Academic", owner: project.professor?.name || project.owner?.name || "No owner", state: project.deleted_at ? "Soft deleted" : project.status.charAt(0).toUpperCase() + project.status.slice(1), completedAt: project.completed_at, retentionUntil: project.retention_until, retentionPolicy: project.type === "independent" ? "Retained indefinitely" : project.retention_until ? "Standard one-year retention" : "Starts after completion", deleteEligible: project.status === "draft" && !project.published_at}));
+        if (mapped.length) { projects.splice(0, projects.length, ...mapped); render(); renderPicker(); }
+    } catch (error) { toast(error.message); }
+}
 async function persistProjects(audit) {
     try { await fetch(window.adminDemoStateUrl,{method:"PUT",headers:{"Content-Type":"application/json","X-CSRF-TOKEN":window.adminCsrf,"Accept":"application/json"},body:JSON.stringify({snapshot:projects,audit})}); }
     catch (_) { toast("Visible change could not be saved for refresh."); }
@@ -95,7 +120,7 @@ function render() {
                     project.mode.toLowerCase() === modeFilter) &&
                 (stateFilter === "all" ||
                     project.state.toLowerCase().replace(/\s/g, "") ===
-                        stateFilter) && `${project.name} ${project.meta} ${project.owner}`.toLowerCase().includes(recordSearch),
+                        stateFilter) && retentionMatches(project) && `${project.name} ${project.meta} ${project.owner}`.toLowerCase().includes(recordSearch),
         );
     function actions(project, index) {
         if (project.state === "Transfer needed")
@@ -116,6 +141,11 @@ function render() {
                 `<tr><td><span class="project-title">${project.name}</span><span class="project-meta">${project.meta}</span></td><td><span class="badge ${project.mode === "Independent" ? "success" : "info"}">● ${project.mode}</span></td><td>${project.owner}</td><td><span class="badge ${tone(project.state)}">● ${project.state}</span></td><td><div class="project-actions">${actions(project, index)}</div></td></tr>`,
         )
         .join("");
+    [...rows.rows].forEach((row, rowIndex) => {
+        const project = visible[rowIndex].project;
+        const cell = row.insertCell(4);
+        cell.innerHTML = `<strong>${project.retentionPolicy || "Not configured"}</strong><span class="project-meta">Completed: ${dateLabel(project.completedAt)}<br>Retain until: ${dateLabel(project.retentionUntil)}</span>`;
+    });
     projectEmpty.hidden = visible.length > 0;
     document.querySelectorAll("[data-archive]").forEach(
         (button) =>
@@ -150,6 +180,7 @@ document.querySelectorAll("[data-project-select]").forEach((select) => {
     );
 });
 document.querySelector("#projectRecordSearch").addEventListener("input", (event) => { recordSearch = event.target.value.trim().toLowerCase(); render(); });
+document.querySelector("#retentionFilter").addEventListener("change", (event) => { retentionFilterValue = event.target.value; render(); });
 const actionOverlayElement = document.querySelector("#actionOverlay");
 const actionDialogElement = document.querySelector("#actionDialog");
 function openProjectAction(index) {
@@ -180,11 +211,13 @@ function closeProjectAction() {
 }
 document.querySelector("#cancelProjectAction").addEventListener("click", closeProjectAction);
 actionOverlayElement.addEventListener("click", closeProjectAction);
-document.querySelector("#confirmProjectAction").addEventListener("click", () => {
+document.querySelector("#confirmProjectAction").addEventListener("click", async () => {
     if (!pendingProjectAction) return;
     const { index, action } = pendingProjectAction;
     const project = projects[index];
-    project.state = action === "restore" ? "Active" : "Archived";
+    try { if (project.id) await backendRequest(`${window.adminProjectApi.base}/${project.id}/${action}`, {method: "POST", body: JSON.stringify({confirmed: true})}); }
+    catch (error) { toast(error.message); return; }
+    project.state = action === "restore" ? (project.completedAt ? "Completed" : "Active") : "Archived";
     persistProjects({action: action === "restore" ? "Restored project" : "Archived project",target:project.name,result:"Success",reason:"Confirmed administrative record action",before:action === "restore" ? "Archived" : "Active record",after:project.state});
     closeProjectAction();
     render();
@@ -217,7 +250,7 @@ function closeTransfer() {
 }
 document.querySelector("#cancelTransfer").addEventListener("click", closeTransfer);
 transferOverlayElement.addEventListener("click", closeTransfer);
-document.querySelector("#confirmTransfer").addEventListener("click", () => {
+document.querySelector("#confirmTransfer").addEventListener("click", async () => {
     const professorError = document.querySelector("#transferProfessorError");
     const reasonError = document.querySelector("#transferReasonError");
     const missingProfessor = !transferProfessorElement.value;
@@ -234,6 +267,9 @@ document.querySelector("#confirmTransfer").addEventListener("click", () => {
     }
     const project = projects[transferIndex];
     const previousOwner = project.owner;
+    const professor = backendProfessors.find((item) => item.name === transferProfessorElement.value);
+    try { if (project.id) { if (!professor) throw new Error("Choose an available professor."); await backendRequest(`${window.adminProjectApi.base}/${project.id}/transfer`, {method: "POST", body: JSON.stringify({professor_id: professor.id, reason: transferReasonElement.value})}); } }
+    catch (error) { toast(error.message); return; }
     project.owner = transferProfessorElement.value;
     project.state = "Active";
     persistProjects({action:"Transferred ownership",target:project.name,result:"Success",reason:transferReasonElement.value,before:previousOwner,after:project.owner,details:"Project history, submissions and grades preserved."});
@@ -284,7 +320,7 @@ deleteReasonElement.addEventListener("change", validateDelete);
 deleteConfirmationElement.addEventListener("input", validateDelete);
 cancelDeleteButton.addEventListener("click", closeDelete);
 deleteOverlayElement.addEventListener("click", closeDelete);
-confirmDeleteButton.addEventListener("click", () => {
+confirmDeleteButton.addEventListener("click", async () => {
     if (deleteIndex === null || confirmDeleteButton.disabled) return;
     if (!deleteReasonElement.value) {
         deleteReasonErrorElement.textContent = "Select a reason for deletion.";
@@ -294,6 +330,8 @@ confirmDeleteButton.addEventListener("click", () => {
     const project = projects[deleteIndex];
     const name = project.name;
     const permanent = project.state === "Soft deleted";
+    try { if (project.id) await backendRequest(`${window.adminProjectApi.base}/${project.id}`, {method: "DELETE", body: JSON.stringify({confirmed: true})}); }
+    catch (error) { toast(error.message); return; }
     if (permanent) projects.splice(deleteIndex, 1);
     else project.state = "Soft deleted";
     persistProjects({action:permanent?"Permanently deleted project":"Soft-deleted project",target:name,result:"Success",reason:deleteReasonElement.value,before:permanent?"Soft deleted":"Draft",after:permanent?"Removed":"Soft deleted",details:"Deletion eligibility was confirmed before the action."});
@@ -362,7 +400,9 @@ supportForm.onsubmit = (event) => {
 };
 render();
 restoreProjects();
+loadBackendProjects();
 const projectPageParams = new URLSearchParams(location.search);
+if (projectPageParams.get("retention") === "expiring") { retentionFilterValue = "expiring"; retentionFilter.value = "expiring"; render(); }
 if (projectPageParams.get("state") === "empty") {
     document.querySelector("#projectRecordsCard").hidden = true;
     document.querySelector("#projectsEmptyState").hidden = false;

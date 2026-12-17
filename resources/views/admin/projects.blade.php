@@ -62,6 +62,7 @@
                                         </button>
                                     </div>
                                 </div>
+                                <label><span class="sr-only">Filter by retention</span><select class="control" id="retentionFilter"><option value="all">All retention periods</option><option value="expiring">Expiring within 60 days</option><option value="protected">Protected by retention</option><option value="eligible">Deletion eligible</option></select></label>
                             </div>
                             <p>
                                 Academic: retain 1 year · Independent: retained
@@ -76,6 +77,7 @@
                                         <th>Mode</th>
                                         <th>Owner</th>
                                         <th>Record state</th>
+                                        <th>Retention</th>
                                         <th>Actions</th>
                                     </tr>
                                 </thead>
@@ -412,6 +414,6 @@
 @endpush
 
 @push('scripts')
-    <script>window.adminDemoStateUrl = @json(route('admin.demo-state.store', 'projects')); window.adminCsrf = @json(csrf_token());</script>
+    <script>window.adminDemoStateUrl = @json(route('admin.demo-state.store', 'projects')); window.adminCsrf = @json(csrf_token()); window.adminProjectApi = {projects:@json(route('admin.api.projects.index')), users:@json(route('admin.api.users.index')), base:@json(url('/admin/api/projects'))};</script>
     <script src="{{ route('admin.assets.js', ['path' => 'pages/admin-projects.js']) }}"></script>
 @endpush

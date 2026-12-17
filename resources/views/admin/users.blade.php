@@ -267,6 +267,20 @@
                             No data requests match this filter.
                         </div>
                     </div>
+                    <section class="access-settings-grid" aria-label="Administrative access settings">
+                        <article class="card access-settings-card">
+                            <header><div><h2>Approved email domains</h2><p>Only active domains can create accounts or pass CSV validation.</p></div><span class="badge info" id="activeDomainCount">0 active</span></header>
+                            <form id="domainForm" class="domain-form" novalidate><label><span class="sr-only">New university domain</span><input class="control" id="domainInput" placeholder="faculty.miuegypt.edu.eg" autocomplete="off"></label><button class="btn" type="submit">Add domain</button><p class="error" id="domainError" hidden></p></form>
+                            <div class="domain-list" id="domainList"><p class="settings-loading">Loading approved domains…</p></div>
+                            <p class="settings-status" id="domainStatus" role="status" aria-live="polite"></p>
+                        </article>
+                        <article class="card access-settings-card roster-review-card">
+                            <header><div><h2>Roster review</h2><p>Conflicting CSV records are retained until an administrator resolves them.</p></div><span class="badge warning" id="rosterConflictCount">0 open</span></header>
+                            <div class="roster-review-list" id="rosterReviewList"><p class="settings-loading">Loading roster conflicts…</p></div>
+                            <div class="empty" id="rosterReviewEmpty" hidden>No unresolved roster conflicts.</div>
+                            <p class="settings-status" id="rosterStatus" role="status" aria-live="polite"></p>
+                        </article>
+                    </section>
                 </section>
 @endsection
 
@@ -506,6 +520,7 @@
 @endpush
 
 @push('scripts')
-    <script>window.adminApprovedDomains = @json(config('demo.university_domains', ['miuegypt.edu.eg'])); window.adminSessionUsers = @json(session('admin_demo.users', [])); window.adminDemoStateUrl = @json(route('admin.demo-state.store', 'users')); window.adminCsrf = @json(csrf_token());</script>
+    <script>window.adminApprovedDomains = @json(config('demo.university_domains', ['miuegypt.edu.eg'])); window.adminSessionUsers = @json(session('admin_demo.users', [])); window.adminDemoStateUrl = @json(route('admin.demo-state.store', 'users')); window.adminCsrf = @json(csrf_token()); window.adminAccessApi = {domains: @json(route('admin.api.domains.index')), users: @json(route('admin.api.users.index')), conflicts: @json(route('admin.imports.conflicts')), conflictBase: @json(url('/admin/imports/conflicts'))};</script>
     <script src="{{ route('admin.assets.js', ['path' => 'pages/admin-users.js']) }}"></script>
+    <script src="{{ route('admin.assets.js', ['path' => 'pages/admin-access-settings.js']) }}"></script>
 @endpush

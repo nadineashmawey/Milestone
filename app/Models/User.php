@@ -7,15 +7,18 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
-#[Fillable(['name', 'first_name', 'last_name', 'email', 'password', 'role', 'project_type', 'status'])]
+#[Fillable(['name', 'first_name', 'last_name', 'email', 'student_id', 'password', 'role', 'project_type', 'status', 'deactivated_at'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable;
+    use HasFactory, Notifiable, SoftDeletes;
 
     /**
      * Get the attributes that should be cast.
@@ -26,7 +29,40 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'deactivated_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    public function roles(): BelongsToMany
+    {
+        return $this->belongsToMany(Role::class)->withPivot(['assigned_by', 'assigned_at']);
+    }
+
+    public function eligibleCourses(): BelongsToMany
+    {
+        return $this->belongsToMany(Course::class, 'course_professor', 'professor_id', 'course_id')->withTimestamps();
+    }
+
+    public function teachingAssignments(): BelongsToMany
+    {
+        return $this->belongsToMany(CourseOffering::class, 'course_offering_ta', 'ta_id', 'course_offering_id')
+            ->withPivot(['assigned_by', 'revoked_at'])->withTimestamps();
+    }
+
+    public function teachingProjects(): BelongsToMany
+    {
+        return $this->belongsToMany(Project::class, 'project_ta_permissions', 'ta_id', 'project_id')
+            ->withPivot(['permission', 'assigned_by', 'revoked_at'])->withTimestamps();
+    }
+
+    public function uploadedImports(): HasMany
+    {
+        return $this->hasMany(CsvImport::class, 'uploaded_by');
+    }
+
+    public function projects(): HasMany
+    {
+        return $this->hasMany(Project::class, 'professor_id');
     }
 }

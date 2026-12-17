@@ -459,7 +459,7 @@ Object.keys(userFormRules).forEach((id) => {
     });
 });
 
-document.querySelector("#userForm").addEventListener("submit", (event) => {
+document.querySelector("#userForm").addEventListener("submit", async (event) => {
     event.preventDefault();
     let valid = true;
     Object.keys(userFormRules).forEach((id) => {
@@ -472,11 +472,22 @@ document.querySelector("#userForm").addEventListener("submit", (event) => {
     const firstName = document.querySelector("#first").value.trim();
     const lastName = document.querySelector("#last").value.trim();
     const role = document.querySelector("#role").value;
+    const roleLabel = role === "ta" ? "TA" : "Professor";
+    try {
+        await fetch(window.adminAccessApi.users, {method: "POST", headers: {"Content-Type": "application/json", "X-CSRF-TOKEN": window.adminCsrf, Accept: "application/json"}, body: JSON.stringify({name: `${firstName} ${lastName}`, email: document.querySelector("#email").value.trim().toLowerCase(), role: roleLabel})}).then(async (response) => {
+            if (!response.ok) { const payload = await response.json(); throw new Error(payload.message || Object.values(payload.errors || {})[0]?.[0] || "The user could not be created."); }
+        });
+    } catch (error) {
+        const errorNode = document.querySelector('[data-error="email"]');
+        errorNode.textContent = error.message;
+        errorNode.hidden = false;
+        return;
+    }
     users.unshift({
         initials: `${firstName[0]}${lastName[0]}`.toUpperCase(),
         name: `${firstName} ${lastName}`,
         email: document.querySelector("#email").value.trim().toLowerCase(),
-        role: role === "ta" ? "TA" : "Professor",
+        role: roleLabel,
         status: "Active",
         active: "Just added",
     });

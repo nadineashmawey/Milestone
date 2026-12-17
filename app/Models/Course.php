@@ -3,16 +3,20 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['professor_id', 'code', 'name', 'semester', 'starts_on', 'ends_on', 'schedule', 'tone'])]
+#[Fillable(['professor_id', 'code', 'name', 'semester', 'starts_on', 'ends_on', 'schedule', 'tone', 'default_capacity', 'project_allowance', 'is_active'])]
 class Course extends Model
 {
+    use HasFactory;
+
     protected function casts(): array
     {
-        return ['starts_on' => 'date', 'ends_on' => 'date'];
+        return ['starts_on' => 'date', 'ends_on' => 'date', 'is_active' => 'boolean'];
     }
 
     /** "CS 490 · Software Engineering", as the wizard and the pages show it. */
@@ -31,5 +35,15 @@ class Course extends Model
     public function projects(): HasMany
     {
         return $this->hasMany(Project::class);
+    }
+
+    public function eligibleProfessors(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'course_professor', 'course_id', 'professor_id')->withTimestamps();
+    }
+
+    public function offerings(): HasMany
+    {
+        return $this->hasMany(CourseOffering::class);
     }
 }
