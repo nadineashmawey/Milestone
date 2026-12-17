@@ -35,7 +35,7 @@ class DatabaseSeeder extends Seeder
                 );
             }
 
-            $this->call([ProjectSeeder::class, AdminPhaseTwoSeeder::class, TeamWorkSeeder::class, TaWorkflowSeeder::class]);
+            $this->call([ProjectSeeder::class, AdminPhaseTwoSeeder::class, TeamWorkSeeder::class, BoardSeeder::class, TaWorkflowSeeder::class]);
 
             // The sample projects are past team formation already, with teams as the professor arranged them.
             \App\Models\Project::where('type', 'academic')->whereNotNull('formation_deadline')->get()->each(fn ($project) => $project->forceFill([

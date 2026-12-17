@@ -424,3 +424,7 @@
     .corkboard *, .corkboard *::before, .corkboard *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
     .corkboard__ghost { transform: translate3d(0, 0, 0) scale(1.01) !important; }
 }
+
+.projects-filter { display: flex; flex-wrap: wrap; gap: .6rem; margin-bottom: 1.4rem; }
+.projects-filter input { flex: 1 1 16rem; }
+.projects-filter select { flex: 0 1 12rem; }

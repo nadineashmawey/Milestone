@@ -66,8 +66,6 @@ Route::prefix('student')->name('student.')->middleware(['auth', 'role:student'])
     Route::prefix('tasks')->name('tasks.')->group(function () {
         Route::get('/', [ProjectController::class, 'tasks'])->name('index');
         Route::get('/{task}', [ProjectController::class, 'task'])->name('show');
-        Route::post('/{task}/draft', [ProjectController::class, 'saveTaskDraft'])->name('draft');
-        Route::post('/{task}/submit', [ProjectController::class, 'submitTask'])->name('submit');
     });
 });
 // Old addresses of Jana's student pages, kept so bookmarks still work.
@@ -243,3 +241,20 @@ Route::middleware('auth')->group(function (): void {
 });
 
 require __DIR__.'/academic.php';
+
+// The team board, task pages, blockers and project chat (SRS 6.5, FR-74). Shared by students, professors and TAs;
+// App\Services\TaskBoard checks what each person may do.
+Route::middleware(['auth', \App\Http\Middleware\EnsureAcademicAccountIsActive::class])->controller(\App\Http\Controllers\WorkController::class)->group(function (): void {
+    Route::get('/projects/{project}/board', 'board')->name('work.board');
+    Route::post('/projects/{project}/teams/{team}/tasks', 'store')->middleware('throttle:60,1')->name('work.tasks.store');
+    Route::post('/projects/{project}/teams/{team}/blockers', 'report')->middleware('throttle:20,1')->name('work.blockers.store');
+    Route::post('/projects/{project}/teams/{team}/messages', 'say')->middleware('throttle:60,1')->name('work.messages.store');
+    Route::post('/projects/{project}/broadcast', 'broadcast')->middleware('throttle:10,1')->name('work.broadcast');
+    Route::get('/tasks/{task}', 'show')->name('work.tasks.show');
+    Route::patch('/tasks/{task}', 'update')->name('work.tasks.update');
+    Route::post('/tasks/{task}/status', 'status')->middleware('throttle:60,1')->name('work.tasks.status');
+    Route::post('/tasks/{task}/comments', 'comment')->middleware('throttle:60,1')->name('work.tasks.comments');
+    Route::post('/tasks/{task}/files', 'attach')->middleware('throttle:20,1')->name('work.tasks.files');
+    Route::get('/task-files/{attachment}', 'file')->name('work.files.show');
+    Route::post('/blockers/{blocker}', 'answer')->middleware('throttle:30,1')->name('work.blockers.answer');
+});

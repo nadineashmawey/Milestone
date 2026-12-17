@@ -1,37 +1,41 @@
 @extends('layouts.app')
 
-@section('title', 'Tasks')
+@section('title', 'My tasks')
 
 @push('styles')
-    @vite('resources/css/student-tasks.css')
+    @vite('resources/css/pages/work.css')
 @endpush
 
 @section('page')
-    <main id="main" class="tasks-page"><div class="tasks-container">
-        <a class="tasks-back" href="{{ route('student.projects.index') }}">← My Projects</a>
-        <header class="tasks-heading"><div><p class="projects-eyebrow">Student · Work queue</p><h1>Tasks</h1><p>Individual and team work across your active projects.</p></div></header>
-        @if (count($tasks) === 0)
-            <section class="tasks-empty"><h2>No tasks yet</h2><p>Tasks from your projects will appear here once your team adds them.</p></section>
-        @else
-        <section class="tasks-panel"><div class="tasks-tools"><div class="tasks-filters" role="group" aria-label="Filter tasks"><button type="button" class="is-active" data-task-filter="all">All tasks</button><button type="button" data-task-filter="Individual">Individual</button><button type="button" data-task-filter="Team">Team</button><button type="button" data-task-filter="week">Due this week</button></div><span>{{ count($tasks) }} open tasks</span></div>
-            <div class="task-table" role="table" aria-label="Student tasks"><div class="task-row task-row--head" role="row"><span>Task</span><span>Type</span><span>Mode</span><span>Due date</span><span>Status</span><span></span></div>
-                @foreach ($tasks as $task)
-                    <a class="task-row" role="row" data-task-mode="{{ $task['mode'] }}" data-task-week="{{ $loop->index < 4 ? 'yes' : 'no' }}" href="{{ route('student.tasks.show', $task['id']) }}"><span><strong>{{ $task['name'] }}</strong><small>{{ $task['project'] }}</small></span><span>{{ $task['type'] }}</span><span><i class="task-badge task-badge--{{ $task['mode'] === 'Team' ? 'info' : 'success' }}">{{ $task['mode'] }}</i></span><time>{{ $task['due'] }}</time><span><i class="task-badge task-badge--{{ $task['tone'] }}">{{ $task['status'] }}</i></span><span aria-hidden="true">→</span></a>
-                @endforeach
-            </div>
-        </section>
-        @endif
-    </div></main>
-@endsection
+<main id="main" class="work-page"><div class="work-container">
+    <a class="work-back" href="{{ route('student.projects.index') }}">← My Projects</a>
+    <header class="work-heading"><div><p class="work-eyebrow">Student · Work queue</p><h1>My tasks</h1><p>Tasks assigned to you across your projects. Overdue tasks are flagged with no penalty.</p></div></header>
 
-@push('scripts')
-    <script>
-        document.querySelectorAll('[data-task-filter]').forEach((button) => button.addEventListener('click', () => {
-            document.querySelectorAll('[data-task-filter]').forEach((filter) => filter.classList.toggle('is-active', filter === button));
-            document.querySelectorAll('[data-task-mode]').forEach((row) => {
-                const mode = button.dataset.taskFilter;
-                row.hidden = mode === 'all' ? false : mode === 'week' ? row.dataset.taskWeek !== 'yes' : row.dataset.taskMode !== mode;
-            });
-        }));
-    </script>
-@endpush
+    <nav class="work-tabs" aria-label="Filter tasks">
+        @foreach (['open' => 'Open', 'week' => 'Due this week', 'overdue' => 'Overdue', 'review' => 'In review', 'done' => 'Done', 'all' => 'All'] as $key => $label)
+            <a href="{{ route('student.tasks.index', ['show' => $key]) }}" @if($filter === $key) aria-current="page" style="color: var(--color-link); font-weight: var(--weight-strong)" @endif>{{ $label }} <span class="work-meta">{{ $counts[$key] }}</span></a>
+        @endforeach
+    </nav>
+
+    @if ($counts['all'] === 0)
+        <section class="work-card"><h2>No tasks yet</h2><p class="work-note">Tasks from your projects will appear here once someone assigns one to you.</p></section>
+    @elseif ($tasks->isEmpty())
+        <p class="work-empty">Nothing in this list.</p>
+    @else
+        <div class="work-mytasks" role="list">
+            @foreach ($tasks as $task)
+                <a class="work-row" role="listitem" href="{{ route('work.tasks.show', $task->id) }}">
+                    <span><strong>{{ $task->title }}</strong><span class="work-meta">{{ $task->team->project->title }} · {{ $task->team->name }}@if($task->parent) · under “{{ $task->parent->title }}”@endif</span></span>
+                    <span class="work-meta">@if($task->due_at)Due {{ $task->due_at->format('D, M j · g:i A') }}@else No due date @endif</span>
+                    <span class="work-flags">
+                        <x-badge :tone="['to_do' => 'neutral', 'in_progress' => 'info', 'in_review' => 'review', 'done' => 'success'][$task->status]">{{ $task->statusLabel() }}</x-badge>
+                        @if ($task->changes_requested)<x-badge tone="warning">Changes requested</x-badge>@endif
+                        @if ($task->blocked && $task->status !== 'done')<x-badge tone="danger">Blocked</x-badge>@endif
+                        @if ($task->isOverdue($now))<x-badge tone="danger">Overdue</x-badge>@endif
+                    </span>
+                </a>
+            @endforeach
+        </div>
+    @endif
+</div></main>
+@endsection

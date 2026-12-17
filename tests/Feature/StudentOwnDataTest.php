@@ -75,7 +75,7 @@ class StudentOwnDataTest extends TestCase
             ->assertSee('Recipe Planner')
             ->assertSee('Plan meals.')
             ->assertSee('Zina Shady')
-            ->assertSee('No tasks yet')
+            ->assertSee('No open tasks for you')
             ->assertDontSee('Aya')
             ->assertDontSee('student-project-board', false);
 

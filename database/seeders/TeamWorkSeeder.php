@@ -146,7 +146,8 @@ class TeamWorkSeeder extends Seeder
             ['nour', 'User interviews', '2026-10-09 17:00', 'medium', 'done', null],
             ['nour', 'ERD cardinality labels', '2026-10-16 17:00', 'high', 'in_progress', null],
         ] as [$who, $title, $due, $priority, $status, $blocked]) {
-            Task::create(['team_id' => $team1, 'assignee_id' => $this->p($who)->id, 'title' => $title, 'due_at' => $due, 'priority' => $priority, 'status' => $status, 'blocked' => $blocked !== null, 'blocked_reason' => $blocked]);
+            // Official tasks from Professor Lee (FR-49).
+            Task::create(['team_id' => $team1, 'assignee_id' => $this->p($who)->id, 'title' => $title, 'due_at' => $due, 'priority' => $priority, 'status' => $status, 'blocked' => $blocked !== null, 'blocked_reason' => $blocked, 'official' => true, 'created_by' => $this->p('lee')->id, 'completed_at' => $status === 'done' ? $due : null]);
         }
     }
 
@@ -199,7 +200,7 @@ class TeamWorkSeeder extends Seeder
             ['aya', 'Pick a map library', '2026-09-30 17:00', 'medium', 'done', null],
             ['malek', 'Campus photo survey', '2026-10-05 17:00', 'low', 'done', null],
         ] as [$who, $title, $due, $priority, $status, $blocked]) {
-            Task::create(['team_id' => $team->id, 'assignee_id' => $this->p($who)->id, 'title' => $title, 'due_at' => $due, 'priority' => $priority, 'status' => $status, 'blocked' => $blocked !== null, 'blocked_reason' => $blocked]);
+            Task::create(['team_id' => $team->id, 'assignee_id' => $this->p($who)->id, 'title' => $title, 'due_at' => $due, 'priority' => $priority, 'status' => $status, 'blocked' => $blocked !== null, 'blocked_reason' => $blocked, 'created_by' => $aya->id, 'completed_at' => $status === 'done' ? $due : null]);
         }
     }
 

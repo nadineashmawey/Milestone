@@ -23,6 +23,18 @@
             </header>
 
 
+            @if ($total)
+                <form method="get" action="{{ route('student.projects.index') }}" class="projects-filter" role="search">
+                    <label class="sr-only" for="project-search">Search projects</label>
+                    <input id="project-search" class="ms-input" type="search" name="q" value="{{ $search }}" placeholder="Search by title or course">
+                    <label class="sr-only" for="project-kind">Show</label>
+                    <select id="project-kind" class="ms-input" name="kind">
+                        @foreach (['' => 'All projects', 'Academic' => 'Academic', 'Independent' => 'Independent', 'Completed' => 'Completed'] as $value => $label)<option value="{{ $value }}" @selected(($kind ?? '') === $value)>{{ $label }}</option>@endforeach
+                    </select>
+                    <button class="ms-button" type="submit">Filter</button>
+                </form>
+            @endif
+
             @if (count($projects))
                 <section class="project-grid" aria-label="Your projects">
                     @foreach ($projects as $project)
@@ -34,7 +46,7 @@
                             <div class="project-card__title">
                                 <h2>{{ $project['title'] }}</h2>
                                 <p>{{ $project['course'] }}
-                                    @if ($project['professor'])
+                                    @if ($project['kind'] === 'Academic')
                                         · {{ $project['professor'] }} · {{ $project['team'] }}
                                     @else
                                         · {{ $project['members'] }} of 10 members · No grading
@@ -50,6 +62,9 @@
                     @endforeach
                 </section>
             @else
+                @if ($total)
+                <section class="projects-empty"><h2>No matching projects</h2><p><a href="{{ route('student.projects.index') }}">Clear the search</a></p></section>
+                @else
                 <section class="projects-empty"><span class="project-folder" aria-hidden="true">＋</span><h2>No projects yet</h2>
                     @if (auth()->user()->project_type === 'independent')
                         <p>Start an independent project and it will appear here.</p>
@@ -58,6 +73,7 @@
                         <p>When you join a project, it will appear here.</p>
                     @endif
                 </section>
+                @endif
             @endif
         </div>
     </main>

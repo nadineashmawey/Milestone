@@ -245,7 +245,7 @@ class NavbarTest extends TestCase
     {
         $this->seed(DatabaseSeeder::class);
         $pages = [
-            'student@demo.milestone.test' => ['/student/dashboard', '/student/projects/software-engineering-capstone/milestones', '/student/projects/software-engineering-capstone/team', '/student/projects', '/student/projects/software-engineering-capstone', '/student/tasks', '/student/tasks/design-document', '/profile', '/notifications'],
+            'student@demo.milestone.test' => ['/student/dashboard', '/student/projects/software-engineering-capstone/milestones', '/student/projects/software-engineering-capstone/team', '/student/projects', '/student/projects/software-engineering-capstone', '/student/tasks', '/profile', '/notifications'],
             'independent@demo.milestone.test' => ['/student/projects/create'],
             'professor@demo.milestone.test' => ['/professor/dashboard', '/professor/courses', '/professor/projects', '/professor/projects/1', '/professor/projects/create', '/professor/teams', '/professor/submissions', '/professor/risk-radar', '/professor/extensions'],
             'ta@demo.milestone.test' => ['/ta/dashboard', '/ta/reviews', '/ta/issues', '/ta/invitations', '/ta/tasks'],

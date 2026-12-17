@@ -40,6 +40,12 @@ class Team extends Model
         return $this->hasMany(Task::class);
     }
 
+    /** TSK-10: problems the team reported. */
+    public function blockers(): HasMany
+    {
+        return $this->hasMany(Blocker::class);
+    }
+
     /** @return HasMany<Submission, $this> */
     public function submissions(): HasMany
     {

@@ -3,71 +3,81 @@
 namespace App\Http\Controllers;
 
 use App\Models\Project;
-use App\Support\StudentProjectCatalog;
-use App\Support\ZinaDemoData;
+use App\Models\Task;
+use App\Services\StudentProjects;
+use App\Services\TaskBoard;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
+/**
+ * My Projects, the project overview and My Tasks (FR-08, FR-57, FR-92), read from the database for every account.
+ */
 class ProjectController extends Controller
 {
-    private const TASKS = [
-        ['id' => 'design-document', 'name' => 'Upload design document', 'project' => 'Software Engineering Capstone', 'type' => 'File upload', 'mode' => 'Team', 'due' => 'Oct 18 · 5:00 PM', 'status' => 'In progress', 'tone' => 'info', 'assignee' => 'Aya Hassan', 'priority' => 'Medium', 'dependency' => 'Research summary', 'reviewer' => 'Sara Ahmed · TA'],
-        ['id' => 'interactive-prototype', 'name' => 'Share interactive prototype', 'project' => 'Campus Navigation App', 'type' => 'Link', 'mode' => 'Team', 'due' => 'Oct 19', 'status' => 'To do', 'tone' => 'neutral', 'assignee' => 'Aya Hassan', 'priority' => 'Medium', 'dependency' => 'Wireframes', 'reviewer' => 'Sara Ahmed · TA'],
-        ['id' => 'api-implementation', 'name' => 'Submit API implementation', 'project' => 'Software Engineering Capstone', 'type' => 'Code repository', 'mode' => 'Individual', 'due' => 'Oct 20', 'status' => 'In review', 'tone' => 'review', 'assignee' => 'Aya Hassan', 'priority' => 'High', 'dependency' => 'API contract', 'reviewer' => 'Sara Ahmed · TA'],
-        ['id' => 'architecture-reflection', 'name' => 'Architecture reflection', 'project' => 'Database Systems Lab', 'type' => 'Written answer', 'mode' => 'Individual', 'due' => 'Oct 22', 'status' => 'To do', 'tone' => 'neutral', 'assignee' => 'Aya Hassan', 'priority' => 'Low', 'dependency' => 'Database schema', 'reviewer' => 'Sara Ahmed · TA'],
-        ['id' => 'research-package', 'name' => 'Final research package', 'project' => 'Campus Navigation App', 'type' => 'Multiple items', 'mode' => 'Team', 'due' => 'Oct 25', 'status' => 'To do', 'tone' => 'neutral', 'assignee' => 'Aya Hassan', 'priority' => 'Medium', 'dependency' => 'Research summary', 'reviewer' => 'Sara Ahmed · TA'],
-    ];
-
-    public function index(): View
+    public function __construct(private StudentProjects $projects, private TaskBoard $board)
     {
-        // Demo accounts keep the sample projects; a real account sees only its own.
-        return view('student.projects', [
-            'projects' => [...($this->showsSamples() ? StudentProjectCatalog::all() : []), ...$this->ownProjects()],
-        ]);
     }
 
-    public function show(string $project): View
+    public function index(Request $request): View
     {
-        $own = collect($this->ownProjects())->firstWhere('id', $project);
-        $record = $own ?? ($this->showsSamples() ? StudentProjectCatalog::find($project) : null);
+        $student = $request->user();
+        $now = $this->board->now();
+        $search = trim((string) $request->query('q', ''));
+        $kind = $request->query('kind');
 
+        $all = Project::visibleToStudent($student)->with(['course', 'professor', 'milestones'])->orderBy('id')->get();
+        $cards = $all->map(function (Project $project) use ($student, $now) {
+            $team = $this->projects->teamOf($project, $student);
+            $summary = $this->projects->summary($project, $team);
+            $next = $project->isIndependent() ? null : $project->nextMilestone($now);
+            $open = $team ? $team->tasks()->where('assignee_id', $student->id)->where('status', '!=', 'done')->count() : 0;
+
+            return [
+                'id' => (string) $project->id,
+                'title' => $project->title,
+                'kind' => $project->isIndependent() ? 'Independent' : 'Academic',
+                'course' => $project->isIndependent() ? 'Student-led' : $project->course?->label(),
+                'professor' => $project->professor?->name,
+                'team' => $team?->name ?? ($project->isIndependent() ? null : 'No team yet'),
+                'members' => $team ? $team->members()->count() : 0,
+                'progress' => $summary['progress'],
+                'archived' => $project->status === 'archived',
+                'next' => $next ? $next->title.' due '.$next->due_at->format('M j') : ($open ? $open.' open '.str('task')->plural($open).' for you' : 'No open tasks for you'),
+            ];
+        });
+
+        $visible = $cards
+            ->when($search !== '', fn ($c) => $c->filter(fn ($card) => str_contains(mb_strtolower($card['title'].' '.$card['course']), mb_strtolower($search))))
+            ->when(in_array($kind, ['Academic', 'Independent', 'Completed'], true), fn ($c) => $c->filter(fn ($card) => $kind === 'Completed' ? $card['archived'] : ($card['kind'] === $kind && ! $card['archived'])))
+            ->values();
+
+        return view('student.projects', ['projects' => $visible->all(), 'total' => $cards->count(), 'search' => $search, 'kind' => $kind]);
+    }
+
+    public function show(Request $request, string $project): View
+    {
+        $student = $request->user();
+        $record = $this->projects->find($student, $project);
         abort_if($record === null, 404);
+        $record->load(['course', 'professor', 'milestones']);
+        $team = $this->projects->teamOf($record, $student);
+        $now = $this->board->now();
+        $tasks = $team ? $team->tasks()->with('assignee')->get() : collect();
 
         return view('student.project-detail', [
             'project' => $record,
-            'own' => $own !== null,
+            'team' => $team?->load(['members', 'leader']),
+            'summary' => $this->projects->summary($record, $team),
+            'next' => $record->isIndependent() ? null : $record->nextMilestone($now),
+            'due' => fn ($milestone) => $this->projects->due($milestone, $team),
+            'mine' => $tasks->where('assignee_id', $student->id)->where('status', '!=', 'done')->sortBy('due_at')->values(),
+            'counts' => collect(Task::STATUSES)->map(fn ($label, $status) => $tasks->where('status', $status)->count()),
+            'overdue' => $tasks->filter(fn (Task $task) => $task->isOverdue($now))->count(),
+            'openBlockers' => $team ? $team->blockers()->where('status', '!=', 'resolved')->count() : 0,
+            'broadcasts' => \App\Models\ProjectMessage::with('author')->where('project_id', $record->id)->where('broadcast', true)->latest('id')->limit(3)->get(),
+            'now' => $now,
         ]);
-    }
-
-    /**
-     * The signed-in student's independent projects, from the database, in the catalog's card shape.
-     *
-     * @return list<array<string, mixed>>
-     */
-    private function ownProjects(): array
-    {
-        return Project::independentFor(auth()->user())->latest()->latest('id')->get()->map(fn (Project $project) => [
-            'id' => (string) $project->id, 'title' => $project->title, 'kind' => 'Independent',
-            'course' => 'Student-led', 'professor' => null, 'team' => null,
-            'progress' => 0, 'next' => 'No tasks yet', 'due' => $project->description ?: 'Your independent project.',
-            'members' => 1, 'open_tasks' => 0,
-            'created' => $project->created_at?->format('M j, Y'),
-        ])->all();
-    }
-
-    /** Only the demo accounts (config/demo.php) see the sample projects and tasks. */
-    private function showsSamples(): bool
-    {
-        return app(ZinaDemoData::class)->ownAccount() === null;
-    }
-
-    /**
-     * @return list<array<string, string>>
-     */
-    private function sampleTasks(): array
-    {
-        return $this->showsSamples() ? self::TASKS : [];
     }
 
     public function create(Request $request): View
@@ -93,51 +103,50 @@ class ProjectController extends Controller
             'status' => 'active',
             'published_at' => now(),
         ]);
+        $this->projects->independentTeam($project);
 
         return redirect()->route('student.projects.show', $project->id)->with('success', 'Independent project created.');
     }
 
-    public function tasks(): View
+    /** FR-57: My Tasks, every task assigned to the student across their projects. */
+    public function tasks(Request $request): View
     {
-        return view('student.tasks', ['tasks' => $this->sampleTasks()]);
-    }
+        $student = $request->user();
+        $now = $this->board->now();
+        $filter = $request->query('show', 'open');
+        $tasks = Task::with(['team.project', 'parent'])->where('assignee_id', $student->id)
+            ->whereHas('team.project', fn ($q) => $q->whereIn('projects.id', Project::visibleToStudent($student)->select('projects.id')))
+            ->orderByRaw('case when due_at is null then 1 else 0 end')->orderBy('due_at')->get();
 
-    public function task(string $task, Request $request): View
-    {
-        $record = collect($this->sampleTasks())->firstWhere('id', $task);
-        abort_if($record === null, 404);
-        $draft = $request->session()->get('task_drafts.'.$task, []);
-        $submitted = $request->session()->get('task_submitted.'.$task, $record['status'] === 'In review');
-
-        return view('student.task-detail', ['task' => $record, 'draft' => $draft, 'submitted' => $submitted]);
-    }
-
-    public function saveTaskDraft(string $task, Request $request): RedirectResponse
-    {
-        abort_unless(collect($this->sampleTasks())->contains('id', $task), 404);
-        $data = $request->validate(['url' => ['nullable', 'url', 'max:2048'], 'answer' => ['nullable', 'string', 'max:10000'], 'branch' => ['nullable', 'string', 'max:120'], 'commit' => ['nullable', 'string', 'max:80'], 'criteria' => ['nullable', 'array'], 'items' => ['nullable', 'array']]);
-        $request->session()->put('task_drafts.'.$task, $data);
-
-        return back()->with('status', 'Task draft saved.');
-    }
-
-    public function submitTask(string $task, Request $request): RedirectResponse
-    {
-        $record = collect($this->sampleTasks())->firstWhere('id', $task);
-        abort_if($record === null, 404);
-        $data = $request->validate(['url' => ['nullable', 'url', 'max:2048'], 'answer' => ['nullable', 'string', 'max:10000'], 'branch' => ['nullable', 'string', 'max:120'], 'commit' => ['nullable', 'string', 'max:80'], 'criteria' => ['required', 'array', 'size:3'], 'criteria.*' => ['accepted'], 'items' => ['nullable', 'array']]);
-        $valid = match ($record['type']) {
-            'File upload' => $request->hasFile('files'),
-            'Link' => filter_var($data['url'] ?? '', FILTER_VALIDATE_URL) !== false,
-            'Code repository' => isset($data['url']) && str_contains(parse_url($data['url'], PHP_URL_HOST) ?: '', 'github.com'),
-            'Written answer' => str_word_count(trim($data['answer'] ?? '')) >= 20,
-            default => count($data['items'] ?? []) === 3,
+        $shown = match ($filter) {
+            'overdue' => $tasks->filter(fn (Task $task) => $task->isOverdue($now)),
+            'week' => $tasks->filter(fn (Task $task) => $task->status !== 'done' && $task->due_at && $task->due_at->between($now, $now->addDays(7))),
+            'review' => $tasks->where('status', 'in_review'),
+            'done' => $tasks->where('status', 'done'),
+            'all' => $tasks,
+            default => $tasks->where('status', '!=', 'done'),
         };
-        if (!$valid) {
-            return back()->withErrors(['submission' => 'Complete every required submission field before sending this task for review.'])->withInput();
-        }
-        $request->session()->put('task_submitted.'.$task, true);
 
-        return redirect()->route('student.tasks.show', $task)->with('status', 'Task sent to the TA review queue.');
+        return view('student.tasks', [
+            'tasks' => $shown->values(),
+            'filter' => $filter,
+            'counts' => [
+                'open' => $tasks->where('status', '!=', 'done')->count(),
+                'overdue' => $tasks->filter(fn (Task $task) => $task->isOverdue($now))->count(),
+                'week' => $tasks->filter(fn (Task $task) => $task->status !== 'done' && $task->due_at && $task->due_at->between($now, $now->addDays(7)))->count(),
+                'review' => $tasks->where('status', 'in_review')->count(),
+                'done' => $tasks->where('status', 'done')->count(),
+                'all' => $tasks->count(),
+            ],
+            'now' => $now,
+        ]);
+    }
+
+    /** Old /student/tasks/{task} links open the shared task page. */
+    public function task(string $task): RedirectResponse
+    {
+        abort_unless(ctype_digit($task), 404);
+
+        return redirect()->route('work.tasks.show', (int) $task);
     }
 }

@@ -11,3 +11,4 @@ Artisan::command('inspire', function () {
 Schedule::command('teams:lock')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('academic:remind')->hourly()->withoutOverlapping();
 Schedule::command('academic:refresh-risk')->everyFifteenMinutes()->withoutOverlapping();
+Schedule::command('tasks:overdue')->everyFifteenMinutes()->withoutOverlapping();
