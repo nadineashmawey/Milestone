@@ -4,22 +4,160 @@
 
 @push('styles')
     @vite('resources/css/academic-admin.css')
+    @vite('resources/css/pages/work.css')
 @endpush
 
 @section('page')
-<main id="main" class="workspace-page"><div class="workspace-container"><header class="workspace-heading"><div><p class="projects-eyebrow">Software Engineering Capstone</p><h1>Teams</h1><p>Formation locks October 11 at 5:00 PM · 2–4 students per team</p></div><form method="post" action="{{ route('professor.teams.auto-place') }}">@csrf<button class="ms-button ms-button--primary" type="submit">Auto-place randomly</button></form></header>
-    @if(session('status'))<p class="workspace-flash" role="status">{{ session('status') }}</p>@endif
-    @if($errors->any())<p class="workspace-error" role="alert">{{ $errors->first() }}</p>@endif
-    <section class="workspace-team-grid" aria-label="Project teams">@foreach($teams as $team)<article class="workspace-card"><div class="workspace-card-head"><div><span class="workspace-badge workspace-badge--{{ $team['tone'] }}">{{ $team['tone'] === 'danger' ? 'At risk' : ($team['tone'] === 'warning' ? 'Watch' : 'On track') }}</span><h2>{{ $team['name'] }}</h2></div><div class="workspace-progress"><strong>{{ $team['progress'] }}%</strong><span><i style="width:{{ $team['progress'] }}%"></i></span></div></div>
-        <div class="workspace-members">@foreach($team['members'] as $member)<div class="workspace-member"><div><strong>{{ $member }} @if(($team['leader'] ?? $team['members'][0]) === $member)<em>Leader</em>@endif</strong><small>{{ ($team['leader'] ?? $team['members'][0]) === $member ? 'Team leader' : 'Team member' }} · Active today</small></div><form method="post" action="{{ route('professor.teams.members.remove', [$team['id'], $member]) }}" onsubmit="return confirm('Remove {{ $member }} from {{ $team['name'] }}?')">@csrf<button class="workspace-link workspace-danger" type="submit">Remove</button></form></div>@endforeach</div>
-        <div class="workspace-team-footer"><span>{{ count($team['members']) }} of 4 seats</span><form method="post" action="{{ route('professor.teams.leader', $team['id']) }}">@csrf<label class="workspace-inline">Leader<select name="leader">@foreach($team['members'] as $member)<option value="{{ $member }}" @selected(($team['leader'] ?? $team['members'][0]) === $member)>{{ $member }}</option>@endforeach</select></label><button class="workspace-link" type="submit">Change leader</button></form></div>
-    </article>@endforeach</section>
-    <section class="workspace-section workspace-card"><div class="workspace-section-head"><div><h2>Unassigned students</h2><p>These students need a team before formation locks.</p></div><span class="workspace-badge workspace-badge--warning">{{ count($unassigned) }} students</span></div>
-        @forelse($unassigned as $student)<form class="workspace-unassigned" method="post" action="{{ route('professor.teams.members.add') }}">@csrf<div><strong>{{ $student }}</strong><small>CS 490 · No pending invitations</small></div><select name="team_id" aria-label="Team for {{ $student }}" required><option value="">Choose team</option>@foreach($teams as $team)<option value="{{ $team['id'] }}" @disabled(count($team['members']) >= 4)>{{ $team['name'] }} · {{ count($team['members']) }}/4</option>@endforeach</select><input type="hidden" name="student" value="{{ $student }}"><button class="ms-button" type="submit">Assign</button></form>@empty<p class="workspace-empty">Everyone has a team. All enrolled students are ready to collaborate.</p>@endforelse
+<main id="main" class="workspace-page"><div class="workspace-container">
+    <header class="workspace-heading">
+        <div>
+            <p class="projects-eyebrow">{{ $project?->course?->code ?? 'Teams' }}</p>
+            <h1>Teams</h1>
+            @if ($project)
+                <p>{{ $project->title }} · {{ $min }}–{{ $max }} students per team ·
+                    @if ($locked) Formation locked{{ $deadline ? ' on '.$deadline->format('M j') : '' }}. Changes here are professor overrides. @else Formation open until {{ $deadline?->format('M j, g:i A') }}. @endif
+                </p>
+            @endif
+        </div>
+        @if ($projects->count() > 1)
+            <form method="get" action="{{ route('professor.teams.index') }}" class="work-team-pick">
+                <label for="project-pick">Project</label>
+                <select id="project-pick" name="project" class="ms-input" onchange="this.form.submit()">@foreach ($projects as $option)<option value="{{ $option->id }}" @selected($project && $option->id === $project->id)>{{ $option->title }}</option>@endforeach</select>
+                <noscript><button class="ms-button">Open</button></noscript>
+            </form>
+        @endif
+    </header>
+
+    @if (session('status'))<p class="workspace-flash" role="status">{{ session('status') }}</p>@endif
+    @if ($errors->any())<p class="workspace-error" role="alert">{{ $errors->first() }}</p>@endif
+
+    @if (! $project)
+        <section class="workspace-card"><h2>No published projects</h2><p>Publish an academic project to manage its teams here.</p></section>
+    @else
+    @php($others = fn ($team) => collect($teams)->pluck('model')->reject(fn ($t) => $t->id === $team->id))
+    <section class="workspace-team-grid" aria-label="Project teams">
+        @foreach ($teams as $row)
+            @php($team = $row['model'])
+            <article class="workspace-card">
+                <div class="workspace-card-head">
+                    <div>
+                        <span class="workspace-badge workspace-badge--{{ $row['tone'] }}">{{ $row['tone'] === 'danger' ? 'At risk' : ($row['tone'] === 'warning' ? 'Watch' : 'On track') }}</span>
+                        <h2>{{ $team->name }}</h2>
+                        <p>{{ $row['open'] }} open tasks · {{ $row['overdue'] }} overdue · {{ $row['blockers'] }} open {{ str('blocker')->plural($row['blockers']) }}</p>
+                    </div>
+                    <div class="workspace-progress" aria-label="{{ $row['progress'] }}% of tasks done"><strong>{{ $row['progress'] }}%</strong><span><i style="width: {{ $row['progress'] }}%"></i></span></div>
+                </div>
+                @if ($row['small'])<p class="workspace-danger">Below the minimum of {{ $min }}.</p>@endif
+
+                <div class="workspace-members">
+                    @forelse ($team->members as $member)
+                        <div class="workspace-member">
+                            <div><strong>{{ $member->name }} @if ($team->leader_id === $member->id)<em>Leader</em>@endif</strong><small>{{ $row['workload'][$member->id] ?? 0 }} open {{ str('task')->plural($row['workload'][$member->id] ?? 0) }}</small></div>
+                            <details class="work-new"><summary>Manage</summary>
+                                <form method="post" action="{{ route('professor.teams.members.move', [$team->id, $member->id]) }}" class="work-form">@csrf
+                                    <label class="ms-field__label" for="move-{{ $team->id }}-{{ $member->id }}">Move to</label>
+                                    <select id="move-{{ $team->id }}-{{ $member->id }}" name="team_id" class="ms-input" required>@foreach ($others($team) as $other)<option value="{{ $other->id }}">{{ $other->name }}</option>@endforeach</select>
+                                    <label class="workspace-inline"><input type="checkbox" name="confirm" value="1" required> Confirm. Open tasks go to the teammate with the lightest workload.</label>
+                                    <button class="ms-button" type="submit" @disabled($others($team)->isEmpty())>Move</button>
+                                </form>
+                                <form method="post" action="{{ route('professor.teams.members.remove', [$team->id, $member->id]) }}" class="work-form">@csrf
+                                    <label class="workspace-inline"><input type="checkbox" name="confirm" value="1" required> Confirm removing {{ $member->name }}. Finished work stays credited.</label>
+                                    <button class="ms-button ms-button--danger" type="submit">Remove from team</button>
+                                </form>
+                            </details>
+                        </div>
+                    @empty
+                        <p class="work-empty">No students yet.</p>
+                    @endforelse
+                </div>
+
+                <div class="workspace-team-footer">
+                    <span>{{ $team->members->count() }} of {{ $max }} seats</span>
+                    @if ($team->members->isNotEmpty())
+                        <form method="post" action="{{ route('professor.teams.leader', $team->id) }}">@csrf
+                            <label class="workspace-inline">Leader <select name="leader">@foreach ($team->members as $member)<option value="{{ $member->id }}" @selected($team->leader_id === $member->id)>{{ $member->name }}</option>@endforeach</select></label>
+                            <button class="workspace-link" type="submit">Save</button>
+                        </form>
+                    @endif
+                </div>
+
+                <details class="work-new" style="margin-top:.8rem"><summary>Rename, merge or split</summary>
+                    <form method="post" action="{{ route('professor.teams.rename', $team->id) }}" class="work-form">@csrf
+                        <x-input id="rename-{{ $team->id }}" name="name" label="Team name" :value="$team->name" required maxlength="60" />
+                        <button class="ms-button" type="submit">Rename</button>
+                    </form>
+                    @if ($others($team)->isNotEmpty())
+                        <form method="post" action="{{ route('professor.teams.merge', $team->id) }}" class="work-form">@csrf
+                            <label class="ms-field__label" for="merge-{{ $team->id }}">Merge into {{ $team->name }}</label>
+                            <select id="merge-{{ $team->id }}" name="from" class="ms-input">@foreach ($others($team) as $other)<option value="{{ $other->id }}">{{ $other->name }}</option>@endforeach</select>
+                            <label class="workspace-inline"><input type="checkbox" name="confirm" value="1" required> Confirm. The other team’s students, tasks and chat join {{ $team->name }}.</label>
+                            <button class="ms-button" type="submit">Merge</button>
+                        </form>
+                    @endif
+                    @if ($team->members->count() > 1)
+                        <form method="post" action="{{ route('professor.teams.split', $team->id) }}" class="work-form">@csrf
+                            <fieldset><legend class="ms-field__label">Move to a new team</legend>
+                                @foreach ($team->members as $member)<label class="workspace-inline"><input type="checkbox" name="students[]" value="{{ $member->id }}"> {{ $member->name }}</label>@endforeach
+                            </fieldset>
+                            <label class="workspace-inline"><input type="checkbox" name="confirm" value="1" required> Confirm the split. Their open tasks move with them.</label>
+                            <button class="ms-button" type="submit">Split</button>
+                        </form>
+                    @endif
+                </details>
+                <p style="margin-top:.8rem"><a href="{{ route('work.board', ['project' => $project->id, 'team' => $team->id]) }}">Open board, blockers and chat →</a></p>
+            </article>
+        @endforeach
     </section>
-    <section class="workspace-section workspace-card"><div class="workspace-section-head"><div><h2>Incoming leave requests</h2><p>Students remain on their team until you approve a move.</p></div><span class="workspace-badge workspace-badge--warning">{{ count($leave_requests) }} pending</span></div>
-        @forelse($leave_requests as $leave)<div class="workspace-leave"><div><strong>{{ $leave['student'] }} wants to leave {{ $leave['team'] }}</strong><small>“{{ $leave['reason'] }}” · 3 hours ago</small></div><form method="post" action="{{ route('professor.teams.leave-request', $leave['id']) }}">@csrf<button class="ms-button ms-button--danger" name="decision" value="reject">Reject</button><button class="ms-button" name="decision" value="approve">Approve</button></form></div>@empty<p class="workspace-empty">No pending leave requests.</p>@endforelse
+
+    <section class="workspace-section workspace-card">
+        <div class="workspace-section-head"><div><h2>Unassigned students</h2><p>{{ $project->leftover_mode === 'manual' ? 'Manual mode: you place these students.' : 'Auto mode places these students at the deadline. You can place them now.' }}</p></div>
+            <span class="workspace-badge workspace-badge--{{ $unassigned->isEmpty() ? 'success' : 'warning' }}">{{ $unassigned->count() }} {{ str('student')->plural($unassigned->count()) }}</span></div>
+        @forelse ($unassigned as $student)
+            <form class="workspace-unassigned" method="post" action="{{ route('professor.teams.members.add', $project->id) }}">@csrf
+                <div><strong>{{ $student->name }}</strong><small>{{ $student->email }}</small></div>
+                <input type="hidden" name="student_id" value="{{ $student->id }}">
+                <select name="team_id" aria-label="Team for {{ $student->name }}" required>@foreach ($teams as $row)<option value="{{ $row['model']->id }}" @disabled($row['full'])>{{ $row['model']->name }}{{ $row['full'] ? ' (full)' : '' }}</option>@endforeach</select>
+                <button class="workspace-link" type="submit">Add</button>
+            </form>
+        @empty
+            <p class="workspace-empty">Every student is on a team.</p>
+        @endforelse
+        @if ($unassigned->isNotEmpty())
+            <form method="post" action="{{ route('professor.teams.auto-place', $project->id) }}">@csrf<button class="ms-button" type="submit">Place everyone at random</button></form>
+        @endif
     </section>
+
+    @if (collect($teams)->filter(fn ($r) => $r['model']->members->isNotEmpty())->count() > 1)
+        <section class="workspace-section workspace-card">
+            <div class="workspace-section-head"><div><h2>Swap two students</h2><p>They trade teams. Their open tasks stay with their old teams.</p></div></div>
+            <form method="post" action="{{ route('professor.teams.swap', $project->id) }}" class="work-form">@csrf
+                <div class="work-form-row">
+                    @foreach (['first' => 'Student', 'second' => 'Swap with'] as $field => $label)
+                        <div class="ms-field"><label class="ms-field__label" for="swap-{{ $field }}">{{ $label }}</label>
+                            <select id="swap-{{ $field }}" name="{{ $field }}" class="ms-input" required>@foreach ($teams as $row)<optgroup label="{{ $row['model']->name }}">@foreach ($row['model']->members as $member)<option value="{{ $member->id }}">{{ $member->name }}</option>@endforeach</optgroup>@endforeach</select></div>
+                    @endforeach
+                </div>
+                <label class="workspace-inline"><input type="checkbox" name="confirm" value="1" required> Confirm the swap.</label>
+                <button class="ms-button" type="submit">Swap</button>
+            </form>
+        </section>
+    @endif
+
+    <section class="workspace-section workspace-card">
+        <div class="workspace-section-head"><div><h2>Leave requests</h2><p>Students stay on their team until you approve.</p></div><span class="workspace-badge workspace-badge--warning">{{ $leaves->count() }} pending</span></div>
+        @forelse ($leaves as $leave)
+            <div class="workspace-leave">
+                <div><strong>{{ $leave->user->name }} wants to leave {{ $leave->team->name }}</strong><small>“{{ $leave->reason }}” · {{ $leave->created_at?->diffForHumans() }}</small></div>
+                <form method="post" action="{{ route('professor.teams.leave-request', $leave->id) }}">@csrf
+                    <select name="team_id" aria-label="Where {{ $leave->user->name }} goes"><option value="">Unassigned</option>@foreach ($teams as $row)@if ($row['model']->id !== $leave->team_id)<option value="{{ $row['model']->id }}" @disabled($row['full'])>{{ $row['model']->name }}</option>@endif @endforeach</select>
+                    <button class="workspace-link" name="decision" value="approve" type="submit">Approve</button>
+                    <button class="workspace-link workspace-danger" name="decision" value="reject" type="submit">Reject</button>
+                </form>
+            </div>
+        @empty
+            <p class="workspace-empty">No pending leave requests.</p>
+        @endforelse
+    </section>
+    @endif
 </div></main>
 @endsection
-

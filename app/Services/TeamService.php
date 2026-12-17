@@ -32,9 +32,9 @@ final class TeamService
     public const INDEPENDENT_MEMBER_LIMIT = 10;
 
     /** Used when a professor left the team size empty. */
-    private const DEFAULT_TEAM_MAX = 4;
+    public const DEFAULT_TEAM_MAX = 4;
 
-    private const DEFAULT_TEAM_MIN = 2;
+    public const DEFAULT_TEAM_MIN = 2;
 
     private const REQUEST_STATUSES = ['pending' => 'Pending', 'accepted' => 'Accepted', 'declined' => 'Declined', 'withdrawn' => 'Withdrawn', 'cancelled' => 'Cancelled'];
 

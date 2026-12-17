@@ -97,14 +97,20 @@ Route::prefix('professor')->name('professor.')->middleware(['auth', EnsureAcadem
     Route::get('/extensions', [ProfessorExtensionController::class, 'index'])->name('extensions.index');
 
     Route::middleware('auth')->group(function () {
-        Route::prefix('teams')->name('teams.')->group(function () {
-            Route::get('/', [ProfessorTeamController::class, 'index'])->name('index');
-            Route::post('/auto-place', [ProfessorTeamController::class, 'autoPlace'])->name('auto-place');
-            Route::post('/members', [ProfessorTeamController::class, 'addSelectedMember'])->name('members.add');
-            Route::post('/{team}/members/{member}/remove', [ProfessorTeamController::class, 'removeMember'])->name('members.remove');
-            Route::post('/{team}/leader', [ProfessorTeamController::class, 'changeLeader'])->name('leader');
+        // Professor Teams (FR-39, FR-41 to FR-45), on the database. Every change asks for confirmation and is audited.
+        Route::prefix('teams')->name('teams.')->middleware('throttle:60,1')->controller(ProfessorTeamController::class)->group(function () {
+            Route::get('/', 'index')->name('index')->withoutMiddleware('throttle:60,1');
+            Route::post('/projects/{project}/auto-place', 'autoPlace')->name('auto-place');
+            Route::post('/projects/{project}/swap', 'swap')->name('swap');
+            Route::post('/projects/{project}/members', 'place')->name('members.add');
+            Route::post('/{team}/members/{member}/remove', 'remove')->name('members.remove');
+            Route::post('/{team}/members/{member}/move', 'move')->name('members.move');
+            Route::post('/{team}/leader', 'leader')->name('leader');
+            Route::post('/{team}/rename', 'rename')->name('rename');
+            Route::post('/{team}/merge', 'merge')->name('merge');
+            Route::post('/{team}/split', 'split')->name('split');
         });
-        Route::post('/leave-requests/{requestId}', [ProfessorTeamController::class, 'resolveLeaveRequest'])
+        Route::post('/leave-requests/{leave}', [ProfessorTeamController::class, 'decideLeave'])->middleware('throttle:60,1')
             ->name('teams.leave-request');
     });
 });

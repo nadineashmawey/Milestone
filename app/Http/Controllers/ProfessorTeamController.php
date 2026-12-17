@@ -2,102 +2,114 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\LeaveRequest;
+use App\Models\Project;
+use App\Models\Team;
+use App\Models\User;
+use App\Services\ProfessorTeams;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
+/** Professor Teams (FR-39, FR-41 to FR-45), read from and saved to the database. */
 class ProfessorTeamController extends Controller
 {
-    private const INITIAL = [
-        ['id' => 'team-1', 'name' => 'Team 1', 'members' => ['Aya', 'Malek', 'Nour'], 'leader' => 'Aya', 'progress' => 78, 'tone' => 'success'],
-        ['id' => 'team-2', 'name' => 'Team 2', 'members' => ['Omar', 'Salma'], 'leader' => 'Omar', 'progress' => 61, 'tone' => 'warning'],
-        ['id' => 'team-3', 'name' => 'Team 3', 'members' => ['Hana', 'Youssef', 'Layla'], 'leader' => 'Hana', 'progress' => 35, 'tone' => 'danger'],
-    ];
-
-    private function data(Request $request): array
+    public function __construct(private ProfessorTeams $teams)
     {
-        return $request->session()->get('professor_teams', ['teams' => self::INITIAL, 'unassigned' => ['Karim', 'Dina'], 'leave_requests' => [['id' => 1, 'student' => 'Omar Said', 'team' => 'Team 2', 'reason' => 'My schedule no longer overlaps with the team’s working hours.']]]);
     }
 
     public function index(Request $request): View
     {
-        return view('professor.teams', $this->data($request));
+        $professor = $request->user();
+        $projects = Project::ownedBy($professor)->where('type', 'academic')->where('status', '!=', 'draft')->orderBy('id')->get();
+        $project = $request->filled('project') ? $projects->firstWhere('id', $request->integer('project')) : $projects->first();
+        abort_if($request->filled('project') && ! $project, 404);
+
+        return view('professor.teams', [
+            'projects' => $projects,
+            ...($project ? $this->teams->page($project->load('course')) : ['project' => null]),
+        ]);
     }
 
-    public function autoPlace(Request $request): RedirectResponse
+    public function leader(Request $request, Team $team): RedirectResponse
     {
-        $data = $this->data($request);
-        $remaining = [];
-        foreach ($data['unassigned'] as $name) {
-            $index = collect($data['teams'])->search(fn ($team) => count($team['members']) < 4);
-            if ($index === false) { $remaining[] = $name; continue; }
-            $data['teams'][$index]['members'][] = $name;
-        }
-        $data['unassigned'] = $remaining;
-        $request->session()->put('professor_teams', $data);
-        return back()->with('status', 'Unassigned students were placed in teams with available space.');
+        $data = $request->validate(['leader' => ['required', 'integer']]);
+
+        return $this->done($team, $this->teams->setLeader($request->user(), $team, $data['leader']));
     }
 
-    public function addMember(string $team, Request $request): RedirectResponse
+    public function rename(Request $request, Team $team): RedirectResponse
     {
-        $request->validate(['student' => ['required', 'string', 'max:80']]);
-        $data = $this->data($request);
-        $index = collect($data['teams'])->search(fn ($record) => $record['id'] === $team);
-        abort_if($index === false, 404);
-        $student = trim($request->input('student'));
-        if (count($data['teams'][$index]['members']) >= 4 || !in_array($student, $data['unassigned'], true)) return back()->withErrors(['team' => 'Select an unassigned student and a team with an available seat.']);
-        $data['teams'][$index]['members'][] = $student;
-        $data['unassigned'] = array_values(array_diff($data['unassigned'], [$student]));
-        $request->session()->put('professor_teams', $data);
-        return back()->with('status', $student.' was added to '.$data['teams'][$index]['name'].'.');
+        $data = $request->validate(['name' => ['required', 'string', 'min:2', 'max:60']]);
+
+        return $this->done($team, $this->teams->rename($request->user(), $team, $data['name']));
     }
 
-    public function addSelectedMember(Request $request): RedirectResponse
+    public function place(Request $request, Project $project): RedirectResponse
     {
-        $request->validate(['team_id' => ['required', 'string'], 'student' => ['required', 'string', 'max:80']]);
-        return $this->addMember($request->input('team_id'), $request);
+        $data = $request->validate(['student_id' => ['required', 'integer', 'exists:users,id'], 'team_id' => ['required', 'integer']]);
+        $team = $project->teams()->findOrFail($data['team_id']);
+
+        return $this->done($team, $this->teams->place($request->user(), $team, User::findOrFail($data['student_id'])));
     }
 
-    public function removeMember(string $team, string $member, Request $request): RedirectResponse
+    public function remove(Request $request, Team $team, User $member): RedirectResponse
     {
-        $data = $this->data($request);
-        $index = collect($data['teams'])->search(fn ($record) => $record['id'] === $team);
-        abort_if($index === false || !in_array($member, $data['teams'][$index]['members'], true), 404);
-        if (($data['teams'][$index]['leader'] ?? null) === $member) return back()->withErrors(['team' => 'Change the team leader before removing this member.']);
-        $data['teams'][$index]['members'] = array_values(array_diff($data['teams'][$index]['members'], [$member]));
-        $data['unassigned'][] = $member;
-        $request->session()->put('professor_teams', $data);
-        return back()->with('status', $member.' was removed from the team and returned to unassigned students.');
+        $request->validate(['confirm' => ['accepted']], ['confirm.accepted' => 'Tick the box to confirm.']);
+
+        return $this->done($team, $this->teams->remove($request->user(), $team, $member));
     }
 
-    public function changeLeader(string $team, Request $request): RedirectResponse
+    public function move(Request $request, Team $team, User $member): RedirectResponse
     {
-        $request->validate(['leader' => ['required', 'string', 'max:80']]);
-        $data = $this->data($request);
-        abort_unless(collect($data['teams'])->contains(fn ($record) => $record['id'] === $team && in_array($request->input('leader'), $record['members'], true)), 422);
-        foreach ($data['teams'] as &$record) {
-            if ($record['id'] === $team) $record['leader'] = $request->input('leader');
-        }
-        unset($record);
-        $request->session()->put('professor_teams', $data);
-        return back()->with('status', 'Team leader updated.');
+        $data = $request->validate(['team_id' => ['required', 'integer'], 'confirm' => ['accepted']], ['confirm.accepted' => 'Tick the box to confirm.']);
+        $to = $team->project->teams()->findOrFail($data['team_id']);
+
+        return $this->done($team, $this->teams->remove($request->user(), $team, $member, $to));
     }
 
-    public function resolveLeaveRequest(int $requestId, Request $request): RedirectResponse
+    public function swap(Request $request, Project $project): RedirectResponse
     {
-        $request->validate(['decision' => ['required', 'in,approve,reject']]);
-        $data = $this->data($request);
-        $leave = collect($data['leave_requests'])->firstWhere('id', $requestId);
-        abort_if($leave === null, 404);
-        if ($request->input('decision') === 'approve') {
-            $teamIndex = collect($data['teams'])->search(fn ($record) => $record['name'] === $leave['team']);
-            if ($teamIndex !== false && in_array($leave['student'], $data['teams'][$teamIndex]['members'], true)) {
-                $data['teams'][$teamIndex]['members'] = array_values(array_diff($data['teams'][$teamIndex]['members'], [$leave['student']]));
-                $data['unassigned'][] = $leave['student'];
-            }
-        }
-        $data['leave_requests'] = array_values(array_filter($data['leave_requests'], fn ($record) => $record['id'] !== $requestId));
-        $request->session()->put('professor_teams', $data);
-        return back()->with('status', 'Leave request '.$request->input('decision').'ed.');
+        $data = $request->validate(['first' => ['required', 'integer', 'different:second'], 'second' => ['required', 'integer'], 'confirm' => ['accepted']],
+            ['confirm.accepted' => 'Tick the box to confirm.', 'first.different' => 'Pick two different students.']);
+        $message = $this->teams->swap($request->user(), User::findOrFail($data['first']), User::findOrFail($data['second']), $project);
+
+        return redirect()->route('professor.teams.index', ['project' => $project->id])->with('status', $message);
+    }
+
+    public function merge(Request $request, Team $team): RedirectResponse
+    {
+        $data = $request->validate(['from' => ['required', 'integer'], 'confirm' => ['accepted']], ['confirm.accepted' => 'Tick the box to confirm.']);
+        $from = $team->project->teams()->findOrFail($data['from']);
+
+        return $this->done($team, $this->teams->merge($request->user(), $team, $from));
+    }
+
+    public function split(Request $request, Team $team): RedirectResponse
+    {
+        $data = $request->validate(['students' => ['required', 'array', 'min:1'], 'students.*' => ['integer'], 'confirm' => ['accepted']],
+            ['confirm.accepted' => 'Tick the box to confirm.', 'students.required' => 'Pick who moves to the new team.']);
+
+        return $this->done($team, $this->teams->split($request->user(), $team, array_map('intval', $data['students'])));
+    }
+
+    public function autoPlace(Request $request, Project $project): RedirectResponse
+    {
+        $message = $this->teams->autoPlace($request->user(), $project);
+
+        return redirect()->route('professor.teams.index', ['project' => $project->id])->with('status', $message);
+    }
+
+    public function decideLeave(Request $request, LeaveRequest $leave): RedirectResponse
+    {
+        $data = $request->validate(['decision' => ['required', 'in:approve,reject'], 'team_id' => ['nullable', 'integer']]);
+        $team = $leave->team;
+
+        return $this->done($team, $this->teams->decideLeave($request->user(), $leave, $data['decision'] === 'approve', $data['team_id'] ?? null));
+    }
+
+    private function done(Team $team, string $message): RedirectResponse
+    {
+        return redirect()->route('professor.teams.index', ['project' => $team->project_id])->with('status', $message);
     }
 }
