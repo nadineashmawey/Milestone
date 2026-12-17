@@ -40,4 +40,12 @@ class Submission extends Model
     {
         return $this->hasMany(SubmissionReview::class);
     }
+
+    /**
+     * After the deadline (SUB-3): closed once the team has a version, open for a first, late one.
+     */
+    public static function lateSubmissionClosed(int $teamId, int $milestoneId): bool
+    {
+        return SubmissionVersion::whereHas('submission', fn ($query) => $query->where('team_id', $teamId)->where('milestone_id', $milestoneId))->exists();
+    }
 }

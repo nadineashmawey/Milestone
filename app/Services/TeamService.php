@@ -70,7 +70,86 @@ final class TeamService
                 ->update(['status' => 'expired', 'responded_at' => $this->now()]);
         } elseif (! $this->isForming($project)) {
             $project->teamRequests()->where('status', 'pending')->update(['status' => 'cancelled', 'responded_at' => $this->deadline($project)]);
+            $this->lock($project);
         }
+    }
+
+    /**
+     * Once, when formation closes (TEAM-3, TEAM-4, TEAM-10). In Auto mode students without a team go at random into
+     * teams with space; if none has space and enough of them are left, they form new teams; anyone still left, and in
+     * Manual mode everyone without a team, is for the professor to place. The professor hears what happened.
+     *
+     * @return array{placed: int, unplaced: int}|null null when the project was already locked
+     */
+    public function lock(Project $project): ?array
+    {
+        return DB::transaction(function () use ($project) {
+            $project = Project::whereKey($project->id)->lockForUpdate()->firstOrFail();
+            // Keyed by the deadline, so if the professor moves it later, formation locks again at the new one.
+            if ($project->isIndependent() || $this->isForming($project) || ($project->settings['teams_locked_for'] ?? null) === $project->formation_deadline->format('Y-m-d')) {
+                return null;
+            }
+
+            $max = $this->teamMax($project);
+            $min = $project->team_min ?: self::DEFAULT_TEAM_MIN;
+            $onTeams = $project->teams()->with('members')->get()->flatMap->members->pluck('id');
+            $waiting = $project->students()->whereNotIn('users.id', $onTeams)->get()->shuffle()->values();
+            $placed = collect();
+
+            if ($project->leftover_mode !== 'manual') {
+                foreach ($waiting as $student) {
+                    $open = $project->teams()->withCount('members')->get()->filter(fn (Team $team) => $team->members_count < $max);
+                    if ($open->isEmpty()) {
+                        break;
+                    }
+                    $team = $open->random();
+                    $this->addMember($team, $student);
+                    $placed->push([$student, $team]);
+                }
+                // New teams for the rest: as few as fit, evenly sized, none below the minimum.
+                $rest = $waiting->slice($placed->count())->values();
+                $teams = (int) ceil($rest->count() / $max);
+                while ($teams > 0 && intdiv($rest->count(), $teams) < $min) {
+                    $teams--;
+                }
+                $placeable = min($rest->count(), $teams * $max);
+                for ($i = 0; $i < $teams; $i++) {
+                    $size = intdiv($placeable, $teams) + ($i < $placeable % $teams ? 1 : 0);
+                    $team = $project->teams()->create(['name' => 'Team '.($project->teams()->count() + 1)]);
+                    foreach ($rest->splice(0, $size) as $student) {
+                        $this->addMember($team, $student);
+                        $placed->push([$student, $team]);
+                    }
+                }
+            }
+
+            $unplaced = $waiting->reject(fn (User $student) => $placed->contains(fn ($pair) => $pair[0]->is($student)))->values();
+            $small = $project->teams()->withCount('members')->get()->filter(fn (Team $team) => $team->members_count < $min);
+            $project->forceFill(['settings' => [...($project->settings ?? []), 'teams_locked_for' => $project->formation_deadline->format('Y-m-d')]])->save();
+
+            $this->activity->record(null, 'team.formation_locked', $project, null, [
+                'text' => 'Teams locked: '.$placed->count().' placed automatically, '.$unplaced->count().' left for the professor',
+                'placed' => $placed->map(fn ($pair) => ['student' => $pair[0]->id, 'team' => $pair[1]->id])->all(),
+                'unplaced' => $unplaced->modelKeys(),
+            ]);
+
+            DB::afterCommit(function () use ($project, $placed, $unplaced, $small) {
+                foreach ($placed as [$student, $team]) {
+                    $this->notify($student, 'Team formation for '.$project->title.' closed, so you were placed in '.$team->name.'.', $project);
+                }
+                $lines = array_filter([
+                    $placed->isNotEmpty() ? $placed->count().' placed automatically' : null,
+                    $unplaced->isNotEmpty() ? $unplaced->count().' still need a team: '.$unplaced->pluck('name')->join(', ') : null,
+                    $small->isNotEmpty() ? $small->pluck('name')->join(', ').' '.($small->count() === 1 ? 'is' : 'are').' below the minimum of '.($project->team_min ?: self::DEFAULT_TEAM_MIN) : null,
+                ]);
+                if ($lines && $project->professor) {
+                    $project->professor->notify(new AcademicUpdate('Teams are locked for '.$project->title.'. '.implode('. ', $lines).'.',
+                        \Illuminate\Support\Facades\Route::has('professor.teams.index') ? route('professor.teams.index') : url('/academic-updates'), 'team_requests'));
+                }
+            });
+
+            return ['placed' => $placed->count(), 'unplaced' => $unplaced->count()];
+        });
     }
 
     private function teamMax(Project $project): int

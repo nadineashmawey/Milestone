@@ -175,7 +175,12 @@
                                                         <li><span class="ml-deliverable-icon is-ready" aria-hidden="true">@include('public.partials.icon', ['name' => 'link', 'size' => 18])</span><span><strong>{{ $link['label'] }}</strong><small class="ml-break">{{ $link['url'] }}</small></span><x-badge tone="success">Ready</x-badge></li>
                                                     @endforeach
                                                 </ul>
-                                                <p class="as-note">Submitting sends version {{ $next }} to {{ $reviewers }}. You can still resubmit until the deadline. Your files are already stored; submitting checks them and records the version.</p>
+                                                @if ($milestone['countdown']['overdue'])
+                                                    <x-alert tone="warning" title="The deadline has passed.">
+                                                        <p>You can still submit once. It will be marked Late, with no automatic penalty, and can’t be changed afterwards.</p>
+                                                    </x-alert>
+                                                @endif
+                                                <p class="as-note">Submitting sends version {{ $next }} to {{ $reviewers }}.@unless ($milestone['countdown']['overdue']) You can still resubmit until the deadline.@endunless Your files are already stored; submitting checks them and records the version.</p>
                                                 <form method="POST" action="{{ route('student.milestones.submit', [$project['id'], $milestone['key']]) }}" class="ml-confirm-form">
                                                     @csrf
                                                     @if ($simulateFailures)

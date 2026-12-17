@@ -128,9 +128,16 @@ class AcademicWorkflowTest extends TestCase
     public function test_deadline_is_enforced_and_an_extension_reopens_submissions(): void
     {
         $this->milestone->update(['due_at' => now()->subDay()]);
-        $this->actingAs($this->student)->post(route('student.milestone-submissions.store'), [
+        $late = fn () => $this->actingAs($this->student)->post(route('student.milestone-submissions.store'), [
             'team_id' => $this->team->id, 'milestone_id' => $this->milestone->id, 'links' => ['https://example.com/report'],
-        ])->assertSessionHasErrors('milestone_id');
+        ]);
+
+        // SUB-3: one late submission is accepted; changing it after the deadline is not (DEC-02).
+        $late()->assertSessionHasNoErrors();
+        $this->assertDatabaseCount('submission_versions', 1);
+        $late()->assertSessionHasErrors('milestone_id');
+        $this->assertDatabaseCount('submission_versions', 1);
+
         $this->extend()->assertSessionHasNoErrors();
         $this->upload();
     }

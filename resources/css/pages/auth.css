@@ -292,6 +292,18 @@
 }
 .auth-error ul { margin: 0; padding-left: var(--space-5); }
 
+.auth-notice {
+    margin-top: var(--space-4);
+    padding: var(--space-3);
+    border-radius: var(--radius-control);
+    background: var(--color-success-bg);
+    color: var(--color-success-text);
+    font-size: var(--font-small);
+}
+.auth-link { color: var(--color-link); font-size: var(--font-small); font-weight: var(--weight-bold); text-decoration: none; }
+.auth-link:hover { text-decoration: underline; }
+.auth-layout--single { grid-template-columns: minmax(0, 30rem); justify-content: center; }
+
 /* ---------- Responsive ---------- */
 @media (max-width: 900px) {
     .auth-layout { grid-template-columns: minmax(0, 1fr); }

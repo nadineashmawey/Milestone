@@ -6,6 +6,7 @@
  $latest = $submission->versions->first();
  $draft = $submission->reviews->where('reviewer_id', auth()->id())->where('submission_version_id', $latest?->id)->sortByDesc('id')->first();
  $maximum = round($project->total_grade * $submission->milestone->weight / 100, 1);
+ $due = app(\App\Services\DeadlineService::class)->effective($submission->team, $submission->milestone);
 @endphp
 <div class="academic-page">
 <header><a href="{{ route('professor.submissions.index') }}">← Review queue</a><h1>{{ $submission->team->name }} · {{ $submission->milestone->name }}</h1><p>{{ $project->title }} · {{ $submission->status }}</p></header>
@@ -13,7 +14,7 @@
 <div class="academic-grid">
 <section class="ms-stack"><x-card><h2>Files and version history</h2>
 @foreach($submission->versions as $version)
-<article class="academic-record"><h3>Version {{ $version->number }} <small>{{ $version->created_at->format('M j, Y H:i') }}</small></h3><p>{{ $version->note }}</p>
+<article class="academic-record"><h3>Version {{ $version->number }} <small>{{ $version->created_at->format('M j, Y H:i') }}</small>@if($due && $version->created_at->greaterThan($due)) <x-badge tone="warning">Late</x-badge>@endif</h3><p>{{ $version->note }}</p>
 @foreach($version->attachments as $file)<p><a href="{{ route('academic.files.show', $file) }}">{{ $file->name }}</a> · {{ number_format($file->size / 1024, 1) }} KB</p>@endforeach
 @foreach($version->links ?? [] as $link)<p><a href="{{ $link }}" rel="noopener noreferrer" target="_blank">{{ $link }}</a></p>@endforeach
 </article>@endforeach</x-card>

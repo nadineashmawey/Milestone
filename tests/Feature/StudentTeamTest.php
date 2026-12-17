@@ -391,4 +391,73 @@ class StudentTeamTest extends TestCase
         $this->assertSame(0, $professor->notifications()->count());
         $this->assertSame(['mail'], (new \App\Notifications\AcademicUpdate('Hi', '/', 'feedback'))->via(new User(['preferences' => ['notifications' => ['feedback' => ['in_app' => false, 'email' => true]]]])));
     }
+
+    /** Lets the capstone's formation close in the given mode and returns the roster students without a team (TEAM-4). */
+    private function closeFormationWith(string $mode, int $min = 2, int $max = 4): \Illuminate\Support\Collection
+    {
+        $this->forming();
+        $project = $this->capstone();
+        $project->update(['leftover_mode' => $mode, 'team_min' => $min, 'team_max' => $max]);
+        $onTeams = $project->teams()->with('members')->get()->flatMap->members->pluck('id');
+        $waiting = $project->students()->whereNotIn('users.id', $onTeams)->pluck('users.id');
+        $project->update(['formation_deadline' => '2026-10-01']);
+        \Illuminate\Support\Facades\Notification::fake();
+
+        return $waiting;
+    }
+
+    public function test_in_auto_mode_students_without_a_team_are_placed_when_formation_closes(): void
+    {
+        $waiting = $this->closeFormationWith('auto');
+        $this->assertNotEmpty($waiting);
+
+        $result = app(\App\Services\TeamService::class)->lock($this->capstone());
+
+        $project = $this->capstone();
+        $members = $project->teams()->with('members')->get()->flatMap->members->pluck('id');
+        $this->assertSame($waiting->count(), $result['placed'] + $result['unplaced']);
+        $this->assertSame($result['placed'], $waiting->intersect($members)->count());
+        foreach ($project->teams()->withCount('members')->get() as $team) {
+            $this->assertLessThanOrEqual(4, $team->members_count, $team->name.' is over the maximum');
+        }
+        \Illuminate\Support\Facades\Notification::assertSentTo($project->professor, \App\Notifications\AcademicUpdate::class);
+        $this->assertNull(app(\App\Services\TeamService::class)->lock($this->capstone()), 'Formation locks once per deadline.');
+    }
+
+    public function test_in_manual_mode_nobody_is_moved_and_the_professor_is_told_who_needs_a_team(): void
+    {
+        $waiting = $this->closeFormationWith('manual');
+        $before = \Illuminate\Support\Facades\DB::table('team_user')->count();
+
+        $this->as('aya')->get(self::ACADEMIC)->assertOk();
+
+        $this->assertSame($before, \Illuminate\Support\Facades\DB::table('team_user')->count());
+        $professor = $this->capstone()->professor;
+        \Illuminate\Support\Facades\Notification::assertSentTo($professor, \App\Notifications\AcademicUpdate::class,
+            fn ($notification) => str_contains($notification->message, $waiting->count().' still need a team'));
+    }
+
+    public function test_new_teams_are_only_formed_when_they_reach_the_minimum(): void
+    {
+        // Teams of exactly three and every existing team full, so the rest can only form new teams of three.
+        $waiting = $this->closeFormationWith('auto', 3, 3);
+        $full = $this->capstone()->teams()->withCount('members')->get()->every(fn ($team) => $team->members_count >= 3);
+
+        $result = app(\App\Services\TeamService::class)->lock($this->capstone());
+
+        if ($full) {
+            $this->assertSame($waiting->count() % 3, $result['unplaced']);
+        }
+        foreach ($this->capstone()->teams()->withCount('members')->get() as $team) {
+            $this->assertLessThanOrEqual(3, $team->members_count);
+        }
+        $this->assertSame($waiting->count(), $result['placed'] + $result['unplaced']);
+    }
+
+    public function test_the_scheduler_locks_teams(): void
+    {
+        $this->closeFormationWith('auto');
+        $this->artisan('teams:lock')->assertSuccessful();
+        $this->assertSame('2026-10-01', $this->capstone()->settings['teams_locked_for']);
+    }
 }

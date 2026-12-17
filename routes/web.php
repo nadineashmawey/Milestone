@@ -11,6 +11,7 @@ use App\Http\Controllers\AdminOverviewController;
 use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\Professor\ProjectController as ProfessorProjectController;
 use App\Http\Controllers\ProfessorCourseController;
 use App\Http\Controllers\ProfessorExtensionController;
@@ -31,11 +32,21 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware('guest')->group(function () {
     Route::get('/sign-in', [AuthController::class, 'showLogin'])->name('login');
-    Route::post('/sign-in', [AuthController::class, 'login'])->name('login.submit');
+    Route::post('/sign-in', [AuthController::class, 'login'])->middleware('throttle:20,1')->name('login.submit');
 
     Route::get('/sign-up', [AuthController::class, 'showRegister'])->name('register');
-    Route::post('/sign-up', [AuthController::class, 'register'])->name('register.submit');
+    Route::post('/sign-up', [AuthController::class, 'register'])->middleware('throttle:10,1')->name('register.submit');
+
+    // ACC-5: password reset by email.
+    Route::get('/forgot-password', [PasswordController::class, 'request'])->name('password.request');
+    Route::post('/forgot-password', [PasswordController::class, 'email'])->middleware('throttle:5,1')->name('password.email');
+    Route::get('/reset-password/{token}', [PasswordController::class, 'edit'])->name('password.reset');
+    Route::post('/reset-password', [PasswordController::class, 'update'])->middleware('throttle:10,1')->name('password.update');
 });
+
+// ACC-1: the link in the confirmation email. It's signed, so it works without being signed in.
+Route::get('/email/verify/{id}/{hash}', [AuthController::class, 'verify'])
+    ->middleware(['signed', 'throttle:10,1'])->name('verification.verify');
 
 Route::post('/sign-out', [AuthController::class, 'logout'])
     ->middleware('auth')

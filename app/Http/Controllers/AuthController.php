@@ -4,13 +4,20 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Support\DashboardRoute;
+use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rules\Password;
 
 class AuthController extends Controller
 {
+    /** NFR-20: after this many wrong passwords for one email from one address, sign-in pauses for LOCK_SECONDS. */
+    public const MAX_ATTEMPTS = 5;
+
+    public const LOCK_SECONDS = 300;
+
     public function showLogin() { return view('auth.login'); }
     public function showRegister() { return view('auth.register'); }
 
@@ -21,8 +28,27 @@ class AuthController extends Controller
             'password' => ['required', 'string'],
         ]);
 
-        if (! Auth::attempt($credentials + ['status' => 'active'], $request->boolean('remember'))) {
+        $key = 'sign-in:'.strtolower($credentials['email']).'|'.$request->ip();
+        if (RateLimiter::tooManyAttempts($key, self::MAX_ATTEMPTS)) {
+            $minutes = max(1, (int) ceil(RateLimiter::availableIn($key) / 60));
+
+            return back()->withErrors(['email' => "Too many sign-in attempts. Try again in {$minutes} ".($minutes === 1 ? 'minute' : 'minutes').', or reset your password.'])->onlyInput('email');
+        }
+
+        if (! Auth::attempt(['email' => strtolower($credentials['email'])] + $credentials + ['status' => 'active'], $request->boolean('remember'))) {
+            RateLimiter::hit($key, self::LOCK_SECONDS);
+
             return back()->withErrors(['email' => 'These credentials do not match our records.'])->onlyInput('email');
+        }
+        RateLimiter::clear($key);
+
+        // ACC-1: the email has to be confirmed first. A new link goes out each time, so an old one never blocks anyone.
+        if (! $request->user()->hasVerifiedEmail()) {
+            $user = $request->user();
+            Auth::logout();
+            $user->sendEmailVerificationNotification();
+
+            return back()->withErrors(['email' => 'Confirm your email first. We sent a new link to '.$user->email.'.'])->onlyInput('email');
         }
 
         $request->session()->regenerate();
@@ -57,9 +83,18 @@ class AuthController extends Controller
             'status' => 'active',
         ]);
 
-        Auth::login($user);
-        $request->session()->regenerate();
-        return redirect()->route('student.projects.index')->with('success', 'Your account has been created.');
+        event(new Registered($user)); // sends the confirmation link (ACC-1)
+
+        return redirect()->route('login')->with('status', 'Your account is created. Open the link we sent to '.$user->email.' to confirm it, then sign in.');
+    }
+
+    public function verify(string $id, string $hash)
+    {
+        $user = User::find($id);
+        abort_unless($user && hash_equals(sha1($user->getEmailForVerification()), $hash), 403);
+        $user->markEmailAsVerified();
+
+        return redirect()->route('login')->with('status', 'Your email is confirmed. You can sign in now.');
     }
 
     public function logout(Request $request)

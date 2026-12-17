@@ -36,6 +36,15 @@ class DatabaseSeeder extends Seeder
             }
 
             $this->call([ProjectSeeder::class, AdminPhaseTwoSeeder::class, TeamWorkSeeder::class, TaWorkflowSeeder::class]);
+
+            // The sample projects are past team formation already, with teams as the professor arranged them.
+            \App\Models\Project::where('type', 'academic')->whereNotNull('formation_deadline')->get()->each(fn ($project) => $project->forceFill([
+                'settings' => ['teams_locked_for' => $project->formation_deadline->format('Y-m-d'), ...($project->settings ?? [])],
+            ])->save());
+
+            // The sample people sign in straight away, without confirming an email first.
+            User::whereNull('email_verified_at')->where(fn ($query) => $query->where('email', 'like', '%@demo.milestone.test')
+                ->orWhere('email', 'like', '%@university.edu'))->update(['email_verified_at' => now()]);
         }
 
         $this->call(ProblemReportSeeder::class);

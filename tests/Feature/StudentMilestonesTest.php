@@ -274,12 +274,12 @@ class StudentMilestonesTest extends TestCase
         $this->get(self::PAGE)->assertSee('There was nothing to submit.');
     }
 
-    public function test_submissions_close_at_the_deadline(): void
+    public function test_a_submitted_version_cant_change_after_the_deadline(): void
     {
         $this->capstone()->milestones[1]->update(['due_at' => '2026-10-12 17:00:00']);
 
         $this->asLeader()->get(self::PAGE)
-            ->assertSee('The deadline for M2 has passed, so submissions are closed.')
+            ->assertSee('The deadline for M2 has passed, so your submitted version can’t be changed.')
             ->assertSee('day overdue')
             ->assertDontSee('enctype="multipart/form-data"', false);
         $this->post(self::DRAFT, $this->validDraft())->assertForbidden();
@@ -335,7 +335,7 @@ class StudentMilestonesTest extends TestCase
     {
         $this->extendM2('2026-10-20 17:00:00');
 
-        $this->asLeader()->get(self::PAGE)->assertSee('Tue, Oct 20 · 5:00 PM (extended from Oct 12)')->assertDontSee('submissions are closed');
+        $this->asLeader()->get(self::PAGE)->assertSee('Tue, Oct 20 · 5:00 PM (extended from Oct 12)')->assertDontSee('can’t be changed');
         $this->post(self::DRAFT, $this->validDraft())->assertSessionHasNoErrors();
         $this->post(self::SUBMIT)->assertRedirect(self::PAGE.'#receipt');
         $this->get(self::PAGE)->assertSee('Version 2 received');
@@ -369,5 +369,25 @@ class StudentMilestonesTest extends TestCase
 
         $this->asLeader()->get(self::PAGE)->assertSee('Well done')->assertSee('<strong>13</strong> / '.round(50 * $this->capstone()->milestones[1]->weight / 100, 1), false)->assertSee('Led the redesign.');
         $this->asMember()->get(self::PAGE)->assertSee('Well done')->assertDontSee('Led the redesign.');
+    }
+
+    public function test_a_team_that_missed_the_deadline_can_still_submit_once_marked_late(): void
+    {
+        $submission = $this->m2Submission();
+        $versions = $submission->versions()->pluck('id');
+        \Illuminate\Support\Facades\DB::table('attachments')->whereIn('submission_version_id', $versions)->delete();
+        \Illuminate\Support\Facades\DB::table('submission_reviews')->where('submission_id', $submission->id)->delete();
+        \Illuminate\Support\Facades\DB::table('submission_versions')->whereIn('id', $versions)->delete();
+        \Illuminate\Support\Facades\DB::table('submissions')->where('id', $submission->id)->delete();
+        $this->capstone()->milestones[1]->update(['due_at' => '2026-10-12 17:00:00']);
+
+        $this->asLeader()->post(self::DRAFT, $this->validDraft())->assertSessionHasNoErrors();
+        $this->get(self::PAGE)->assertSee('The deadline has passed.')->assertSee('It will be marked Late');
+        $this->post(self::SUBMIT)->assertRedirect(self::PAGE.'#receipt');
+
+        $this->get(self::PAGE)->assertSee('It’s marked Late, with no automatic penalty.');
+        $this->assertSame(1, $this->m2Submission()->versions()->count());
+
+        $this->post(self::DRAFT, $this->validDraft())->assertForbidden();
     }
 }
