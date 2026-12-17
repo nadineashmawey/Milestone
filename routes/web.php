@@ -11,6 +11,7 @@ use App\Http\Controllers\ProfessorSubmissionController;
 use App\Http\Controllers\ProfessorTeamController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\TaIssueController;
+use App\Http\Controllers\TaAssignmentController;
 use App\Http\Controllers\TaReviewController;
 use Illuminate\Support\Facades\Route;
 
@@ -146,7 +147,7 @@ Route::prefix('ta')->name('ta.')->middleware('role:ta')->group(function () {
     Route::get('/issues', [TaIssueController::class, 'index'])->name('issues');
     Route::post('/issues', [TaIssueController::class, 'store'])->name('issues.store');
     Route::post('/issues/{issue}/comments', [TaIssueController::class, 'comment'])->name('issues.comments.store');
-    Route::view('/invitations', 'ta.assignments')->name('assignments');
+    Route::get('/invitations', [TaAssignmentController::class, 'index'])->name('assignments');
     Route::view('/tasks', 'ta.tasks')->name('tasks');
 });
 

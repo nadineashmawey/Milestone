@@ -19,6 +19,7 @@ class ProjectSeeder extends Seeder
         if (! $lee) {
             return;
         }
+        $sara = User::where('email', 'ta@demo.milestone.test')->first();
 
         $courses = [
             'CS 490' => ['name' => 'Software Engineering', 'schedule' => 'Monday and Wednesday', 'tone' => 'blue'],
@@ -68,6 +69,14 @@ class ProjectSeeder extends Seeder
                 'settings' => ['color' => 'Royal blue', 'formation' => 'Students choose', 'late_policy' => 'Allow with a Late flag', 'resubmit' => true, 'reminders' => true, 'ta_permission' => 'Full review'],
                 'published_at' => '2026-09-01 09:00:00',
             ]);
+
+            if ($sara && in_array($data['course'], ['CS 490', 'CS 342'], true)) {
+                $course = Course::where('code', $data['course'])->first();
+                $course?->taAssignments()->syncWithoutDetaching([$sara->id => ['role' => 'ta']]);
+                $project->assignedTAs()->syncWithoutDetaching([
+                    $sara->id => ['permission' => $data['course'] === 'CS 490' ? 'review' : 'comment'],
+                ]);
+            }
 
             $project->milestones()->delete();
             foreach ($data['milestones'] as $position => [$name, $due, $types, $weight]) {
