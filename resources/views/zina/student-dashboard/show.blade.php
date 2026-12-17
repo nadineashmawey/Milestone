@@ -14,6 +14,8 @@
         @elseif ($state === 'error')
             @include('zina.partials.state-error', ['title' => 'We couldn’t load your dashboard.'])
         @else
+            @include('zina.partials.next-step', ['step' => $state === 'empty' ? null : $d['next_step']])
+
             <header class="as-head">
                 <div>
                     <p class="as-eyebrow">{{ $d['today'] }}</p>
@@ -107,6 +109,9 @@
                                 <h2 id="sd-deadlines-title">Upcoming deadlines</h2>
                                 <p>Nearest first</p>
                             </div>
+                            @if (count($d['deadlines']))
+                                <a class="as-text-link" href="{{ route('student.deadlines.calendar') }}" download title="Works with Google Calendar, Outlook and Apple Calendar">@include('public.partials.icon', ['name' => 'calendar', 'size' => 16]) Add to calendar</a>
+                            @endif
                         </div>
                         <ol class="as-rows">
                             @foreach ($d['deadlines'] as $deadline)
@@ -129,7 +134,7 @@
                     <div class="as-panel-head">
                         <div>
                             <h2 id="sd-tasks-title">My upcoming tasks</h2>
-                            <p>Ordered by due date. Overdue and Blocked are flags, not columns.</p>
+                            <p>Ordered by due date, then priority.</p>
                         </div>
                         <x-badge tone="info">{{ count($d['tasks']) }} open</x-badge>
                     </div>
@@ -195,6 +200,10 @@
                         @endforeach
                     </ul>
                 </section>
+            @endif
+
+            @if ($tour)
+                @include('zina.student-dashboard.tour')
             @endif
         @endif
     </div>

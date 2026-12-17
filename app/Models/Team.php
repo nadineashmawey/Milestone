@@ -5,10 +5,10 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['project_id', 'name', 'leader_assigned_by'])]
+#[Fillable(['project_id', 'name', 'leader_id', 'leader_assigned_by'])]
 class Team extends Model
 {
     /** @return BelongsTo<Project, $this> */
@@ -17,26 +17,27 @@ class Team extends Model
         return $this->belongsTo(Project::class);
     }
 
-    /**
-     * Current members, the leader first.
-     *
-     * @return HasMany<TeamMember, $this>
-     */
-    public function members(): HasMany
+    /** Current members. The audit log keeps who left or was removed. */
+    public function members(): BelongsToMany
     {
-        return $this->hasMany(TeamMember::class)->where('status', 'active')->orderByDesc('is_leader')->orderBy('joined_at')->orderBy('id');
+        return $this->belongsToMany(User::class)->withTimestamps();
     }
 
-    /** @return HasOne<TeamMember, $this> */
-    public function leader(): HasOne
+    /** @return BelongsTo<User, $this> */
+    public function leader(): BelongsTo
     {
-        return $this->hasOne(TeamMember::class)->where('status', 'active')->where('is_leader', true);
+        return $this->belongsTo(User::class, 'leader_id');
     }
 
     /** @return BelongsTo<User, $this> */
     public function leaderAssignedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'leader_assigned_by');
+    }
+
+    public function tasks(): HasMany
+    {
+        return $this->hasMany(Task::class);
     }
 
     /** @return HasMany<Submission, $this> */

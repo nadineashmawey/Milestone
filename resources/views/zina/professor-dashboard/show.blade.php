@@ -14,6 +14,8 @@
         @elseif ($state === 'error')
             @include('zina.partials.state-error', ['title' => 'We couldn’t load your dashboard.'])
         @else
+            @include('zina.partials.next-step', ['step' => $state === 'empty' ? null : $d['next_step']])
+
             <header class="pd-hero">
                 <div>
                     <p class="pd-hero-eyebrow">{{ $d['today'] }}</p>
@@ -54,8 +56,11 @@
                             <h2 id="pd-attention-title">Needs attention</h2>
                             <p>Most urgent first. Each item opens the page where you deal with it.</p>
                         </div>
-                        <x-badge tone="danger">{{ count($d['attention']) }} items</x-badge>
+                        <x-badge :tone="count($d['attention']) ? 'danger' : 'success'">{{ count($d['attention']) ?: 'No' }} {{ count($d['attention']) === 1 ? 'item' : 'items' }}</x-badge>
                     </div>
+                    @unless (count($d['attention']))
+                        <p class="as-meta">You’re all caught up. Nothing needs you right now.</p>
+                    @endunless
                     <ol class="as-rows pd-attention">
                         @foreach ($d['attention'] as $item)
                             <li class="pd-attention-item pd-attention-item--{{ $item['tone'] }}">

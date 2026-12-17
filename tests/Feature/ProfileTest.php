@@ -165,4 +165,25 @@ class ProfileTest extends TestCase
         $this->get('/profile?state=loading')->assertOk()->assertSee('Loading your profile');
         $this->get('/profile?state=error')->assertOk()->assertSee('We couldn’t load your profile.');
     }
+
+    public function test_a_ta_sees_their_assigned_courses(): void
+    {
+        $this->actingAs(\App\Models\User::where('email', 'ta@demo.milestone.test')->first())->get('/profile')
+            ->assertOk()->assertSee('Assigned courses')->assertSee('CS 490')->assertDontSee('Your professors assign you to courses');
+    }
+
+    public function test_display_and_accessibility_choices_apply_to_the_other_pages(): void
+    {
+        $student = \App\Models\User::where('email', 'student@demo.milestone.test')->first();
+
+        $this->actingAs($student)->put('/profile', [
+            'first_name' => 'Aya', 'last_name' => 'Hassan', 'date_format' => 'j M Y', 'time_format' => '24h', 'week_start' => 'sunday',
+            'text_size' => '130', 'high_contrast' => '1', 'notifications' => ['deadlines' => ['in_app' => '1']],
+        ])->assertSessionHasNoErrors();
+
+        $this->get('/student/dashboard')
+            ->assertSee('data-text-size="130"', false)->assertSee('data-contrast="high"', false)->assertDontSee('data-motion=', false)
+            ->assertSee('Sun, 18 Oct · 17:00')->assertDontSee('5:00 PM');
+        $this->put('/profile', ['first_name' => 'Aya', 'last_name' => 'Hassan', 'text_size' => '900'])->assertSessionHasErrors('text_size');
+    }
 }

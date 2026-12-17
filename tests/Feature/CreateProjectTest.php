@@ -8,6 +8,7 @@ use App\Models\Milestone;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -64,7 +65,49 @@ class CreateProjectTest extends TestCase
         ], $overrides);
     }
 
-    private function publish(array $data): \Illuminate\Testing\TestResponse
+    public function test_course_allowance_is_enforced_without_partial_project_records(): void
+    {
+        foreach (['Second project', 'Third project'] as $title) {
+            Project::create(['professor_id' => $this->professor->id, 'course_id' => $this->course->id, 'title' => $title, 'status' => 'active']);
+        }
+        $before = Project::count();
+        $this->actingAs($this->professor)->post(route('professor.projects.store'), $this->valid())->assertSessionHasErrors('course');
+        $this->assertSame($before, Project::count());
+    }
+
+    public function test_roster_selection_persists_user_ids_and_checks_course_assignment(): void
+    {
+        $student = User::factory()->create(['role' => 'Student', 'status' => 'active']);
+        $ta = User::factory()->create(['role' => 'TA', 'status' => 'active']);
+        $this->course->members()->attach($student, ['role' => 'student']);
+        $this->actingAs($this->professor)->post(route('professor.projects.store'), $this->valid([
+            'students' => [$student->id], 'tas' => [$ta->id],
+        ]))->assertSessionHasErrors('tas.0');
+        $this->course->members()->attach($ta, ['role' => 'ta']);
+        $this->post(route('professor.projects.store'), $this->valid([
+            'students' => [$student->id], 'tas' => [$ta->id],
+        ]))->assertSessionHasNoErrors();
+        $project = Project::where('title', 'Mobile Health Tracker')->firstOrFail();
+        $this->assertDatabaseHas('project_user', ['project_id' => $project->id, 'user_id' => $student->id, 'permission' => 'student']);
+        $this->assertDatabaseHas('project_user', ['project_id' => $project->id, 'user_id' => $ta->id, 'permission' => 'review']);
+    }
+
+    public function test_published_edits_need_confirmation_and_keep_milestone_ids(): void
+    {
+        $this->actingAs($this->professor)->post(route('professor.projects.store'), $this->valid())->assertSessionHasNoErrors();
+        $project = Project::where('title', 'Mobile Health Tracker')->firstOrFail();
+        $ids = $project->milestones()->pluck('id')->all();
+        $firstMilestone = $project->milestones()->firstOrFail();
+        $firstMilestone->update(['due_at' => $firstMilestone->due_at->setTime(17, 42)]);
+        $this->put(route('professor.projects.update', $project), $this->valid(['title' => 'Revised title']))->assertSessionHasErrors('confirmed');
+        $this->put(route('professor.projects.update', $project), $this->valid(['title' => 'Revised title', 'confirmed' => 1]))->assertSessionHasNoErrors();
+        $this->assertSame('Revised title', $project->fresh()->title);
+        $this->assertSame($ids, $project->milestones()->pluck('id')->all());
+        $this->assertSame('17:42', $firstMilestone->fresh()->due_at->format('H:i'));
+        $this->assertDatabaseHas('audit_logs', ['action' => 'project.updated', 'subject_id' => $project->id]);
+    }
+
+    private function publish(array $data): TestResponse
     {
         return $this->actingAs($this->professor)->from(route('professor.projects.create'))->post(route('professor.projects.store'), $data);
     }
@@ -199,8 +242,8 @@ class CreateProjectTest extends TestCase
         $this->assertSame('active', $draft->fresh()->status);
         $this->assertSame(3, $draft->milestones()->count());
         $this->assertSame(1, AuditLog::where('action', 'project.published')->where('subject_id', $draft->id)->count());
-        // Published projects are locked in the wizard.
-        $this->get(route('professor.projects.edit', $draft))->assertForbidden();
+        // Published projects remain editable with explicit confirmation.
+        $this->get(route('professor.projects.edit', $draft))->assertOk();
     }
 
     public function test_cancel_saves_nothing(): void

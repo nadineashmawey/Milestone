@@ -73,7 +73,10 @@
                                         </div>
                                         <p class="ml-grade"><span class="ml-grade-score"><strong>{{ $milestone['grade']['score'] }}</strong> / {{ $milestone['grade']['out_of'] }}</span><small>{{ $milestone['grade']['released'] }}</small></p>
                                     </div>
-                                    <h3 class="ml-subhead">Rubric breakdown</h3>
+                                    @if ($milestone['grade']['adjusted'])
+                                        <p class="as-note">Your own grade is <strong>{{ $milestone['grade']['adjusted']['score'] }} / {{ $milestone['grade']['out_of'] }}</strong>. {{ $milestone['grade']['adjusted']['reason'] }} Only you and your reviewers can see this.</p>
+                                    @endif
+                                    @if (count($milestone['rubric']))<h3 class="ml-subhead">Rubric breakdown</h3>@endif
                                     <dl class="ml-rubric">
                                         @foreach ($milestone['rubric'] as $row)
                                             <div>

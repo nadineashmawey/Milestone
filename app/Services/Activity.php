@@ -23,9 +23,16 @@ final class Activity
      */
     public function record(?User $actor, string $action, Project $project, ?Model $subject = null, array $details = []): AuditLog
     {
-        $entry = AuditLog::record($actor, $action, $subject ?? $project, ['project_id' => $project->id, ...$details]);
-        $entry->forceFill(['created_at' => $this->demo->now()])->save();
+        $subject ??= $project;
 
-        return $entry;
+        // Audit entries can't be changed once written, so the time goes in with the rest.
+        return AuditLog::forceCreate([
+            'actor_id' => $actor?->id,
+            'action' => $action,
+            'subject_type' => $subject->getMorphClass(),
+            'subject_id' => $subject->getKey(),
+            'details' => ['project_id' => $project->id, ...$details],
+            'created_at' => $this->demo->now(),
+        ]);
     }
 }

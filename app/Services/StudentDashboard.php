@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\Grade;
 use App\Models\JoinRequest;
 use App\Models\Milestone;
 use App\Models\Project;
@@ -12,6 +11,7 @@ use App\Models\Task;
 use App\Models\Team;
 use App\Models\TeamRequest;
 use App\Models\User;
+use App\Support\CalendarFile;
 use App\Support\ZinaDemoData;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -34,7 +34,7 @@ final class StudentDashboard
         $now = $this->demo->now();
         $base = [
             'viewer' => $this->projects->person($student),
-            'today' => $now->format('l, F j'),
+            'today' => $now->display('l, F j'),
             'greeting' => $this->demo->greeting(),
         ];
 
@@ -46,7 +46,7 @@ final class StudentDashboard
         $invitations = $empty ? collect() : $this->invitationsFor($student);
 
         if ($current->isEmpty() && $invitations->isEmpty()) {
-            return [...$base, 'summary' => 'You’re not in any projects yet.', 'actions' => [], 'projects' => [], 'deadlines' => [], 'tasks' => [], 'completed' => $this->completed($archived, $teams)];
+            return [...$base, 'summary' => 'You’re not in any projects yet.', 'actions' => [], 'projects' => [], 'deadlines' => [], 'tasks' => [], 'completed' => $this->completed($archived, $teams), 'next_step' => null];
         }
 
         $deadlines = $this->deadlines($current, $teams);
@@ -60,12 +60,53 @@ final class StudentDashboard
         return [
             ...$base,
             'summary' => "{$taskCount} ".Str::plural('task', $taskCount).' to focus on, '.$thisWeek.' '.Str::plural('deadline', $thisWeek).' this week.',
+            'next_step' => $this->nextStep($actions, $deadlines, $tasks),
             'actions' => $actions,
             'projects' => $projects,
             'deadlines' => $deadlines->all(),
             'tasks' => $tasks->all(),
             'completed' => $this->completed($archived, $teams),
         ];
+    }
+
+    /**
+     * The one thing to do first: what's waiting on the student, or else the nearest task or deadline.
+     *
+     * @param  list<array<string, mixed>>  $actions
+     * @param  Collection<int, array<string, mixed>>  $deadlines
+     * @param  Collection<int, array<string, mixed>>  $tasks
+     * @return array{title: string, detail: string, cta: string, href: string}|null
+     */
+    private function nextStep(array $actions, Collection $deadlines, Collection $tasks): ?array
+    {
+        if ($action = $actions[0] ?? null) {
+            return ['title' => $action['title'], 'detail' => $action['detail'], 'cta' => $action['cta'], 'href' => $action['href']];
+        }
+        $deadline = $deadlines->first();
+        $task = $tasks->first();
+        if ($task && (! $deadline || $task['due']?->lessThan($deadline['due']))) {
+            return ['title' => $task['title'], 'detail' => $task['project']['title'].' · due '.$task['when'], 'cta' => 'Open task', 'href' => $task['href']];
+        }
+
+        return $deadline ? ['title' => $deadline['title'], 'detail' => $deadline['project']['title'].' · due '.$deadline['when'], 'cta' => 'Open milestone', 'href' => $deadline['href']] : null;
+    }
+
+    /**
+     * The student's upcoming milestone deadlines as a calendar file, which Google Calendar, Outlook and Apple
+     * Calendar all import. Extensions are included (FR-70).
+     */
+    public function calendar(User $student): string
+    {
+        $projects = Project::visibleToStudent($student)->where('status', '!=', 'archived')->with('milestones')->orderBy('id')->get();
+        $teams = $projects->mapWithKeys(fn (Project $project) => [$project->id => $this->projects->teamOf($project, $student)]);
+
+        return CalendarFile::build($this->deadlines($projects, $teams)->map(fn (array $deadline) => [
+            'uid' => 'milestone-'.$deadline['milestone_id'],
+            'title' => $deadline['title'].' due',
+            'description' => $deadline['project']['title'],
+            'at' => $deadline['due'],
+            'url' => $deadline['href'],
+        ])->all());
     }
 
     /**
@@ -81,12 +122,14 @@ final class StudentDashboard
 
         return $projects->reject(fn (Project $project) => $project->isIndependent())
             ->flatMap(fn (Project $project) => $project->milestones
-                ->filter(fn (Milestone $milestone) => $milestone->due_at?->greaterThan($now))
-                ->map(fn (Milestone $milestone) => [
-                    'title' => MilestoneSubmissions::code($milestone).' · '.$milestone->name,
+                ->map(fn (Milestone $milestone) => ['milestone' => $milestone, 'due' => $this->projects->due($milestone, $teams[$project->id])])
+                ->filter(fn (array $row) => $row['due']?->greaterThan($now))
+                ->map(fn (array $row) => [
+                    'title' => MilestoneSubmissions::code($row['milestone']).' · '.$row['milestone']->name,
                     'project' => $this->projects->summary($project, $teams[$project->id], 0),
                     'project_id' => $project->id,
-                    'due' => $milestone->due_at->toImmutable(),
+                    'milestone_id' => $row['milestone']->id,
+                    'due' => $row['due'],
                     'href' => route('student.milestones.index', $project->id),
                 ]))
             ->sortBy(fn (array $deadline) => $deadline['due'])
@@ -94,13 +137,13 @@ final class StudentDashboard
                 ...$deadline,
                 'day' => $deadline['due']->format('j'),
                 'month' => $deadline['due']->format('M'),
-                'when' => $deadline['due']->format('D, M j · g:i A'),
+                'when' => $deadline['due']->display('D, M j · g:i A'),
                 'countdown' => $this->demo->countdown($deadline['due']),
             ])->values();
     }
 
     /**
-     * The student's open tasks, soonest due first.
+     * The student's open tasks, soonest due first; the higher priority first when two are due together.
      *
      * @param  Collection<int, Project>  $projects
      * @return Collection<int, array<string, mixed>>
@@ -110,21 +153,22 @@ final class StudentDashboard
         $now = $this->demo->now();
         $byId = $projects->keyBy('id');
 
-        return Task::where('assignee_id', $student->id)->whereIn('project_id', $byId->keys())->where('status', '!=', 'done')
-            ->orderByRaw('due_at is null')->orderBy('due_at')->orderBy('id')->get()
+        return Task::where('assignee_id', $student->id)->whereHas('team', fn ($team) => $team->whereIn('project_id', $byId->keys()))->where('status', '!=', 'done')
+            ->with('team')->get()
+            ->sortBy(fn (Task $task) => [$task->due_at?->timestamp ?? PHP_INT_MAX, ['high' => 0, 'medium' => 1, 'low' => 2][$task->priority] ?? 1, $task->id])
             ->map(function (Task $task) use ($now, $byId) {
-                $project = $byId[$task->project_id];
-                $priority = Task::PRIORITIES[$task->priority];
+                $project = $byId[$task->team->project_id];
+                $priority = Task::PRIORITIES[$task->priority] ?? 'Medium';
 
                 return [
                     'title' => $task->title,
                     'project' => ['id' => (string) $project->id, 'title' => $project->title, 'type' => $project->isIndependent() ? 'Independent' : 'Academic'],
                     'due' => $task->due_at?->toImmutable(),
-                    'when' => $task->due_at?->format('M j · g:i A') ?? 'No due date',
+                    'when' => $task->due_at?->display('M j · g:i A') ?? 'No due date',
                     'overdue' => $task->due_at !== null && $task->due_at->lessThan($now),
                     'priority' => $priority,
                     'priority_tone' => ['High' => 'danger', 'Medium' => 'warning', 'Low' => 'neutral'][$priority],
-                    'blocked' => $task->blocked_reason,
+                    'blocked' => $task->blocked ? ($task->blocked_reason ?: 'Waiting on something else') : null,
                     'href' => \App\Support\Navigation::href('student.tasks.index'),
                 ];
             })->values();
@@ -142,12 +186,12 @@ final class StudentDashboard
         if ($project->isIndependent()) {
             $members = $this->projects->independentTeam($project)->members()->count();
             $subtitle = 'Independent · '.$members.' of '.TeamService::INDEPENDENT_MEMBER_LIMIT.' members · No grading';
-            $nextTask = $project->tasks()->where('status', '!=', 'done')->whereNotNull('due_at')->orderBy('due_at')->first();
-            $nextLabel = $nextTask ? $nextTask->title.' · '.$nextTask->due_at->format('M j') : 'Add your first task';
+            $nextTask = $project->tasks()->where('tasks.status', '!=', 'done')->orderBy('tasks.due_at')->first();
+            $nextLabel = $nextTask ? $nextTask->title.' · '.$nextTask->due_at->display('M j') : 'Add your first task';
             $countdown = $nextTask ? $this->demo->countdown($nextTask->due_at->toImmutable()) : null;
         } else {
             $subtitle = ($project->course?->label() ?? 'Academic project').' · '.($team?->name ?? 'No team yet');
-            $nextLabel = $next ? $next['title'].' · '.$next['due']->format('M j') : 'No upcoming milestone';
+            $nextLabel = $next ? $next['title'].' · '.$next['due']->display('M j') : 'No upcoming milestone';
             $countdown = $next['countdown'] ?? null;
         }
 
@@ -176,17 +220,18 @@ final class StudentDashboard
         $teamIds = $teams->filter()->map->id->values();
 
         // Changes requested on a milestone submission.
-        $resubmit = Submission::whereIn('team_id', $teamIds)->where('status', 'needs_resubmission')->with(['milestone.project', 'team.leader', 'feedback.author'])->get();
+        $resubmit = Submission::whereIn('team_id', $teamIds)->where('status', 'Needs resubmission')->with(['milestone.project', 'team', 'reviews.reviewer'])->get();
         foreach ($resubmit as $submission) {
             $milestone = $submission->milestone;
-            $latest = $submission->feedback->last();
-            $isLeader = $submission->team->leader?->user_id === $student->id;
+            $latest = $submission->reviews->filter(fn ($review) => $review->action !== 'draft' && filled($review->feedback))->sortBy('id')->last();
+            $isLeader = $submission->team->leader_id === $student->id;
+            $due = $this->projects->due($milestone, $submission->team);
             $actions[] = [
                 'kind' => 'Changes requested',
                 'tone' => 'review',
                 'icon' => 'file',
                 'title' => MilestoneSubmissions::code($milestone).' '.$milestone->name.' needs a resubmission',
-                'detail' => trim(($latest ? ($latest->author?->name ?? 'Your reviewer').': '.Str::limit($latest->body, 90).' ' : '').($milestone->due_at ? 'Due '.$milestone->due_at->format('M j, g:i A').'.' : '')),
+                'detail' => trim(($latest ? ($latest->reviewer?->name ?? 'Your reviewer').': '.Str::limit($latest->feedback, 90).' ' : '').($due ? 'Due '.$due->display('M j, g:i A').'.' : '')),
                 'href' => route('student.milestones.index', $milestone->project_id),
                 'cta' => $isLeader ? 'Resubmit '.MilestoneSubmissions::code($milestone) : 'See the feedback',
             ];
@@ -198,14 +243,14 @@ final class StudentDashboard
                 'tone' => 'danger',
                 'icon' => 'clock',
                 'title' => $task['title'].' is overdue',
-                'detail' => $task['project']['title'].' · was due '.$task['due']->format('M j').'. No penalty is applied.',
+                'detail' => $task['project']['title'].' · was due '.$task['due']->display('M j').'. No penalty is applied.',
                 'href' => $task['href'],
                 'cta' => 'Open task',
             ];
         }
 
         // Join requests on independent projects the student leads.
-        $led = $projects->filter(fn (Project $project) => $project->isIndependent() && $teams[$project->id]?->leader?->user_id === $student->id);
+        $led = $projects->filter(fn (Project $project) => $project->isIndependent() && $teams[$project->id]?->leader_id === $student->id);
         foreach (JoinRequest::whereIn('project_id', $led->pluck('id'))->where('status', 'pending')->with(['user', 'project'])->get() as $request) {
             $members = $teams[$request->project_id]->members()->count();
             $actions[] = [
@@ -228,7 +273,7 @@ final class StudentDashboard
                 'tone' => 'warning',
                 'icon' => 'users',
                 'title' => $request->sender->name.' wants to team up',
-                'detail' => $request->project->title.' · formation closes '.($this->teams->deadline($request->project)?->format('M j') ?? 'later').'.',
+                'detail' => $request->project->title.' · formation closes '.($this->teams->deadline($request->project)?->display('M j') ?? 'later').'.',
                 'href' => route('student.team.show', $request->project_id),
                 'cta' => 'Answer request',
             ];
@@ -241,7 +286,7 @@ final class StudentDashboard
                 'tone' => 'info',
                 'icon' => 'mail',
                 'title' => 'You’re invited to join '.$invitation->project->title,
-                'detail' => 'Independent project · expires '.$invitation->expires_at->format('M j').'.',
+                'detail' => 'Independent project · expires '.$invitation->expires_at->display('M j').'.',
                 'href' => route('projects.join', $invitation->project->join_code),
                 'cta' => 'Answer invitation',
             ];
@@ -280,14 +325,14 @@ final class StudentDashboard
             }
 
             $team = $teams[$project->id];
-            $grades = $team ? Grade::whereIn('submission_id', $team->submissions()->pluck('id'))->whereNotNull('released_at')->get() : collect();
-            $score = rtrim(rtrim(number_format((float) $grades->sum('score'), 1), '0'), '.');
+            $grades = $team ? $team->submissions()->whereNotNull('finalized_at')->get() : collect();
+            $score = MilestoneSubmissions::points((float) $grades->sum('grade'));
 
             return [
                 'title' => $project->title,
                 'type' => 'Academic',
                 'term' => trim(($project->course?->code ?? '').' · '.($project->course?->semester ?? ''), ' ·'),
-                'result' => $grades->isEmpty() ? 'Not graded yet' : $score.' / '.($project->total_grade ?? $grades->sum('out_of')),
+                'result' => $grades->isEmpty() ? 'Not graded yet' : $score.($project->total_grade ? ' / '.$project->total_grade : ''),
                 'note' => $grades->isEmpty() ? 'Waiting for the final grade' : 'Grade released by '.($project->professor?->name ?? 'your professor'),
             ];
         })->values()->all();

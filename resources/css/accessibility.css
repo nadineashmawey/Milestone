@@ -1,0 +1,14 @@
+/* Text size, contrast and motion, chosen on the Profile page (App\Support\Accessibility puts them on <html>). */
+
+html[data-text-size="115"] { font-size: 115%; }
+html[data-text-size="130"] { font-size: 130%; }
+
+/* High contrast's colours are in tokens.css; the signed-in shell has its own lines and inks, so they follow here. */
+html[data-contrast="high"] .as { --as-line: var(--color-border); --as-faint: var(--color-muted); --as-ink-2: var(--color-ink); }
+
+html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+}

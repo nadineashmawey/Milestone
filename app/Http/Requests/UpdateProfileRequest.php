@@ -34,6 +34,9 @@ class UpdateProfileRequest extends FormRequest
             'first_name' => trim((string) $this->input('first_name')),
             'last_name' => trim((string) $this->input('last_name')),
             'notifications' => $notifications,
+            'text_size' => (string) $this->input('text_size', '100'),
+            'high_contrast' => $this->boolean('high_contrast'),
+            'reduce_motion' => $this->boolean('reduce_motion'),
         ]);
     }
 
@@ -50,6 +53,9 @@ class UpdateProfileRequest extends FormRequest
             'date_format' => ['required', Rule::in(array_keys(ZinaDemoData::DISPLAY_OPTIONS['date_format']))],
             'time_format' => ['required', Rule::in(array_keys(ZinaDemoData::DISPLAY_OPTIONS['time_format']))],
             'week_start' => ['required', Rule::in(array_keys(ZinaDemoData::DISPLAY_OPTIONS['week_start']))],
+            'text_size' => ['required', Rule::in(array_keys(ZinaDemoData::DISPLAY_OPTIONS['text_size']))],
+            'high_contrast' => ['boolean'],
+            'reduce_motion' => ['boolean'],
             'notifications' => ['required', 'array'],
             'notifications.*.*' => ['boolean'],
         ];

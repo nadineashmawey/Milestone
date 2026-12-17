@@ -237,6 +237,7 @@ final class ZinaDemoData
         'date_format' => ['M j, Y' => 'Oct 18, 2026', 'j M Y' => '18 Oct 2026', 'Y-m-d' => '2026-10-18'],
         'time_format' => ['12h' => '12-hour (5:00 PM)', '24h' => '24-hour (17:00)'],
         'week_start' => ['saturday' => 'Saturday', 'sunday' => 'Sunday', 'monday' => 'Monday'],
+        'text_size' => ['100' => '100% (default)', '115' => '115%', '130' => '130%'],
     ];
 
     /**

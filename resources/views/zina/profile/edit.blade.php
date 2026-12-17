@@ -70,6 +70,21 @@
                             <x-select id="pf-time" name="time_format" label="Time format" :options="$options['time_format']" :selected="old('time_format', $v['time_format'])" />
                             <x-select id="pf-week" name="week_start" label="Week starts on" :options="$options['week_start']" :selected="old('week_start', $v['week_start'])" />
                         </div>
+
+                        <h3 class="pf-subhead">Accessibility</h3>
+                        <p class="as-meta">Applies to every page once you save.</p>
+                        <div class="pf-fields">
+                            <x-select id="pf-text-size" name="text_size" label="Text size" :options="$options['text_size']" :selected="(string) old('text_size', $v['text_size'])" />
+                        </div>
+                        @foreach (['high_contrast' => ['High contrast', 'Stronger borders and text'], 'reduce_motion' => ['Reduce motion', 'Turns off animations']] as $field => [$label, $hint])
+                            <label class="pf-switch">
+                                <input type="checkbox" name="{{ $field }}" value="1" @checked($hasOld ? filter_var(old($field), FILTER_VALIDATE_BOOLEAN) : $v[$field])>
+                                <span><strong>{{ $label }}</strong><small>{{ $hint }}</small></span>
+                            </label>
+                        @endforeach
+                        @if ($p['role'] === 'student')
+                            <p class="pf-tour"><a class="as-text-link" href="{{ route('student.dashboard', ['tour' => 1]) }}">Take the welcome tour again @include('public.partials.icon', ['name' => 'arrow', 'size' => 16])</a></p>
+                        @endif
                     </section>
 
                     <section class="as-panel" aria-labelledby="pf-account-title">
@@ -105,7 +120,7 @@
                 </div>
 
                 <section class="as-panel" aria-labelledby="pf-notify-title">
-                    <div class="as-panel-head"><div><h2 id="pf-notify-title">Notifications</h2><p>Choose where each kind of update reaches you. Email is simulated; nothing is sent.</p></div></div>
+                    <div class="as-panel-head"><div><h2 id="pf-notify-title">Notifications</h2><p>Choose where each kind of update reaches you. {{ in_array(config('mail.default'), ['log', 'array'], true) ? 'Email is simulated; nothing is sent.' : 'Email goes to '.$p['person']['email'].'.' }}</p></div></div>
                     <table class="pf-notify">
                         <caption class="as-sr">Notification channels for each category</caption>
                         <thead><tr><th scope="col">Category</th>@foreach ($channels as $channel => $label)<th scope="col">{{ $label }}</th>@endforeach</tr></thead>

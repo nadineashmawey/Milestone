@@ -20,9 +20,9 @@ class ProjectPolicy
         return $this->create($user) && $project->professor_id === $user->id;
     }
 
-    /** Drafts can be edited and published; published projects are locked here. */
+    /** Owned drafts and active projects can be edited with validation. */
     public function update(User $user, Project $project): bool
     {
-        return $this->view($user, $project) && $project->isDraft();
+        return $this->view($user, $project) && in_array($project->status, ['draft', 'active']);
     }
 }

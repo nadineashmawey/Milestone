@@ -31,6 +31,9 @@ final class ProfileService
             'date_format' => 'M j, Y',
             'time_format' => '12h',
             'week_start' => 'saturday',
+            'text_size' => '100',
+            'high_contrast' => false,
+            'reduce_motion' => false,
             'notifications' => collect(ZinaDemoData::NOTIFICATION_CATEGORIES)->map(fn ($label, $key) => [
                 'in_app' => true,
                 'email' => in_array($key, ['deadlines', 'feedback'], true),
@@ -81,16 +84,26 @@ final class ProfileService
                 ...$this->courseList('Courses', Course::where('professor_id', $user->id)->orderBy('code')->get()),
             ],
             'ta' => [
-                ['label' => 'Assigned courses', 'value' => 'Your professors assign you to courses'],
+                ...($this->courseList('Assigned courses', $this->courses($user, 'ta')) ?: [['label' => 'Assigned courses', 'value' => 'Your professors assign you to courses']]),
             ],
             'admin' => [
                 ['label' => 'Two-factor authentication', 'value' => 'Off', 'tone' => 'warning', 'link' => ['label' => 'Manage in Security', 'href' => Navigation::href('admin.security'), 'owner' => 'Habiba']],
             ],
             default => [
                 ['label' => 'Program', 'value' => ! $newAccount && $user->program ? $user->program : 'Not set yet'],
-                ...$this->courseList('Courses', $newAccount ? collect() : Course::whereIn('id', $user->hasMany(\App\Models\CourseEnrollment::class)->pluck('course_id'))->orderBy('code')->get()),
+                ...$this->courseList('Courses', $newAccount ? collect() : $this->courses($user, 'student')),
             ],
         };
+    }
+
+    /**
+     * The courses a person is on, as a student or a TA.
+     *
+     * @return \Illuminate\Support\Collection<int, Course>
+     */
+    private function courses(User $user, string $role)
+    {
+        return Course::whereHas('members', fn ($member) => $member->where('users.id', $user->id)->where('course_user.role', $role))->orderBy('code')->get();
     }
 
     /**
@@ -118,6 +131,9 @@ final class ProfileService
                 'date_format' => $values['date_format'],
                 'time_format' => $values['time_format'],
                 'week_start' => $values['week_start'],
+                'text_size' => $values['text_size'],
+                'high_contrast' => $values['high_contrast'],
+                'reduce_motion' => $values['reduce_motion'],
                 'notifications' => $values['notifications'],
                 'saved_at' => $this->demo->now()->format('g:i A'),
             ],

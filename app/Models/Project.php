@@ -7,7 +7,10 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Support\Facades\DB;
 
 #[Fillable([
     'course_id', 'professor_id', 'owner_id', 'type', 'title', 'description', 'goals', 'total_grade', 'team_min', 'team_max',
@@ -59,10 +62,14 @@ class Project extends Model
         return $this->hasMany(Team::class);
     }
 
-    /** @return HasMany<Task, $this> */
-    public function tasks(): HasMany
+    /**
+     * Tasks of every team on the project.
+     *
+     * @return HasManyThrough<Task, Team, $this>
+     */
+    public function tasks(): HasManyThrough
     {
-        return $this->hasMany(Task::class);
+        return $this->hasManyThrough(Task::class, Team::class);
     }
 
     /** @return HasMany<TeamRequest, $this> */
@@ -89,18 +96,36 @@ class Project extends Model
     }
 
     /**
+     * The students who take part in an academic project: the ones the professor picked when creating it, or the
+     * whole course roster when nobody was picked (FR-28).
+     *
+     * @return Builder<User>
+     */
+    public function students(): Builder
+    {
+        $picked = $this->participants()->where('project_user.permission', 'student')->pluck('users.id');
+
+        return User::query()->whereIn('users.id', $picked->isNotEmpty() ? $picked
+            : DB::table('course_user')->where('course_id', $this->course_id)->where('role', 'student')->pluck('user_id'));
+    }
+
+    /**
      * Projects a student belongs to (FR-08): those whose team they're on, independent projects they created, and
-     * published academic projects of courses whose roster they're on, so they can form a team (FR-28, FR-35).
+     * published academic projects they take part in, so they can form a team (FR-28, FR-35).
      *
      * @param  Builder<Project>  $query
      */
     public function scopeVisibleToStudent(Builder $query, User $student): void
     {
         $query->where(fn (Builder $query) => $query
-            ->whereHas('teams.members', fn (Builder $member) => $member->where('user_id', $student->id))
+            ->whereHas('teams.members', fn (Builder $member) => $member->where('users.id', $student->id))
             ->orWhere(fn (Builder $own) => $own->where('type', 'independent')->where('owner_id', $student->id))
-            ->orWhere(fn (Builder $course) => $course->where('type', 'academic')->where('status', 'active')
-                ->whereIn('course_id', CourseEnrollment::where('user_id', $student->id)->select('course_id'))));
+            ->orWhere(fn (Builder $academic) => $academic->where('type', 'academic')->where('status', 'active')
+                ->where(fn (Builder $access) => $access
+                    ->whereHas('participants', fn (Builder $person) => $person->where('users.id', $student->id)->where('project_user.permission', 'student'))
+                    ->orWhere(fn (Builder $roster) => $roster
+                        ->whereDoesntHave('participants', fn (Builder $person) => $person->where('project_user.permission', 'student'))
+                        ->whereHas('course.members', fn (Builder $person) => $person->where('users.id', $student->id)->where('course_user.role', 'student'))))));
     }
 
     /**
@@ -153,5 +178,10 @@ class Project extends Model
         $total = $this->milestones->sum('weight');
 
         return $total ? (int) round($this->milestones->filter(fn (Milestone $milestone) => $milestone->due_at?->lessThanOrEqualTo($now))->sum('weight') / $total * 100) : 0;
+    }
+
+    public function participants(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class)->withPivot('permission');
     }
 }

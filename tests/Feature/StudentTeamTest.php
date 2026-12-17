@@ -7,7 +7,6 @@ use App\Models\LeaveRequest;
 use App\Models\Project;
 use App\Models\ProjectInvitation;
 use App\Models\Task;
-use App\Models\TeamMember;
 use App\Models\TeamRequest;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -123,7 +122,7 @@ class StudentTeamTest extends TestCase
             ->assertSessionHas('team_status', 'Dina Nasser joined Team 1.');
 
         $this->assertSame('accepted', $request->fresh()->status);
-        $this->assertTrue(TeamMember::where('user_id', $this->user('dina')->id)->where('status', 'active')->exists());
+        $this->assertTrue(\App\Models\Team::where('name', 'Team 1')->whereHas('members', fn ($member) => $member->where('users.id', $this->user('dina')->id))->exists());
     }
 
     public function test_a_full_team_refuses_more_members(): void
@@ -200,7 +199,7 @@ class StudentTeamTest extends TestCase
             ->assertSee('Leave request pending')
             ->assertSee('You stay on Team 1')
             ->assertSee('My schedule no longer overlaps with the team.');
-        $this->assertTrue(TeamMember::where('user_id', $this->user('malek')->id)->where('status', 'active')->exists());
+        $this->assertTrue(\App\Models\Team::where('name', 'Team 1')->whereHas('members', fn ($member) => $member->where('users.id', $this->user('malek')->id))->exists());
 
         $this->post(self::ACADEMIC.'/leave', ['reason' => 'Asking a second time, just in case.'])->assertForbidden();
 
@@ -294,8 +293,8 @@ class StudentTeamTest extends TestCase
 
         $salma = $this->user('salma');
         $this->post(self::INDEPENDENT."/members/{$salma->id}/remove")->assertSessionHas('team_status', 'Salma Nabil was removed. Their finished work stays credited.');
-        $this->assertSame('removed', TeamMember::where('user_id', $salma->id)->whereIn('team_id', $this->campus()->teams()->pluck('id'))->value('status'));
-        $this->assertSame(0, Task::where('project_id', $this->campus()->id)->where('assignee_id', $salma->id)->where('status', '!=', 'done')->count());
+        $this->assertFalse($this->campus()->teams()->first()->members()->where('users.id', $salma->id)->exists());
+        $this->assertSame(0, Task::whereIn('team_id', $this->campus()->teams()->pluck('id'))->where('assignee_id', $salma->id)->where('status', '!=', 'done')->count());
 
         // Removed members lose access.
         $this->actingAs($salma)->get(self::INDEPENDENT)->assertNotFound();
@@ -361,5 +360,35 @@ class StudentTeamTest extends TestCase
         $this->as('aya')->get('/student/projects/no-such-project/team')->assertNotFound();
         $this->as('laila')->get(self::INDEPENDENT)->assertNotFound();
         $this->as('laila')->post(self::INDEPENDENT.'/invitations', ['identifier' => 'rana.samir'])->assertNotFound();
+    }
+
+    private function latestNotification(string $who): ?string
+    {
+        return $this->user($who)->notifications()->latest('created_at')->first()?->data['message'];
+    }
+
+    public function test_the_people_involved_are_notified(): void
+    {
+        $this->as('malek')->post(self::ACADEMIC.'/leave', ['reason' => 'My schedule no longer overlaps with the team.']);
+        $professor = User::where('email', 'professor@demo.milestone.test')->first();
+        $this->assertSame('Malek Mansour asked to leave Team 1 on Software Engineering Capstone.', $professor->notifications()->first()?->data['message']);
+
+        $this->as('aya')->post(self::INDEPENDENT.'/invitations', ['identifier' => 'nour.saleh@university.edu']);
+        $this->assertStringContainsString('Aya Hassan invited you to join Campus Navigation App.', (string) $this->latestNotification('nour'));
+
+        $request = $this->campus()->joinRequests()->where('status', 'pending')->firstOrFail();
+        $this->post(self::INDEPENDENT."/join-requests/{$request->id}/approve");
+        $this->assertSame('Aya Hassan approved your request. You joined Campus Navigation App.', $this->latestNotification('karim'));
+    }
+
+    public function test_notifications_follow_the_channels_chosen_on_the_profile(): void
+    {
+        $professor = User::where('email', 'professor@demo.milestone.test')->first();
+        $professor->forceFill(['preferences' => ['notifications' => ['team_requests' => ['in_app' => false, 'email' => false]]]])->save();
+
+        $this->as('malek')->post(self::ACADEMIC.'/leave', ['reason' => 'My schedule no longer overlaps with the team.']);
+
+        $this->assertSame(0, $professor->notifications()->count());
+        $this->assertSame(['mail'], (new \App\Notifications\AcademicUpdate('Hi', '/', 'feedback'))->via(new User(['preferences' => ['notifications' => ['feedback' => ['in_app' => false, 'email' => true]]]])));
     }
 }

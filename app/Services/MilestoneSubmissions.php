@@ -2,18 +2,20 @@
 
 namespace App\Services;
 
-use App\Models\Grade;
+use App\Models\Attachment;
 use App\Models\Milestone;
 use App\Models\Project;
 use App\Models\Submission;
-use App\Models\SubmissionEvent;
-use App\Models\SubmissionFeedback;
-use App\Models\SubmissionFile;
+use App\Models\SubmissionDraft;
+use App\Models\SubmissionDraftFile;
+use App\Models\SubmissionReview;
 use App\Models\SubmissionVersion;
 use App\Models\Team;
 use App\Models\User;
+use App\Support\Navigation;
 use App\Support\ZinaDemoData;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -50,7 +52,7 @@ final class MilestoneSubmissions
         'approved' => 'All team members approved this version.',
     ];
 
-    public function __construct(private ZinaDemoData $demo, private StudentProjects $projects, private Activity $activity)
+    public function __construct(private ZinaDemoData $demo, private StudentProjects $projects, private Activity $activity, private AcademicNotifications $notifications)
     {
     }
 
@@ -96,7 +98,7 @@ final class MilestoneSubmissions
             return 'You’re not on a team for this project yet.';
         }
 
-        $leader = $team->leader?->user;
+        $leader = $team->leader;
         if (! $leader || ! $leader->is($student)) {
             return $leader ? "Only your team leader, {$leader->name}, can submit." : 'Your team doesn’t have a leader yet, so nobody can submit.';
         }
@@ -106,12 +108,13 @@ final class MilestoneSubmissions
             return self::code($milestone).' isn’t open for submissions.';
         }
 
-        if ($milestone->due_at && $this->demo->now()->greaterThan($milestone->due_at)) {
+        $due = $this->projects->due($milestone, $team);
+        if ($due && $this->demo->now()->greaterThan($due)) {
             return 'The deadline for '.self::code($milestone).' has passed, so submissions are closed. Email '.($project->professor?->name ?? 'your professor').' if you need an extension.';
         }
 
         $status = $team->submissions()->where('milestone_id', $milestone->id)->value('status');
-        if (in_array($status, ['approved', 'graded'], true)) {
+        if (in_array($status, ['Approved', 'Graded'], true)) {
             return self::code($milestone).' is already approved, so it can’t be resubmitted.';
         }
 
@@ -123,7 +126,7 @@ final class MilestoneSubmissions
      */
     public function activeMilestone(Project $project, Team $team): ?Milestone
     {
-        $graded = Submission::where('team_id', $team->id)->whereHas('grade', fn ($grade) => $grade->whereNotNull('released_at'))->pluck('milestone_id');
+        $graded = Submission::where('team_id', $team->id)->whereNotNull('finalized_at')->pluck('milestone_id');
 
         return $project->milestones->first(fn (Milestone $milestone) => ! $graded->contains($milestone->id));
     }
@@ -137,7 +140,7 @@ final class MilestoneSubmissions
     {
         $project->loadMissing(['milestones', 'criteria']);
         $team = $this->projects->teamOf($project, $student);
-        $leader = $team?->leader?->user;
+        $leader = $team?->leader;
 
         $base = [
             'project' => $this->projects->summary($project, $team),
@@ -151,7 +154,12 @@ final class MilestoneSubmissions
             return $base;
         }
 
-        $submissions = $team->submissions()->with(['versions.files', 'versions.submitter', 'draft.files', 'events.actor', 'feedback.author', 'grade.releasedBy'])->get()->keyBy('milestone_id');
+        $submissions = $team->submissions()->with([
+            'versions' => fn ($versions) => $versions->latest('number')->with(['submitter', 'attachments' => fn ($files) => $files->select(['id', 'submission_version_id', 'label', 'name', 'size'])->orderBy('id')]),
+            // A reviewer's unsent draft stays private.
+            'reviews' => fn ($reviews) => $reviews->where('action', '!=', 'draft')->orderBy('id')->with('reviewer'),
+        ])->get()->keyBy('milestone_id');
+        $drafts = SubmissionDraft::where('team_id', $team->id)->with('files')->get()->keyBy('milestone_id');
         $active = $this->activeMilestone($project, $team);
         $previous = null;
         $milestones = [];
@@ -166,7 +174,7 @@ final class MilestoneSubmissions
                 default => 'graded',
             };
 
-            $milestones[]= $this->presentMilestone($project, $milestone, $submission, $state, $previous, $student, $team);
+            $milestones[] = $this->presentMilestone($project, $milestone, $submission, $drafts->get($milestone->id), $state, $previous, $student, $team);
             $previous = $milestone;
         }
 
@@ -175,15 +183,26 @@ final class MilestoneSubmissions
         return [...$base, 'milestones' => $milestones, 'can_submit' => $refusal === null, 'submit_refusal' => $refusal];
     }
 
+    /** The most points a milestone is worth: its share of the project's total grade (FR-67). */
+    public static function maximum(Project $project, Milestone $milestone): float
+    {
+        return round((float) $project->total_grade * (float) $milestone->weight / 100, 1);
+    }
+
+    /** Points without a needless ".0". */
+    public static function points(float $points): string
+    {
+        return (string) round($points, 1);
+    }
+
     /**
      * @return array<string, mixed>
      */
-    private function presentMilestone(Project $project, Milestone $milestone, ?Submission $submission, string $state, ?Milestone $previous, User $student, Team $team): array
+    private function presentMilestone(Project $project, Milestone $milestone, ?Submission $submission, ?SubmissionDraft $draft, string $state, ?Milestone $previous, User $student, Team $team): array
     {
-        $due = $milestone->due_at?->toImmutable();
+        $due = $this->projects->due($milestone, $team);
+        $extended = $due && $milestone->due_at && ! $due->equalTo($milestone->due_at);
         $code = self::code($milestone);
-        $versions = $submission ? $this->presentVersions($submission, $due) : [];
-        $status = $submission?->statusLabel() ?? 'Not started';
 
         $item = [
             'id' => $milestone->id,
@@ -192,30 +211,35 @@ final class MilestoneSubmissions
             'title' => $milestone->name,
             'description' => $milestone->description,
             'state' => $state,
-            'status' => $status,
+            'status' => $submission?->status ?? 'Not started',
             'due' => $due,
-            'due_label' => $due?->format('D, M j · g:i A') ?? 'No deadline yet',
-            'versions' => $versions,
-            'feedback' => $submission ? $this->presentFeedback($submission->feedback) : [],
+            'due_label' => ($due?->display('D, M j · g:i A') ?? 'No deadline yet').($extended ? ' (extended from '.$milestone->due_at->display('M j').')' : ''),
+            'versions' => $submission ? $this->presentVersions($submission, $milestone, $team, $due) : [],
+            'feedback' => $submission ? $this->presentFeedback($submission->reviews) : [],
         ];
 
         if ($state === 'graded') {
-            /** @var Grade $grade */
-            $grade = $submission->grade;
-            $criteria = $project->criteria->keyBy('id');
+            $final = $submission->reviews->where('action', 'finalize')->last();
+            $scores = $final?->scores ?? [];
+            $adjustment = ($final?->adjustments ?? [])[$student->id] ?? null;
 
             return [...$item,
                 'status' => 'Graded',
                 'grade' => [
-                    'score' => rtrim(rtrim(number_format((float) $grade->score, 1), '0'), '.'),
-                    'out_of' => $grade->out_of,
-                    'released' => 'Released by '.($grade->releasedBy?->name ?? 'your professor').' on '.$grade->released_at->format('M j').($grade->finalized ? ' · locked' : ''),
+                    'score' => self::points((float) $submission->grade),
+                    'out_of' => self::points(self::maximum($project, $milestone)),
+                    'released' => 'Released by '.($final?->reviewer?->name ?? $project->professor?->name ?? 'your professor').' on '.$submission->finalized_at->display('M j').' · locked',
+                    // Only the student it belongs to sees an individual adjustment.
+                    'adjusted' => $adjustment ? [
+                        'score' => self::points((float) $submission->grade + (float) $adjustment['amount']),
+                        'reason' => $adjustment['reason'],
+                    ] : null,
                 ],
-                'rubric' => collect($grade->rubric ?? [])->map(fn (array $row) => [
-                    'criterion' => $criteria->get($row['criterion_id'])?->name ?? ($row['criterion'] ?? 'Criterion'),
-                    'score' => $row['score'],
-                    'max' => $criteria->get($row['criterion_id'])?->max_points ?? ($row['max'] ?? $row['score']),
-                ])->filter(fn (array $row) => $row['max'] > 0)->values()->all(),
+                'rubric' => $project->criteria->filter(fn ($criterion) => isset($scores[$criterion->id]) && $criterion->max_points > 0)->map(fn ($criterion) => [
+                    'criterion' => $criterion->name,
+                    'score' => (float) $scores[$criterion->id],
+                    'max' => $criterion->max_points,
+                ])->values()->all(),
             ];
         }
 
@@ -232,13 +256,37 @@ final class MilestoneSubmissions
             'countdown' => $due ? $this->demo->countdown($due) : ['label' => 'No deadline yet', 'tone' => 'neutral', 'overdue' => false, 'days' => 0],
             'deliverables' => $deliverables,
             'checklist' => self::CHECKLIST,
-            'timeline' => $submission ? $submission->events->map(fn (SubmissionEvent $event) => [
-                'status' => Submission::STATUSES[$event->status] ?? $event->status,
-                'when' => $event->created_at->format('M j, g:i A'),
-                'by' => trim(($event->actor?->name ?? 'Milestone').($event->note ? ' · '.$event->note : '')),
-            ])->all() : [],
-            'draft' => $submission?->draft ? $this->presentDraft($submission->draft) : null,
+            'timeline' => $submission ? $this->presentHistory($submission) : [],
+            'draft' => $draft ? $this->presentDraft($draft) : null,
         ];
+    }
+
+    /**
+     * Who moved the submission to which status, and when (FR-62): each version, followed by its reviews.
+     *
+     * @return list<array<string, string>>
+     */
+    private function presentHistory(Submission $submission): array
+    {
+        return $submission->versions->sortBy('number')->flatMap(fn (SubmissionVersion $version) => [
+            ['status' => 'Submitted', 'when' => $version->created_at->display('M j, g:i A'), 'by' => ($version->submitter?->name ?? 'A former member').' · version '.$version->number],
+            ...$this->decisions($submission, $version)->map(fn (SubmissionReview $review) => [
+                'status' => Submission::REVIEW_STATUSES[$review->action],
+                'when' => $review->created_at->display('M j, g:i A'),
+                'by' => $review->reviewer?->name ?? 'Reviewer',
+            ])->all(),
+        ])->values()->all();
+    }
+
+    /**
+     * The reviews of a version that changed its status, oldest first.
+     *
+     * @return Collection<int, SubmissionReview>
+     */
+    private function decisions(Submission $submission, SubmissionVersion $version): Collection
+    {
+        return $submission->reviews->where('submission_version_id', $version->id)
+            ->filter(fn (SubmissionReview $review) => isset(Submission::REVIEW_STATUSES[$review->action]))->values();
     }
 
     /**
@@ -246,112 +294,91 @@ final class MilestoneSubmissions
      *
      * @return list<array<string, mixed>>
      */
-    private function presentVersions(Submission $submission, ?CarbonImmutable $due): array
+    private function presentVersions(Submission $submission, Milestone $milestone, Team $team, ?CarbonImmutable $due): array
     {
-        $versions = $submission->versions->values();
-
-        return $versions->map(function (SubmissionVersion $version, int $index) use ($versions, $submission, $due) {
-            $newer = $versions->get($index - 1);
-            $status = $index === 0 ? $submission->statusLabel() : (Submission::STATUSES[$submission->events
-                ->filter(fn (SubmissionEvent $event) => $event->created_at->greaterThanOrEqualTo($version->submitted_at) && $event->created_at->lessThan($newer->submitted_at))
-                ->last()?->status ?? 'submitted'] ?? 'Submitted');
-
-            return [
-                'number' => $version->number,
-                'submitted_at' => $version->submitted_at->toImmutable(),
-                'when' => $version->submitted_at->format('M j, g:i A'),
-                'submitter' => $version->submitter?->name ?? 'A former member',
-                'files' => $version->files->map(fn (SubmissionFile $file) => $this->presentFile($submission, $file))->all(),
-                'links' => $this->presentLinks($version),
-                'link' => $this->presentLinks($version)[0]['url'] ?? null,
-                'status' => $status,
-                'late' => $version->is_late || ($due && $version->submitted_at->greaterThan($due)),
-            ];
-        })->all();
+        return $submission->versions->values()->map(fn (SubmissionVersion $version, int $index) => [
+            'number' => $version->number,
+            'when' => $version->created_at->display('M j, g:i A'),
+            'submitter' => $version->submitter?->name ?? 'A former member',
+            'files' => $version->attachments->map(fn (Attachment $file) => [
+                'name' => $file->name,
+                'size' => $this->demo->fileSize((int) $file->size),
+                'href' => route('student.milestones.file', [$team->project_id, strtolower(self::code($milestone)), $file->id]),
+            ])->all(),
+            'links' => $this->presentLinks($version->links ?? []),
+            'status' => $index === 0 ? $submission->status
+                : (Submission::REVIEW_STATUSES[$this->decisions($submission, $version)->last()?->action] ?? 'Submitted'),
+            'late' => $due !== null && $version->created_at->greaterThan($due),
+        ])->all();
     }
 
     /**
      * @return array<string, mixed>
      */
-    private function presentDraft(SubmissionVersion $draft): array
+    private function presentDraft(SubmissionDraft $draft): array
     {
         return [
-            'files' => $draft->files->map(fn (SubmissionFile $file) => ['label' => $file->label, 'name' => $file->original_name, 'size' => $this->demo->fileSize((int) $file->size)])->all(),
-            'links' => $this->presentLinks($draft),
-            'link' => $this->presentLinks($draft)[0]['url'] ?? null,
+            'files' => $draft->files->map(fn (SubmissionDraftFile $file) => ['label' => $file->label, 'name' => $file->name, 'size' => $this->demo->fileSize((int) $file->size)])->all(),
+            'links' => $this->presentLinks($draft->links ?? []),
         ];
     }
 
     /**
+     * Links are stored as plain addresses; the label follows from where they point.
+     *
+     * @param  list<string>  $links
      * @return list<array{label: string, url: string}>
      */
-    private function presentLinks(SubmissionVersion $version): array
+    private function presentLinks(array $links): array
     {
-        return collect($version->links ?? [])->map(fn (array $link) => ['label' => $link['label'], 'url' => $link['url']])->values()->all();
+        return array_map(fn (string $url) => [
+            'label' => self::DELIVERABLES[parse_url($url, PHP_URL_HOST) === 'github.com' ? 'github' : 'link']['label'],
+            'url' => $url,
+        ], array_values($links));
     }
 
     /**
-     * @return array<string, mixed>
-     */
-    private function presentFile(Submission $submission, SubmissionFile $file): array
-    {
-        $team = $submission->team;
-
-        return [
-            'id' => $file->id,
-            'label' => $file->label,
-            'name' => $file->original_name,
-            'size' => $this->demo->fileSize((int) $file->size),
-            'href' => route('student.milestones.file', [$team->project_id, 'm'.($submission->milestone->position + 1), $file->id]),
-        ];
-    }
-
-    /**
-     * @param  Collection<int, SubmissionFeedback>  $feedback
+     * @param  Collection<int, SubmissionReview>  $reviews
      * @return list<array<string, string>>
      */
-    private function presentFeedback(Collection $feedback): array
+    private function presentFeedback(Collection $reviews): array
     {
-        return $feedback->map(fn (SubmissionFeedback $entry) => [
-            'author' => $entry->author?->name ?? 'Reviewer',
-            'role' => match (\App\Support\Navigation::normalise((string) $entry->author?->role)) {
+        return $reviews->filter(fn (SubmissionReview $review) => filled($review->feedback))->map(fn (SubmissionReview $review) => [
+            'author' => $review->reviewer?->name ?? 'Reviewer',
+            'role' => match (Navigation::normalise((string) $review->reviewer?->role)) {
                 'professor' => 'Professor',
                 'ta' => 'Teaching assistant',
                 default => 'Reviewer',
             },
-            'when' => $entry->created_at->format('M j'),
-            'text' => $entry->body,
+            'when' => $review->created_at->display('M j'),
+            'text' => $review->feedback,
         ])->values()->all();
     }
 
     /**
      * Step 1: store the validated deliverables as the team's draft, replacing any earlier draft.
-     * The files are stored now, so the confirm step only has to mark the version as submitted.
+     * The files are stored now, so the confirm step only has to check them and record the version.
      *
      * @param  array<string, UploadedFile>  $files  keyed by form field
      * @param  array<string, string>  $links  keyed by form field
      */
-    public function saveDraft(Team $team, Milestone $milestone, User $leader, array $files, array $links): SubmissionVersion
+    public function saveDraft(Team $team, Milestone $milestone, User $leader, array $files, array $links): SubmissionDraft
     {
         $deliverables = $this->deliverables($milestone);
 
         return DB::transaction(function () use ($team, $milestone, $leader, $files, $links, $deliverables) {
-            $submission = Submission::firstOrCreate(['team_id' => $team->id, 'milestone_id' => $milestone->id]);
-            $submission->draft()->get()->each->delete();
+            Team::whereKey($team->id)->lockForUpdate()->first();
+            $this->discardDraft($team, $milestone);
 
-            $draft = $submission->draft()->create([
-                'submitter_id' => $leader->id,
-                'links' => collect($links)->map(fn (string $url, string $field) => ['field' => $field, 'label' => $deliverables[$field]['label'], 'url' => $url])->values()->all(),
-            ]);
+            $draft = SubmissionDraft::create(['team_id' => $team->id, 'milestone_id' => $milestone->id, 'submitter_id' => $leader->id, 'links' => array_values($links)]);
 
             foreach ($files as $field => $file) {
                 $content = (string) file_get_contents($file->getRealPath());
-                SubmissionFile::create([
-                    'submission_version_id' => $draft->id,
-                    'deliverable' => $field,
+                SubmissionDraftFile::create([
+                    'submission_draft_id' => $draft->id,
                     'label' => $deliverables[$field]['label'],
-                    'original_name' => mb_substr($file->getClientOriginalName(), 0, 255),
-                    'mime_type' => $file->getClientMimeType(),
+                    'name' => mb_substr($file->getClientOriginalName(), 0, 255),
+                    'mime' => $file->getMimeType() ?? 'application/octet-stream',
                     'size' => strlen($content),
                     'sha256' => hash('sha256', $content),
                     'content' => $content,
@@ -364,7 +391,7 @@ final class MilestoneSubmissions
 
     public function discardDraft(Team $team, Milestone $milestone): void
     {
-        Submission::where('team_id', $team->id)->where('milestone_id', $milestone->id)->first()?->draft()->get()->each->delete();
+        SubmissionDraft::where('team_id', $team->id)->where('milestone_id', $milestone->id)->delete();
     }
 
     /**
@@ -377,59 +404,62 @@ final class MilestoneSubmissions
      */
     public function submit(Project $project, Team $team, Milestone $milestone, User $leader): ?array
     {
-        $result = DB::transaction(function () use ($team, $milestone, $leader) {
-            $submission = Submission::where('team_id', $team->id)->where('milestone_id', $milestone->id)->lockForUpdate()->first();
-            $draft = $submission?->draft()->first();
+        return DB::transaction(function () use ($project, $team, $milestone, $leader) {
+            // Deadline changes, reviews and submissions of a team all take this lock, so the rules are checked again under it.
+            $team = Team::whereKey($team->id)->lockForUpdate()->firstOrFail();
+            $draft = SubmissionDraft::where('team_id', $team->id)->where('milestone_id', $milestone->id)->first();
             if (! $draft) {
                 return null;
             }
-
-            foreach (SubmissionFile::where('submission_version_id', $draft->id)->get() as $file) {
-                if (strlen((string) $file->content) !== (int) $file->size || hash('sha256', (string) $file->content) !== $file->sha256) {
-                    throw new RuntimeException('A stored file does not match its upload.');
-                }
+            if ($refusal = $this->refusal($project, $team, $leader, $milestone)) {
+                throw new AuthorizationException($refusal);
             }
 
             $now = $this->demo->now();
-            $draft->forceFill([
-                'number' => (int) $submission->versions()->max('number') + 1,
-                'submitter_id' => $leader->id,
-                'submitted_at' => $now,
-                'is_late' => $milestone->due_at !== null && $now->greaterThan($milestone->due_at),
-            ])->save();
+            $submission = Submission::firstOrCreate(['team_id' => $team->id, 'milestone_id' => $milestone->id]);
+            $version = $submission->versions()->make(['number' => (int) $submission->versions()->max('number') + 1, 'submitter_id' => $leader->id, 'links' => $draft->links ?? []]);
+            $version->forceFill(['created_at' => $now])->save();
 
-            $submission->forceFill(['status' => 'submitted'])->save();
-            $submission->events()->create(['actor_id' => $leader->id, 'status' => 'submitted', 'note' => 'version '.$draft->number, 'created_at' => $now]);
+            foreach (SubmissionDraftFile::where('submission_draft_id', $draft->id)->lazyById(1) as $file) {
+                $content = (string) $file->content;
+                if (strlen($content) !== (int) $file->size || hash('sha256', $content) !== $file->sha256) {
+                    throw new RuntimeException('A stored file does not match its upload.');
+                }
+                $version->attachments()->create([
+                    'project_id' => $project->id, 'uploader_id' => $leader->id, 'label' => $file->label,
+                    'name' => $file->name, 'mime' => $file->mime, 'size' => $file->size, 'sha256' => $file->sha256, 'content' => $content,
+                ]);
+            }
 
-            return [$submission, $draft];
+            // The new revision makes a review that was opened before this version go stale instead of overwriting it.
+            $submission->update(['status' => 'Submitted', 'revision' => $submission->revision + 1]);
+            $draft->delete();
+
+            $this->activity->record($leader, 'submission.submitted', $project, $submission, [
+                'text' => 'submitted '.self::code($milestone).' '.$milestone->name.', version '.$version->number,
+                'team' => $team->name,
+            ]);
+            // FR-63: the professor, the project's TAs and the team. Sent once this is committed.
+            if ($project->course) {
+                $this->notifications->team($team, $team->name.' submitted '.self::code($milestone).' '.$milestone->name.' (version '.$version->number.').');
+            }
+
+            return [
+                'number' => $version->number,
+                'submitter' => $leader->name,
+                'when' => $now->display('M j, g:i A'),
+                'late' => false,
+            ];
         });
-
-        if ($result === null) {
-            return null;
-        }
-
-        [$submission, $version] = $result;
-        $this->activity->record($leader, 'submission.submitted', $project, $submission, [
-            'text' => 'submitted '.self::code($milestone).' '.$milestone->name.', version '.$version->number,
-            'team' => $team->name,
-        ]);
-
-        return [
-            'number' => $version->number,
-            'submitter' => $leader->name,
-            'when' => $version->submitted_at->format('M j, g:i A'),
-            'late' => $version->is_late,
-        ];
     }
 
     /**
-     * A stored file, for a member of the team that submitted it.
+     * A submitted file, for a member of the team that submitted it.
      */
-    public function file(Team $team, Milestone $milestone, int $fileId): ?SubmissionFile
+    public function file(Team $team, Milestone $milestone, int $fileId): ?Attachment
     {
-        return SubmissionFile::whereKey($fileId)
-            ->whereHas('version', fn ($version) => $version->whereNotNull('submitted_at')
-                ->whereHas('submission', fn ($submission) => $submission->where('team_id', $team->id)->where('milestone_id', $milestone->id)))
+        return Attachment::whereKey($fileId)
+            ->whereHas('version.submission', fn ($submission) => $submission->where('team_id', $team->id)->where('milestone_id', $milestone->id))
             ->first();
     }
 }

@@ -12,6 +12,8 @@ Route::post('/prototype/context', [PrototypeContextController::class, 'update'])
 // ---- Student dashboard ----
 // Added on zina/student-dashboard.
 Route::get('/student/dashboard', [App\Http\Controllers\StudentDashboardController::class, 'show'])->middleware('role:student')->name('student.dashboard');
+Route::post('/student/dashboard/tour', [App\Http\Controllers\StudentDashboardController::class, 'tourSeen'])->middleware(['role:student', 'throttle:20,1'])->name('student.tour.seen');
+Route::get('/student/deadlines.ics', [App\Http\Controllers\StudentDashboardController::class, 'calendar'])->middleware('role:student')->name('student.deadlines.calendar');
 
 // ---- Milestones ----
 // Added on zina/milestones.

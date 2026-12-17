@@ -63,3 +63,11 @@
     .pf-buttons, .pf-buttons .ms-button { width: 100%; }
     .pf-buttons .ms-button { flex: 1 1 0; }
 }
+
+/* Accessibility switches */
+.pf-switch { display: flex; align-items: flex-start; gap: var(--space-3); margin-top: var(--space-4); cursor: pointer; }
+.pf-switch input { width: 1.25rem; height: 1.25rem; margin-top: 2px; accent-color: var(--color-royal-blue); }
+.pf-switch strong, .pf-switch small { display: block; }
+.pf-switch strong { font-size: var(--font-ui); font-weight: var(--weight-semibold); }
+.pf-switch small { color: var(--color-muted); font-size: var(--font-caption); }
+.pf-tour { margin-top: var(--space-5); }

@@ -2,16 +2,16 @@
 
 namespace App\Services;
 
-use App\Models\CourseEnrollment;
 use App\Models\JoinRequest;
 use App\Models\LeaveRequest;
 use App\Models\Project;
 use App\Models\ProjectInvitation;
 use App\Models\Task;
 use App\Models\Team;
-use App\Models\TeamMember;
 use App\Models\TeamRequest;
 use App\Models\User;
+use App\Notifications\AcademicUpdate;
+use App\Support\Navigation;
 use App\Support\ZinaDemoData;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -92,14 +92,14 @@ final class TeamService
     {
         $this->tidy($project);
         $team = $this->projects->teamOf($project, $viewer);
-        $team?->load(['members.user', 'leaderAssignedBy']);
-        $members = $team ? $team->members : collect();
-        $leader = $members->firstWhere('is_leader', true)?->user;
+        $team?->load(['members', 'leader', 'leaderAssignedBy']);
+        $leader = $team?->leader;
+        // The leader first, then in the order people joined.
+        $members = ($team ? $team->members : collect())->sortBy(fn (User $member) => [$leader?->is($member) ? 0 : 1, (string) $member->pivot->created_at, $member->id]);
 
-        $people = $members->map(fn (TeamMember $member) => [
-            ...$this->projects->person($member->user, $viewer),
-            'id' => (string) $member->user_id,
-            'is_leader' => $member->is_leader,
+        $people = $members->map(fn (User $member) => [
+            ...$this->projects->person($member, $viewer),
+            'is_leader' => $leader !== null && $leader->is($member),
         ])->values()->all();
 
         if (! $team && ! $project->isIndependent()) {
@@ -121,7 +121,7 @@ final class TeamService
             'leader' => $leader ? $this->projects->person($leader) : null,
             'leader_assigned_by' => $team?->leaderAssignedBy?->name ?? $this->professorName($project),
             'professor' => $this->professorName($project),
-            'leave' => $leave ? ['reason' => $leave->reason, 'when' => $leave->created_at->format('M j, g:i A'), 'by' => $viewer->name] : null,
+            'leave' => $leave ? ['reason' => $leave->reason, 'when' => $leave->created_at->display('M j, g:i A'), 'by' => $viewer->name] : null,
         ];
 
         if ($project->isIndependent()) {
@@ -147,7 +147,7 @@ final class TeamService
                     'id' => (string) $request->id,
                     'person' => $this->projects->person($request->user),
                     'status' => 'Pending',
-                    'note' => 'Requested with the join code · '.$request->created_at->format('M j'),
+                    'note' => 'Requested with the join code · '.$request->created_at->display('M j'),
                     'message' => $request->message,
                 ])->all(),
             ];
@@ -163,12 +163,12 @@ final class TeamService
             ...$base,
             'kind' => 'academic',
             'phase' => $forming ? 'forming' : 'locked',
-            'clock' => $this->now()->format('l, F j'),
+            'clock' => $this->now()->display('l, F j'),
             'capacity' => $capacity,
             'minimum' => $project->team_min ?: self::DEFAULT_TEAM_MIN,
             'is_full' => count($people) >= $capacity,
             'deadline' => $deadline ?? $this->now(),
-            'deadline_label' => $deadline?->format('D, M j · g:i A') ?? 'No deadline set',
+            'deadline_label' => $deadline?->display('D, M j · g:i A') ?? 'No deadline set',
             'deadline_countdown' => match (true) {
                 $hoursLeft === null => ['label' => 'Open', 'tone' => 'info'],
                 $hoursLeft > 0 => ['label' => intdiv($hoursLeft, 24) >= 1 ? intdiv($hoursLeft, 24).' '.(intdiv($hoursLeft, 24) === 1 ? 'day' : 'days').' left' : $hoursLeft.' hours left', 'tone' => $hoursLeft <= 72 ? 'warning' : 'info'],
@@ -191,40 +191,40 @@ final class TeamService
             'id' => (string) $request->id,
             'person' => $this->projects->person($other),
             'status' => self::REQUEST_STATUSES[$request->status],
-            'sent' => $request->created_at->format('M j'),
+            'sent' => $request->created_at->display('M j'),
         ];
     }
 
     private function invitationNote(ProjectInvitation $invite): string
     {
         return match ($invite->status) {
-            'pending' => 'Sent '.$invite->created_at->format('M j').' · expires '.$invite->expires_at->format('M j'),
-            'accepted' => 'Joined '.($invite->responded_at ?? $invite->updated_at)->format('M j'),
-            'declined' => 'Declined '.($invite->responded_at ?? $invite->updated_at)->format('M j'),
-            'expired' => 'Expired '.$invite->expires_at->format('M j').' · not answered within 7 days',
-            default => 'Cancelled by the leader · '.($invite->responded_at ?? $invite->updated_at)->format('M j'),
+            'pending' => 'Sent '.$invite->created_at->display('M j').' · expires '.$invite->expires_at->display('M j'),
+            'accepted' => 'Joined '.($invite->responded_at ?? $invite->updated_at)->display('M j'),
+            'declined' => 'Declined '.($invite->responded_at ?? $invite->updated_at)->display('M j'),
+            'expired' => 'Expired '.$invite->expires_at->display('M j').' · not answered within 7 days',
+            default => 'Cancelled by the leader · '.($invite->responded_at ?? $invite->updated_at)->display('M j'),
         };
     }
 
     /**
-     * Classmates the viewer can send a request to: on the course roster, not on the viewer's team, and with no
+     * Classmates the viewer can send a request to: taking part in the project, not on the viewer's team, and with no
      * request already pending between the two (FR-35).
      *
      * @return Collection<int, User>
      */
     public function classmates(Project $project, User $viewer, ?Team $team): Collection
     {
-        if (! $project->course_id) {
+        if ($project->isIndependent()) {
             return collect();
         }
 
-        $teammates = $team ? $team->members()->pluck('user_id') : collect([$viewer->id]);
+        $teammates = $team ? $team->members()->pluck('users.id') : collect([$viewer->id]);
         $pending = $project->teamRequests()->where('status', 'pending')
             ->where(fn ($query) => $query->where('sender_id', $viewer->id)->orWhere('recipient_id', $viewer->id))
             ->get()->flatMap(fn (TeamRequest $request) => [$request->sender_id, $request->recipient_id]);
 
-        return User::whereIn('id', CourseEnrollment::where('course_id', $project->course_id)->pluck('user_id'))
-            ->whereNotIn('id', $teammates->merge($pending)->push($viewer->id)->unique())
+        return $project->students()
+            ->whereNotIn('users.id', $teammates->merge($pending)->push($viewer->id)->unique())
             ->orderBy('name')->get();
     }
 
@@ -239,7 +239,7 @@ final class TeamService
             if (! $team) {
                 return 'You’re not a member of this project.';
             }
-            $leader = $team->leader?->user;
+            $leader = $team->leader;
 
             return match ($action) {
                 'invite', 'cancel-invitation', 'approve-join', 'decline-join', 'remove-member' => $leader?->is($viewer) ? null : 'Only the project leader, '.($leader?->name ?? 'the creator').', can manage members and invitations.',
@@ -251,7 +251,7 @@ final class TeamService
         $deadline = $this->deadline($project);
 
         return match ($action) {
-            'accept', 'decline', 'withdraw', 'send' => $this->isForming($project) ? null : 'Team formation closed on '.$deadline->format('M j').'. Teams are locked, so requests can’t change. Ask '.$this->professorName($project).' if something needs fixing.',
+            'accept', 'decline', 'withdraw', 'send' => $this->isForming($project) ? null : 'Team formation closed on '.$deadline->display('M j').'. Teams are locked, so requests can’t change. Ask '.$this->professorName($project).' if something needs fixing.',
             'leave' => match (true) {
                 ! $team => 'You’re not on a team, so there’s nothing to leave.',
                 $pendingLeave => 'You already asked to leave. '.$this->professorName($project).' will reply soon.',
@@ -316,15 +316,15 @@ final class TeamService
 
             case 'invite':
                 $identifier = Str::lower(trim((string) ($input['identifier'] ?? '')));
-                $memberIds = $team?->members()->pluck('user_id') ?? collect();
-                $taken = User::whereIn('id', $memberIds)->get()->flatMap(fn (User $user) => [Str::lower($user->email), $user->username()]);
+                $members = $team?->members()->get() ?? collect();
+                $taken = $members->flatMap(fn (User $user) => [Str::lower($user->email), $user->username()]);
                 if ($taken->contains($identifier)) {
                     return ['identifier', 'That person is already a member.'];
                 }
                 if ($project->invitations()->where('status', 'pending')->whereRaw('lower(identifier) = ?', [$identifier])->exists()) {
                     return ['identifier', 'You already invited them. Their invitation is still pending.'];
                 }
-                if ($memberIds->count() + $project->invitations()->where('status', 'pending')->count() >= self::INDEPENDENT_MEMBER_LIMIT) {
+                if ($members->count() + $project->invitations()->where('status', 'pending')->count() >= self::INDEPENDENT_MEMBER_LIMIT) {
                     return ['identifier', 'The project is at its limit of '.self::INDEPENDENT_MEMBER_LIMIT.' members, counting pending invitations.'];
                 }
 
@@ -346,12 +346,12 @@ final class TeamService
                 return null;
 
             case 'remove-member':
-                $member = $team?->members()->where('user_id', (int) $item)->first();
+                $member = $team?->members()->where('users.id', (int) $item)->first();
                 if (! $member) {
                     return ['member', 'That person isn’t a member.'];
                 }
 
-                return $member->is_leader ? ['member', 'Transfer leadership before the leader leaves the project.'] : null;
+                return $team->leader_id === $member->id ? ['member', 'Transfer leadership before the leader leaves the project.'] : null;
         }
 
         return null;
@@ -373,6 +373,7 @@ final class TeamService
                     $recipient = User::findOrFail((int) $input['student']);
                     $request = $project->teamRequests()->create(['sender_id' => $viewer->id, 'recipient_id' => $recipient->id]);
                     $this->activity->record($viewer, 'team.request_sent', $project, $request, ['text' => 'sent a team request to '.$recipient->name]);
+                    $this->notify($recipient, $viewer->name.' wants to team up on '.$project->title.'.', $project);
 
                     return 'Request sent to '.$recipient->name.'.';
 
@@ -381,12 +382,14 @@ final class TeamService
                     $joined = $this->placeTogether($project, $viewer, $request->sender, $team);
                     $request->update(['status' => 'accepted', 'responded_at' => $now]);
                     $this->activity->record($viewer, 'team.request_accepted', $project, $joined, ['text' => 'accepted '.$request->sender->name.' into '.$joined->name, 'team' => $joined->name]);
+                    $this->notify($request->sender, $viewer->name.' accepted your request. You’re both on '.$joined->name.' for '.$project->title.'.', $project);
 
                     return $request->sender->name.' joined '.$joined->name.'.';
 
                 case 'decline':
                     $request = $project->teamRequests()->with('sender')->findOrFail((int) $item);
                     $request->update(['status' => 'declined', 'responded_at' => $now]);
+                    $this->notify($request->sender, $viewer->name.' declined your team request on '.$project->title.'.', $project);
 
                     return $request->sender->name.'’s request was declined.';
 
@@ -399,6 +402,7 @@ final class TeamService
                 case 'leave':
                     $leave = LeaveRequest::create(['team_id' => $team->id, 'user_id' => $viewer->id, 'reason' => $input['reason']]);
                     $this->activity->record($viewer, 'team.leave_requested', $project, $leave, ['text' => 'asked to leave '.$team->name, 'team' => $team->name, 'reason' => $input['reason']]);
+                    $this->notify($project->professor, $viewer->name.' asked to leave '.$team->name.' on '.$project->title.'.', $project, Navigation::href('professor.teams.index'));
 
                     return 'Leave request sent to '.$this->professorName($project).'. You stay on '.$team->name.' until they approve it.';
 
@@ -421,6 +425,7 @@ final class TeamService
                     ]);
                     $invitation->forceFill(['created_at' => $now])->save();
                     $this->activity->record($viewer, 'project.invited', $project, $invitation, ['text' => 'invited '.$identifier]);
+                    $this->notify($invitee, $viewer->name.' invited you to join '.$project->title.'. The invitation expires in '.ProjectInvitation::LIFETIME_DAYS.' days.', $project, route('projects.join', $project->fresh()->join_code));
 
                     return 'Invitation sent to '.$identifier.'. It expires in '.ProjectInvitation::LIFETIME_DAYS.' days.';
 
@@ -439,17 +444,19 @@ final class TeamService
                         $this->addMember($team, $request->user);
                         $this->activity->record($viewer, 'project.join_approved', $project, $request, ['text' => 'approved '.$request->user->name.'’s join request']);
                     }
+                    $this->notify($request->user, $approved ? $viewer->name.' approved your request. You joined '.$project->title.'.' : $viewer->name.' declined your request to join '.$project->title.'.', $project, $approved ? null : route('student.dashboard'));
 
                     return $request->user->name.($approved ? ' joined the project.' : '’s request was declined.');
 
                 case 'remove-member':
-                    $member = $team->members()->with('user')->where('user_id', (int) $item)->firstOrFail();
-                    $member->update(['status' => 'removed', 'left_at' => $now]);
+                    $member = $team->members()->where('users.id', (int) $item)->firstOrFail();
+                    $team->members()->detach($member->id);
                     // FR-43: open tasks go back to the leader to reassign; finished work stays credited.
-                    Task::where('project_id', $project->id)->where('assignee_id', $member->user_id)->where('status', '!=', 'done')->update(['assignee_id' => null]);
-                    $this->activity->record($viewer, 'project.member_removed', $project, $member, ['text' => 'removed '.$member->user->name.' from the project']);
+                    Task::where('team_id', $team->id)->where('assignee_id', $member->id)->where('status', '!=', 'done')->update(['assignee_id' => null]);
+                    $this->activity->record($viewer, 'project.member_removed', $project, $member, ['text' => 'removed '.$member->name.' from the project']);
+                    $this->notify($member, $viewer->name.' removed you from '.$project->title.'. Your finished work stays credited.', $project, route('student.dashboard'));
 
-                    return $member->user->name.' was removed. Their finished work stays credited.';
+                    return $member->name.' was removed. Their finished work stays credited.';
             }
 
             return '';
@@ -470,20 +477,24 @@ final class TeamService
         }
 
         foreach ([$recipient, $sender] as $student) {
-            if (! $team->members()->where('user_id', $student->id)->exists()) {
-                $this->addMember($team, $student);
-            }
+            $this->addMember($team, $student);
         }
 
         return $team;
     }
 
+    /**
+     * Tell someone about a team change on the channels they chose for team requests (FR-75). Sent once the change
+     * is committed.
+     */
+    private function notify(?User $person, string $message, Project $project, ?string $url = null): void
+    {
+        $person?->notify(new AcademicUpdate($message, $url ?? route('student.team.show', $project->id), 'team_requests'));
+    }
+
     private function addMember(Team $team, User $user): void
     {
-        TeamMember::updateOrCreate(
-            ['team_id' => $team->id, 'user_id' => $user->id],
-            ['status' => 'active', 'is_leader' => false, 'joined_at' => $this->now(), 'left_at' => null],
-        );
+        $team->members()->syncWithoutDetaching([$user->id]);
     }
 
     /**
@@ -500,7 +511,7 @@ final class TeamService
 
         $this->tidy($project);
         $team = $this->projects->independentTeam($project);
-        $leader = $team->leader?->user;
+        $leader = $team->leader;
         $invitation = $project->invitations()->where('status', 'pending')->where(fn ($query) => $query
             ->where('invitee_id', $viewer->id)
             ->orWhereRaw('lower(identifier) in (?, ?)', [Str::lower($viewer->email), $viewer->username()]))->latest('id')->first();
@@ -512,7 +523,7 @@ final class TeamService
             'leader' => $leader?->name,
             'member_count' => $team->members()->count(),
             'capacity' => self::INDEPENDENT_MEMBER_LIMIT,
-            'is_member' => $team->members()->where('user_id', $viewer->id)->exists(),
+            'is_member' => $team->members()->where('users.id', $viewer->id)->exists(),
             'pending_request' => $project->joinRequests()->where('user_id', $viewer->id)->where('status', 'pending')->exists(),
             'invitation' => $invitation,
             'team' => $team,
@@ -527,6 +538,7 @@ final class TeamService
         $request = $project->joinRequests()->create(['user_id' => $viewer->id, 'message' => $message]);
         $request->forceFill(['created_at' => $this->now()])->save();
         $this->activity->record($viewer, 'project.join_requested', $project, $request, ['text' => 'asked to join']);
+        $this->notify($this->projects->independentTeam($project)->leader, $viewer->name.' asked to join '.$project->title.'.', $project);
 
         return $request;
     }
@@ -540,6 +552,8 @@ final class TeamService
             $project = $invitation->project;
             $team = $this->projects->independentTeam($project);
             $invitation->update(['status' => $accept ? 'accepted' : 'declined', 'invitee_id' => $viewer->id, 'responded_at' => $this->now()]);
+
+            $this->notify($team->leader, $viewer->name.($accept ? ' joined ' : ' declined your invitation to ').$project->title.'.', $project);
 
             if (! $accept) {
                 return 'You declined the invitation to '.$project->title.'.';

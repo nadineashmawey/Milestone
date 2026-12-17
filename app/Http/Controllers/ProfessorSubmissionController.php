@@ -2,20 +2,47 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\View\View;
+use App\Http\Requests\ReviewSubmissionRequest;
+use App\Models\Project;
+use App\Models\Submission;
+use App\Services\ReviewService;
+use App\Support\AcademicAccess;
+use Illuminate\Http\Request;
 
 class ProfessorSubmissionController extends Controller
 {
-    public function index(): View
+    public function index(Request $request)
     {
-        // Prototype data. Replace with authorized course submissions during backend integration.
-        $submissions = [
-            ['id' => 'team-3', 'team' => 'Team 3', 'milestone' => 'M2 · Design Document', 'document' => 'System Design Document', 'status' => 'Submitted', 'tone' => 'info', 'extended' => true, 'updated' => 'Submitted 42 min ago', 'versions' => [1, 2, 3], 'scores' => [8, 9, 15, 8], 'feedback' => 'Your architecture is well considered. Before approval, add cardinality labels to the ERD and assign an owner to each testing phase.', 'taFeedback' => 'Strong architecture. Add cardinality labels to the ERD and identify testing owners.', 'members' => [['Hana', 8, 5, 14, 82], ['Youssef', 6, 3, 9, 61], ['Layla', 4, 6, 5, 48]], 'activity' => [['10:42 AM', 'Hana submitted version 3'], ['9:18 AM', 'Layla replaced the presentation'], ['Yesterday', 'Youssef linked commit 8d2f4a1']]],
-            ['id' => 'team-1', 'team' => 'Team 1', 'milestone' => 'M2 · Design Document', 'document' => 'System Design Document', 'status' => 'TA reviewed', 'tone' => 'review', 'extended' => false, 'updated' => 'Updated yesterday', 'versions' => [1, 2], 'scores' => [7, 12, 12, 7], 'feedback' => '', 'taFeedback' => 'Clear design rationale. Add evidence for the performance requirements.', 'members' => [['Aya', 7, 4, 10, 70], ['Malek', 6, 3, 8, 60], ['Nour', 5, 4, 7, 55]], 'activity' => [['Yesterday', 'Aya submitted version 2'], ['Yesterday', 'Sara Ahmed reviewed the submission']]],
-            ['id' => 'team-2', 'team' => 'Team 2', 'milestone' => 'M1 · Proposal', 'document' => 'Project Proposal', 'status' => 'Late', 'tone' => 'danger', 'extended' => false, 'updated' => 'Late · Oct 10', 'versions' => [1], 'scores' => [0, 0, 0, 0], 'feedback' => '', 'taFeedback' => null, 'members' => [['Omar', 3, 2, 4, 40], ['Salma', 4, 2, 6, 50]], 'activity' => [['Oct 10', 'Omar submitted version 1 after the deadline']]],
-        ];
+        $filters = $request->validate([
+            'status' => ['nullable', 'in:Submitted,TA reviewed,Needs resubmission,Approved,Graded'],
+            'team' => ['nullable', 'integer'], 'milestone' => ['nullable', 'integer'],
+        ]);
+        $projects = Project::ownedBy($request->user())->where('type', 'academic')->with(['teams', 'milestones'])->get();
+        $query = Submission::whereHas('team.project', fn ($q) => $q->ownedBy($request->user()))
+            ->with(['team.project', 'milestone']);
+        foreach (['status' => 'status', 'team' => 'team_id', 'milestone' => 'milestone_id'] as $filter => $column) {
+            $query->when($filters[$filter] ?? null, fn ($q, $value) => $q->where($column, $value));
+        }
+        $query->orderByRaw('(SELECT due_at FROM milestones WHERE milestones.id = submissions.milestone_id) ASC');
 
-        return view('submissions.index', compact('submissions'));
+        return view('submissions.index', ['submissions' => $query->paginate(25)->withQueryString(), 'projects' => $projects]);
+    }
+
+    public function show(Request $request, Submission $submission)
+    {
+        abort_unless(AcademicAccess::owns($request->user(), $submission->team->project), 403);
+        $submission->load(['team.members', 'team.project.criteria', 'milestone',
+            'versions' => fn ($q) => $q->latest('number')->with(['attachments' => fn ($q) => $q->select('id', 'submission_version_id', 'name', 'size')]),
+            'reviews.reviewer']);
+
+        return view('submissions.show', compact('submission'));
+    }
+
+    public function review(ReviewSubmissionRequest $request, Submission $submission, ReviewService $service)
+    {
+        abort_unless(AcademicAccess::owns($request->user(), $submission->team->project), 403);
+        $service->save($request->user(), $submission, $request->validated());
+
+        return back()->with('success', 'Review saved.');
     }
 }
-

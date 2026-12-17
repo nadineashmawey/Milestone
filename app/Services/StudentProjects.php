@@ -2,12 +2,14 @@
 
 namespace App\Services;
 
+use App\Models\Milestone;
 use App\Models\Project;
 use App\Models\Team;
-use App\Models\TeamMember;
+use App\Models\TeamDeadline;
 use App\Models\User;
 use App\Support\CurrentUser;
 use App\Support\ZinaDemoData;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 
 /**
@@ -51,10 +53,20 @@ final class StudentProjects
         if ($project->isIndependent()) {
             $team = $this->independentTeam($project);
 
-            return $team->members()->where('user_id', $student->id)->exists() ? $team : null;
+            return $team->members()->where('users.id', $student->id)->exists() ? $team : null;
         }
 
-        return $project->teams()->whereHas('members', fn ($member) => $member->where('user_id', $student->id))->first();
+        return $project->teams()->whereHas('members', fn ($member) => $member->where('users.id', $student->id))->first();
+    }
+
+    /**
+     * When a milestone is due for a team: the professor's extension if there is one, or the project's deadline (FR-70).
+     */
+    public function due(Milestone $milestone, ?Team $team): ?CarbonImmutable
+    {
+        $extended = $team ? TeamDeadline::where('team_id', $team->id)->where('milestone_id', $milestone->id)->first() : null;
+
+        return ($extended?->due_at ?? $milestone->due_at)?->toImmutable();
     }
 
     /**
@@ -65,10 +77,8 @@ final class StudentProjects
         $team = $project->teams()->oldest('id')->first() ?? $project->teams()->create(['name' => 'Project team']);
 
         if ($project->owner_id && ! $team->members()->exists()) {
-            TeamMember::firstOrCreate(
-                ['team_id' => $team->id, 'user_id' => $project->owner_id],
-                ['is_leader' => true, 'status' => 'active', 'joined_at' => $project->created_at ?? $this->demo->now()],
-            );
+            $team->members()->syncWithoutDetaching([$project->owner_id]);
+            $team->update(['leader_id' => $project->owner_id]);
         }
 
         if ($project->join_code === null) {
@@ -100,9 +110,9 @@ final class StudentProjects
     public function progress(Project $project, ?Team $team): int
     {
         if ($project->isIndependent()) {
-            $tasks = $project->tasks()->selectRaw("count(*) as total, sum(case when status = 'done' then 1 else 0 end) as done")->first();
+            $tasks = $project->tasks()->count();
 
-            return $tasks && $tasks->total ? (int) round($tasks->done / $tasks->total * 100) : 0;
+            return $tasks ? (int) round($project->tasks()->where('tasks.status', 'done')->count() / $tasks * 100) : 0;
         }
 
         $milestones = $project->milestones;
@@ -111,7 +121,7 @@ final class StudentProjects
             return 0;
         }
 
-        $finished = $team->submissions()->whereIn('status', ['approved', 'graded'])->pluck('milestone_id');
+        $finished = $team->submissions()->whereIn('status', ['Approved', 'Graded'])->pluck('milestone_id');
 
         return (int) round($milestones->whereIn('id', $finished)->sum('weight') / $total * 100);
     }

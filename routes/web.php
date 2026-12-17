@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AcademicReportController;
 use App\Http\Controllers\AdminImportController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Professor\ProjectController as ProfessorProjectController;
@@ -9,6 +10,7 @@ use App\Http\Controllers\ProfessorRiskRadarController;
 use App\Http\Controllers\ProfessorSubmissionController;
 use App\Http\Controllers\ProfessorTeamController;
 use App\Http\Controllers\ProjectController;
+use App\Http\Middleware\EnsureAcademicAccountIsActive;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -52,7 +54,10 @@ Route::redirect('/my-projects', '/student/projects');
 Route::redirect('/student-tasks', '/student/tasks');
 
 // ---- Professor ----
-Route::prefix('professor')->name('professor.')->middleware('role:professor')->group(function () {
+Route::prefix('professor')->name('professor.')->middleware(['auth', EnsureAcademicAccountIsActive::class, 'role:professor'])->group(function () {
+    Route::get('/reports/{report}.csv', [AcademicReportController::class, 'export'])->name('reports.export');
+    Route::get('/calendar-data', [AcademicReportController::class, 'calendar'])->name('calendar.data');
+    Route::get('/courses/{course}/export', [ProfessorCourseController::class, 'export'])->name('courses.export');
     Route::get('/courses', [ProfessorCourseController::class, 'index'])->name('courses.index');
 
     Route::prefix('projects')->name('projects.')->controller(ProfessorProjectController::class)->group(function () {
@@ -64,6 +69,10 @@ Route::prefix('professor')->name('professor.')->middleware('role:professor')->gr
         Route::put('/{project}', 'update')->whereNumber('project')->middleware('throttle:20,1')->name('update');
     });
 
+    Route::get('/submissions/{submission}', [ProfessorSubmissionController::class, 'show'])->name('submissions.show');
+    Route::post('/submissions/{submission}/review', [ProfessorSubmissionController::class, 'review'])->name('submissions.review');
+    Route::post('/risk-radar/{project}/refresh', [ProfessorRiskRadarController::class, 'refresh'])->middleware('throttle:6,1')->name('risk-radar.refresh');
+    Route::post('/extensions', [ProfessorExtensionController::class, 'store'])->name('extensions.store');
     Route::get('/submissions', [ProfessorSubmissionController::class, 'index'])->name('submissions.index');
     Route::get('/risk-radar', [ProfessorRiskRadarController::class, 'index'])->name('risk-radar.index');
     Route::get('/extensions', [ProfessorExtensionController::class, 'index'])->name('extensions.index');
@@ -145,3 +154,5 @@ require __DIR__.'/home.php'; // Home page and Help center. Loaded last, so its "
 require __DIR__.'/zina.php'; // Zina's signed-in prototype pages: dashboards, milestones, team and profile.
 
 Route::view('/notifications', 'shared.notifications')->name('notifications');
+
+require __DIR__.'/academic.php';

@@ -142,4 +142,31 @@ class StudentDashboardTest extends TestCase
             ->assertSeeInOrder(['Completed', 'Campus Navigation App'])
             ->assertDontSee('Karim Saleh asked to join');
     }
+
+    public function test_the_next_step_is_the_first_thing_waiting_on_the_student(): void
+    {
+        $this->actingAs(\App\Models\User::where('email', 'student@demo.milestone.test')->first())->get('/student/dashboard')
+            ->assertSeeInOrder(['Your next step', 'M2 Design Document needs a resubmission', 'Good morning, Aya']);
+    }
+
+    public function test_the_tour_opens_on_the_first_visit_only(): void
+    {
+        $student = \App\Models\User::where('email', 'student@demo.milestone.test')->first();
+
+        $this->actingAs($student)->get('/student/dashboard')->assertSee('data-as-tour', false)->assertSee('Welcome to Milestone, Aya');
+        $this->post('/student/dashboard/tour')->assertRedirect('/student/dashboard');
+        $this->get('/student/dashboard')->assertDontSee('data-as-tour', false);
+        $this->get('/student/dashboard?tour=1')->assertSee('data-as-tour', false);
+    }
+
+    public function test_deadlines_download_as_a_calendar_file(): void
+    {
+        $response = $this->actingAs(\App\Models\User::where('email', 'student@demo.milestone.test')->first())->get('/student/deadlines.ics')
+            ->assertOk()->assertHeader('Content-Type', 'text/calendar; charset=utf-8')->assertDownload('milestone-deadlines.ics');
+
+        $this->assertStringStartsWith("BEGIN:VCALENDAR\r\n", $response->getContent());
+        $this->assertStringContainsString('SUMMARY:M2 · Design Document due', $response->getContent());
+        $this->assertStringContainsString('DTSTART:'.\Carbon\CarbonImmutable::parse('2026-10-18 17:00')->utc()->format('Ymd\THis\Z'), $response->getContent());
+        $this->assertStringNotContainsString('M1 ·', $response->getContent());
+    }
 }

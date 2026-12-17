@@ -47,7 +47,6 @@ class StudentTeamController extends Controller
     {
         $message = $this->teams->apply($request->project, $request->student, $request->action(), $item, $request->validated());
 
-        // TODO(Raghad): notify the people involved (team, professor) once notifications are stored.
         return redirect()->route('student.team.show', $project)->with('team_status', $message);
     }
 

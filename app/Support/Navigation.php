@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Submission;
 use Illuminate\Support\Facades\Route;
 
 /**
@@ -46,7 +47,7 @@ final class Navigation
     {
         return array_map(function (array $item) {
             $available = Route::has($item['route']);
-            $badge = isset($item['badge']) ? config('navigation.badges.'.$item['badge']) : null;
+            $badge = isset($item['badge']) ? self::badge($item['badge']) : null;
 
             return [
                 'label' => $item['label'],
@@ -57,6 +58,27 @@ final class Navigation
                 'badge' => $badge,
             ];
         }, config('navigation.roles.'.$role, []));
+    }
+
+    /**
+     * A badge's count. A signed-in professor sees how many submissions really wait for them; the other badges, and
+     * the demo roles with nobody signed in, still use the sample numbers in config/navigation.php.
+     *
+     * @return array{count: int, label: string}|null
+     */
+    private static function badge(string $key): ?array
+    {
+        $badge = config('navigation.badges.'.$key);
+        $user = auth()->user();
+
+        if ($badge && $key === 'submissions' && $user && self::normalise((string) $user->role) === 'professor') {
+            $count = Submission::whereIn('status', Submission::WAITING)
+                ->whereHas('team.project', fn ($project) => $project->ownedBy($user)->where('status', 'active'))->count();
+
+            return $count ? ['count' => $count, 'label' => $badge['label']] : null;
+        }
+
+        return $badge;
     }
 
     /**

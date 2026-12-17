@@ -7,6 +7,7 @@ export default defineConfig({
         laravel({
             input: [
                 'resources/css/app.css',
+                'resources/css/academic-workflows.css',
                 'resources/css/student-projects.css',
                 'resources/css/student-tasks.css',
                 'resources/css/academic-admin.css',

@@ -168,3 +168,9 @@
     --shadow-lg: 0 30px 60px -20px rgb(0 0 0 / 55%);
     --focus-ring: 0 0 0 4px rgb(159 180 255 / 30%);
 }
+
+/* High contrast, chosen on the Profile page: stronger borders and text, in light and dark mode. */
+:root[data-contrast='high'] {
+    --color-border: var(--color-ink-2);
+    --color-muted: var(--color-ink);
+}

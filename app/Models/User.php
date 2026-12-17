@@ -7,7 +7,6 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
@@ -16,6 +15,8 @@ use Illuminate\Support\Str;
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
+    protected $attributes = ['status' => 'active'];
+
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
@@ -31,16 +32,6 @@ class User extends Authenticatable
             'password' => 'hashed',
             'preferences' => 'array',
         ];
-    }
-
-    /**
-     * The user's team memberships, current and past.
-     *
-     * @return HasMany<TeamMember, $this>
-     */
-    public function memberships(): HasMany
-    {
-        return $this->hasMany(TeamMember::class);
     }
 
     /**

@@ -69,19 +69,16 @@ class ProjectSeeder extends Seeder
                 'published_at' => '2026-09-01 09:00:00',
             ]);
 
-            $project->milestones()->delete();
             foreach ($data['milestones'] as $position => [$name, $due, $types, $weight]) {
-                $project->milestones()->create(['name' => $name, 'due_at' => $due.' 17:00:00', 'deliverable_types' => $types, 'weight' => $weight, 'points' => (int) round(50 * $weight / 100), 'position' => $position]);
+                $project->milestones()->updateOrCreate(['position' => $position], ['name' => $name, 'due_at' => $due.' 17:00:00', 'deliverable_types' => $types, 'weight' => $weight, 'points' => (int) round(50 * $weight / 100), 'position' => $position]);
             }
 
-            $project->criteria()->delete();
             foreach ([['Research and rationale', 10], ['Technical quality', 20], ['Collaboration', 10], ['Presentation', 10]] as $position => [$name, $points]) {
-                $project->criteria()->create(['name' => $name, 'max_points' => $points, 'position' => $position]);
+                $project->criteria()->updateOrCreate(['position' => $position], ['name' => $name, 'max_points' => $points, 'position' => $position]);
             }
 
-            $project->teams()->delete();
             foreach (range(1, $data['teams']) as $number) {
-                $project->teams()->create(['name' => 'Team '.$number]);
+                $project->teams()->firstOrCreate(['name' => 'Team '.$number]);
             }
         }
     }

@@ -29,7 +29,7 @@ if (wizard) {
             course: value('course'), project: value('title') || 'Untitled project',
             milestones: `${milestones.length} · ${dates.length ? `${dateLabel(dates[0])} to ${dateLabel(dates.at(-1))}` : 'No deadlines'}`,
             teams: `${value('team_min')}–${value('team_max')} students · ${value('leftover')}`,
-            ta: `Sara Ahmed · ${value('permission')}`, grading: `${value('grade')} points · ${rows('[data-criteria]').length ? 'Optional rubric' : 'No rubric'}`,
+            ta: `${form.querySelectorAll('[name="tas[]"]:checked').length} assigned TAs · ${value('permission')}`, grading: `${value('grade')} points · ${rows('[data-criteria]').length ? 'Optional rubric' : 'No rubric'}`,
         };
         Object.entries(summary).forEach(([key, text]) => { wizard.querySelector(`[data-summary=${key}]`).textContent = text; });
         const badge = wizard.querySelector('[data-weight]');
@@ -123,17 +123,8 @@ if (wizard) {
         const file = event.target.files[0];
         if (!file) return;
         if (!file.name.toLowerCase().endsWith('.pdf')) { event.target.value = ''; status('Please choose a PDF file.'); return; }
-        wizard.querySelector('[data-brief-label]').textContent = `${file.name} selected · analysis will be available when the backend is connected`;
-        status('PDF selected locally. No content has been uploaded or analyzed.');
-    });
-    wizard.querySelector('[data-roster]').addEventListener('change', event => {
-        const file = event.target.files[0];
-        if (!file) return;
-        if (!file.name.toLowerCase().endsWith('.csv')) { event.target.value = ''; status('Please choose a CSV file.'); return; }
-        wizard.querySelector('[data-roster-name]').textContent = file.name;
-        wizard.querySelector('[data-roster-label]').textContent = 'Selected locally · roster matching requires backend integration';
-        wizard.querySelectorAll('[data-readiness]')[4].lastElementChild.textContent = 'Roster selected · 1 TA';
-        status('CSV selected. Student matching and invitations are not connected yet.');
+        wizard.querySelector('[data-brief-label]').textContent = `${file.name} selected · will be saved with this project`;
+        status('PDF selected. It will be stored securely when you save the project.');
     });
     const dialog = wizard.querySelector('dialog');
     wizard.querySelector('[data-publish]').addEventListener('click', () => {

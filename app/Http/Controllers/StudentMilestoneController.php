@@ -90,7 +90,6 @@ class StudentMilestoneController extends Controller
             return redirect()->to($back.'#submit')->with('submission_missing', true);
         }
 
-        // TODO(Raghad): notify the professor and the project's TAs (FR-63) once notifications are stored.
         return redirect()->to($back.'#receipt')->with('submission_receipt', $version);
     }
 
@@ -111,9 +110,9 @@ class StudentMilestoneController extends Controller
 
         $stored = $this->submissions->file($team, $target, (int) $file);
         abort_if($stored === null, 404);
-        $content = (string) $stored->newQuery()->whereKey($stored->id)->value('content');
+        $content = (string) $stored->content;
 
-        return response()->streamDownload(fn () => print ($content), $stored->original_name, [
+        return response()->streamDownload(fn () => print ($content), $stored->name, [
             'Content-Type' => 'application/octet-stream',
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'private, no-store',

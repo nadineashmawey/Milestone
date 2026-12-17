@@ -6,7 +6,8 @@ use App\Models\AuditLog;
 use App\Models\Milestone;
 use App\Models\Project;
 use App\Models\Submission;
-use App\Models\SubmissionFile;
+use App\Models\SubmissionDraft;
+use App\Models\SubmissionDraftFile;
 use App\Models\User;
 use App\Support\ZinaDemoData;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -75,7 +76,7 @@ class StudentMilestonesTest extends TestCase
             ->assertOk()
             ->assertSeeInOrder(['M1 · Proposal', 'M2 · Design Document', 'M3 · Final Demo'])
             ->assertSee('Graded · locked')
-            ->assertSee('<strong>41</strong> / 50', false)
+            ->assertSee('<strong>8.2</strong> / 10', false)
             ->assertSee('Research and rationale')
             ->assertSee('Released by Professor Lee on Oct 2')
             ->assertSee('Opens after Professor Lee grades M2.')
@@ -196,11 +197,10 @@ class StudentMilestonesTest extends TestCase
     {
         $this->asLeader()->post(self::DRAFT, $this->validDraft())->assertRedirect(self::PAGE.'#confirm');
 
-        $draft = $this->m2Submission()->draft()->with('files')->first();
-        $this->assertNotNull($draft);
-        $this->assertNull($draft->number);
-        $this->assertSame(['design-v2.pdf', 'design-v2.pptx'], $draft->files->pluck('original_name')->all());
-        $this->assertSame('%PDF-1.7 design document, version 2', SubmissionFile::where('original_name', 'design-v2.pdf')->value('content'));
+        $draft = SubmissionDraft::with('files')->sole();
+        $this->assertSame(1, $this->m2Submission()->versions()->count());
+        $this->assertSame(['design-v2.pdf', 'design-v2.pptx'], $draft->files->pluck('name')->all());
+        $this->assertSame('%PDF-1.7 design document, version 2', SubmissionDraftFile::where('name', 'design-v2.pdf')->value('content'));
 
         $this->get(self::PAGE)
             ->assertOk()
@@ -213,11 +213,11 @@ class StudentMilestonesTest extends TestCase
     {
         $this->asLeader()->post(self::DRAFT, $this->validDraft());
         $this->post(self::DRAFT, $this->validDraft(['document' => UploadedFile::fake()->createWithContent('design-v2b.pdf', 'again')]));
-        $this->assertSame(1, $this->m2Submission()->draft()->count());
+        $this->assertSame(1, SubmissionDraft::count());
 
         $this->post(self::PAGE.'/m2/draft/discard')->assertRedirect(self::PAGE.'#submit');
-        $this->assertSame(0, $this->m2Submission()->draft()->count());
-        $this->assertSame(0, SubmissionFile::where('original_name', 'like', 'design-v2%')->count());
+        $this->assertSame(0, SubmissionDraft::count());
+        $this->assertSame(0, SubmissionDraftFile::where('name', 'like', 'design-v2%')->count());
     }
 
     public function test_a_failed_upload_keeps_the_draft_and_offers_a_retry(): void
@@ -237,7 +237,7 @@ class StudentMilestonesTest extends TestCase
     public function test_a_stored_file_that_does_not_match_its_upload_is_never_reported_as_received(): void
     {
         $this->asLeader()->post(self::DRAFT, $this->validDraft());
-        SubmissionFile::where('original_name', 'design-v2.pdf')->update(['content' => 'corrupted']);
+        SubmissionDraftFile::where('name', 'design-v2.pdf')->update(['content' => 'corrupted']);
 
         $this->post(self::SUBMIT)->assertRedirect(self::PAGE.'#confirm')->assertSessionHas('submission_failed');
         $this->assertSame(1, $this->m2Submission()->versions()->count());
@@ -250,9 +250,10 @@ class StudentMilestonesTest extends TestCase
         $this->post(self::SUBMIT)->assertRedirect(self::PAGE.'#receipt');
 
         $submission = $this->m2Submission();
-        $this->assertSame('submitted', $submission->status);
-        $this->assertSame([2, 1], $submission->versions()->pluck('number')->all());
-        $this->assertNull($submission->draft()->first());
+        $this->assertSame('Submitted', $submission->status);
+        $this->assertSame([2, 1], $submission->versions()->latest('number')->pluck('number')->all());
+        $this->assertSame(0, SubmissionDraft::count());
+        $this->assertSame(['design-v2.pdf', 'design-v2.pptx'], $submission->versions()->latest('number')->first()->attachments()->orderBy('id')->pluck('name')->all());
         $this->assertTrue(AuditLog::where('action', 'submission.submitted')->exists());
 
         $this->get(self::PAGE)
@@ -286,7 +287,7 @@ class StudentMilestonesTest extends TestCase
 
     public function test_team_members_can_download_submitted_files_and_nobody_else_can(): void
     {
-        $file = SubmissionFile::where('original_name', 'team1-design-v1.pdf')->firstOrFail();
+        $file = \App\Models\Attachment::where('name', 'team1-design-v1.pdf')->firstOrFail();
         $url = self::PAGE.'/m2/files/'.$file->id;
 
         $this->asMember()->get($url)
@@ -321,5 +322,52 @@ class StudentMilestonesTest extends TestCase
     {
         $this->asLeader()->post(self::PAGE.'/m9/draft', $this->validDraft())->assertNotFound();
         $this->assertInstanceOf(Milestone::class, $this->capstone()->milestones[2]);
+    }
+
+    private function extendM2(string $until, string $projectDeadline = '2026-10-12 17:00:00'): void
+    {
+        $milestone = $this->capstone()->milestones[1];
+        $milestone->update(['due_at' => $projectDeadline]);
+        \App\Models\TeamDeadline::create(['team_id' => $this->m2Submission()->team_id, 'milestone_id' => $milestone->id, 'due_at' => $until]);
+    }
+
+    public function test_a_team_extension_keeps_submissions_open_after_the_original_deadline(): void
+    {
+        $this->extendM2('2026-10-20 17:00:00');
+
+        $this->asLeader()->get(self::PAGE)->assertSee('Tue, Oct 20 · 5:00 PM (extended from Oct 12)')->assertDontSee('submissions are closed');
+        $this->post(self::DRAFT, $this->validDraft())->assertSessionHasNoErrors();
+        $this->post(self::SUBMIT)->assertRedirect(self::PAGE.'#receipt');
+        $this->get(self::PAGE)->assertSee('Version 2 received');
+
+        $this->get('/student/dashboard')->assertSee('Tue, Oct 20 · 5:00 PM');
+        $this->as('laila.fawzy@university.edu')->post(self::DRAFT, $this->validDraft())->assertForbidden();
+    }
+
+    public function test_a_submission_notifies_the_professor_the_ta_and_the_team(): void
+    {
+        $this->asLeader()->post(self::DRAFT, $this->validDraft());
+        $this->post(self::SUBMIT);
+
+        foreach (['professor@demo.milestone.test', 'ta@demo.milestone.test', 'malek.mansour@university.edu'] as $email) {
+            $this->assertSame('Team 1 submitted M2 Design Document (version 2).', User::where('email', $email)->first()->notifications()->first()?->data['message']);
+        }
+        $this->assertSame(0, User::where('email', 'laila.fawzy@university.edu')->first()->notifications()->count());
+    }
+
+    public function test_a_review_on_the_professors_page_shows_here(): void
+    {
+        $submission = $this->m2Submission();
+        $review = $submission->reviews()->make(['submission_version_id' => $submission->versions()->value('id'), 'reviewer_id' => User::where('email', 'professor@demo.milestone.test')->value('id'), 'action' => 'draft', 'feedback' => 'Not sent yet', 'scores' => [], 'adjustments' => []]);
+        $review->save();
+        $this->asLeader()->get(self::PAGE)->assertDontSee('Not sent yet');
+
+        $leader = $submission->team->leader_id;
+        $submission->reviews()->create(['submission_version_id' => $submission->versions()->value('id'), 'reviewer_id' => $review->reviewer_id, 'action' => 'finalize', 'feedback' => 'Well done', 'grade' => 13,
+            'scores' => [], 'adjustments' => [$leader => ['amount' => 1, 'reason' => 'Led the redesign.']]]);
+        $submission->update(['status' => 'Graded', 'grade' => 13, 'finalized_at' => now()]);
+
+        $this->asLeader()->get(self::PAGE)->assertSee('Well done')->assertSee('<strong>13</strong> / '.round(50 * $this->capstone()->milestones[1]->weight / 100, 1), false)->assertSee('Led the redesign.');
+        $this->asMember()->get(self::PAGE)->assertSee('Well done')->assertDontSee('Led the redesign.');
     }
 }

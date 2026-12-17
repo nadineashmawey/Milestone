@@ -58,7 +58,7 @@ class ProfessorDashboardTest extends TestCase
     public function test_it_shows_the_four_summary_figures(): void
     {
         $this->asProfessor()->get('/professor/dashboard')
-            ->assertSeeInOrder(['Active projects', '3', 'Teams', '19', '2 students unassigned', 'Waiting for review', '2', 'At-risk projects', '0']);
+            ->assertSeeInOrder(['Active projects', '3', 'Teams', '19', '2 students unassigned', 'Waiting for review', '2', 'At-risk teams', '0']);
     }
 
     public function test_needs_attention_is_prioritised_and_names_the_page_owner_until_it_exists(): void
@@ -70,7 +70,7 @@ class ProfessorDashboardTest extends TestCase
             ->assertSee('Team 4 has 1 member, below the minimum of 2');
 
         // Each item links to its owner's page once that route exists, and says whose page it is until then.
-        foreach (['professor.submissions.index' => 'Submissions is Nadine’s page', 'professor.teams.index' => 'Professor Teams is Jana’s page'] as $route => $note) {
+        foreach (['professor.teams.index' => 'Professor Teams is Jana’s page'] as $route => $note) {
             \Illuminate\Support\Facades\Route::has($route)
                 ? $response->assertSee('href="'.route($route).'"', false)->assertDontSee($note)
                 : $response->assertSee($note.', coming soon');
@@ -135,5 +135,34 @@ class ProfessorDashboardTest extends TestCase
             ->assertSee('Professor navigation')
             ->assertSee('Risk Radar')
             ->assertSee('aria-current="page"', false);
+    }
+
+    public function test_the_next_step_opens_the_submission_that_closes_soonest(): void
+    {
+        $submission = \App\Models\Submission::whereHas('team', fn ($team) => $team->where('name', 'Team 3'))->where('status', 'Submitted')->sole();
+
+        $this->asProfessor()->get('/professor/dashboard')
+            ->assertSee(', 2 waiting')
+            ->assertSeeInOrder(['Your next step', 'Review Team 3’s M2 submission', '2 submissions waiting', 'Good morning'])
+            ->assertSee('href="'.route('professor.submissions.show', $submission).'"', false);
+        $this->get(route('professor.submissions.show', $submission))->assertOk();
+    }
+
+    public function test_risk_estimates_and_extensions_from_the_other_pages_show_here(): void
+    {
+        $project = Project::where('title', 'Software Engineering Capstone')->first();
+        $team = $project->teams()->where('name', 'Team 2')->first();
+        $milestone = $project->milestones[1];
+        \App\Models\RiskEstimate::create(['team_id' => $team->id, 'milestone_id' => $milestone->id, 'state' => 'available', 'level' => 'high', 'probability' => .81, 'model_version' => 'test',
+            'signals' => ['overdue_tasks' => 3], 'factors' => [['feature' => 'overdue_tasks', 'value' => 3, 'log_odds_contribution' => 1.4]]]);
+        \App\Models\TeamDeadline::create(['team_id' => $team->id, 'milestone_id' => $milestone->id, 'due_at' => '2026-10-21 17:00:00']);
+
+        $this->asProfessor()->get('/professor/dashboard')
+            ->assertSeeInOrder(['At-risk teams', '1', 'Needs attention'])
+            ->assertSee('Team 2 is at high risk of missing Design Document')
+            ->assertSee('High risk')
+            ->assertSee('Team 2 is the most at risk: 3 overdue tasks')
+            ->assertSee('Team 2 extended to Oct 21')
+            ->assertSee('M2 closes Oct 21');
     }
 }
