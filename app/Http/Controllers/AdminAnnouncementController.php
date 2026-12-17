@@ -55,9 +55,10 @@ class AdminAnnouncementController extends Controller
             foreach ($recipients as $recipient) {
                 foreach ($validated['channels'] as $channel) {
                     $email = $channel === 'Email';
+                    $pending = $email || $scheduled;
                     $announcement->deliveries()->create([
                         'recipient_id' => $recipient->id, 'channel' => $email ? 'email' : 'in_app',
-                        'status' => $email ? 'pending' : 'sent', 'delivered_at' => $email ? null : now(),
+                        'status' => $pending ? 'pending' : 'sent', 'delivered_at' => $pending ? null : now(),
                     ]);
                 }
             }
@@ -67,7 +68,7 @@ class AdminAnnouncementController extends Controller
         });
 
         $delay = $scheduled ? $announcement->scheduled_for : null;
-        $announcement->deliveries()->where('channel', 'email')->each(function ($delivery) use ($delay): void {
+        $announcement->deliveries()->where('status', 'pending')->each(function ($delivery) use ($delay): void {
             $job = SendAnnouncementDelivery::dispatch($delivery->id);
             if ($delay) {
                 $job->delay($delay);

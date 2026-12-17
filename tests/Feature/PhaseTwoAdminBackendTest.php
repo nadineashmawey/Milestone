@@ -31,6 +31,12 @@ class PhaseTwoAdminBackendTest extends TestCase
         ApprovedEmailDomain::create(['domain' => 'miuegypt.edu.eg', 'is_active' => true, 'created_by' => $this->admin->id]);
     }
 
+    public function test_legacy_user_and_course_html_snapshots_are_disabled(): void
+    {
+        $this->actingAs($this->admin)->putJson(route('admin.demo-state.store', 'users'), ['snapshot' => [], 'audit' => []])->assertNotFound();
+        $this->actingAs($this->admin)->putJson(route('admin.demo-state.store', 'courses'), ['snapshot' => [], 'audit' => []])->assertNotFound();
+    }
+
     public function test_admin_creates_a_real_user_with_role_and_audit_record(): void
     {
         $this->actingAs($this->admin)->postJson(route('admin.api.users.store'), [
@@ -94,5 +100,31 @@ class PhaseTwoAdminBackendTest extends TestCase
         $this->assertDatabaseHas('users', ['email' => 'mariam.adel@miuegypt.edu.eg', 'student_id' => '20260002']);
         $this->assertSame(1, CsvImport::firstOrFail()->rows()->where('result', 'conflict')->whereNull('resolved_at')->count());
         $this->assertTrue(AuditLog::where('action', 'csv.confirmed')->exists());
+    }
+
+    public function test_mixed_student_csv_can_be_confirmed_without_importing_rejected_rows(): void
+    {
+        $semester = Semester::factory()->create(['name' => 'Fall 2026']);
+        foreach (['CS 490', 'CS 342', 'CS 210'] as $code) {
+            $course = Course::factory()->create(['code' => $code]);
+            CourseOffering::factory()->create(['course_id' => $course->id, 'semester_id' => $semester->id]);
+        }
+        $file = UploadedFile::fake()->createWithContent('mixed-students.csv', file_get_contents(base_path('admin-student-import-test.csv')));
+
+        $this->actingAs($this->admin)->post(route('admin.imports.preview'), [
+            'account_type' => 'Students', 'roster' => $file,
+        ])->assertRedirect(route('admin.imports'));
+
+        $this->actingAs($this->admin)->post(route('admin.imports.confirm'))
+            ->assertRedirect(route('admin.imports'))
+            ->assertSessionHasNoErrors();
+        $this->actingAs($this->admin)->post(route('admin.imports.confirm'))
+            ->assertRedirect(route('admin.imports'))
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('users', ['email' => 'karim.saleh@miuegypt.edu.eg']);
+        $this->assertDatabaseHas('users', ['email' => 'dina.nasser@miuegypt.edu.eg']);
+        $this->assertDatabaseHas('users', ['email' => 'mariam.adel@miuegypt.edu.eg']);
+        $this->assertDatabaseMissing('users', ['email' => 'omar.said@gmail.com']);
     }
 }

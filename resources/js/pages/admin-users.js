@@ -65,22 +65,25 @@ let pendingStatusAction = null;
 let statusDialogTrigger = null;
 
 async function persistUsers(audit) {
-    try {
-        await fetch(window.adminDemoStateUrl, {
-            method: "PUT",
-            headers: {"Content-Type": "application/json", "X-CSRF-TOKEN": window.adminCsrf, "Accept": "application/json"},
-            body: JSON.stringify({snapshot: users, audit}),
-        });
-    } catch (_) {
-        showToast("The demonstration change is visible, but could not be saved for refresh.");
-    }
+    return audit;
 }
 async function restoreUsers() {
     try {
-        const response = await fetch(window.adminDemoStateUrl, {headers: {"Accept": "application/json"}});
+        const response = await fetch(window.adminAccessApi.users, {headers: {"Accept": "application/json"}});
         const payload = await response.json();
-        if (Array.isArray(payload.snapshot)) { users.splice(0, users.length, ...payload.snapshot); draw(); }
-    } catch (_) {}
+        if (!response.ok) throw new Error(payload.message || "Users could not be loaded.");
+        const records = (payload.data || []).map((record) => ({
+            id: record.id,
+            initials: String(record.name).trim().split(/\s+/).slice(0,2).map((part)=>part[0]).join("").toUpperCase(),
+            name: record.name,
+            email: record.email,
+            role: record.role,
+            status: record.deleted_at ? "Soft deleted" : record.status === "deactivated" ? "Deactivated" : record.status === "pending role" ? "Pending role" : "Active",
+            active: record.updated_at ? new Date(record.updated_at).toLocaleDateString() : "Never",
+            protected: Number(record.projects_count || 0) > 0 || Number(record.eligible_courses_count || 0) > 0,
+        }));
+        users.splice(0, users.length, ...records); draw();
+    } catch (error) { showToast(error.message); }
 }
 
 function visibleUsers() {
@@ -148,12 +151,14 @@ function draw() {
     }));
     updateSelection();
 }
-function assignRole(role) {
+async function assignRole(role) {
     const selected = selectedIndexes();
     if (!selected.length) return;
     const eligible = selected.filter((index) => users[index].role === "Student" && !["Deactivated", "Soft deleted"].includes(users[index].status));
     const excluded = selected.length - eligible.length;
     if (!eligible.length) { showToast("No selected accounts are eligible. Choose active Student or Pending role accounts."); return; }
+    try { await Promise.all(eligible.map((index) => fetch(`${window.adminAccessApi.users}/${users[index].id}`, {method:"PATCH",headers:{"Content-Type":"application/json","X-CSRF-TOKEN":window.adminCsrf,Accept:"application/json"},body:JSON.stringify({role})}).then(async(response)=>{if(!response.ok)throw new Error((await response.json()).message||"Role update failed.");}))); }
+    catch(error){ showToast(error.message); return; }
     eligible.forEach((index) => {
         users[index].role = role;
         if (users[index].status === "Pending role")
@@ -215,12 +220,21 @@ function closeDeactivateDialog() {
 }
 document.querySelector("#cancelDeactivate").addEventListener("click", closeDeactivateDialog);
 deactivateOverlay.addEventListener("click", closeDeactivateDialog);
-document.querySelector("#confirmDeactivate").addEventListener("click", () => {
+document.querySelector("#confirmDeactivate").addEventListener("click", async () => {
     if (pendingDeactivationIndex === null) return;
     const user = users[pendingDeactivationIndex];
     const action = pendingStatusAction;
     const activating = action === "activate";
     const before = user.status;
+    try {
+        const base = `${window.adminAccessApi.users}/${user.id}`;
+        const response = action === "activate"
+            ? await fetch(`${base}/activate`, {method:"POST",headers:{"X-CSRF-TOKEN":window.adminCsrf,Accept:"application/json"}})
+            : action === "deactivate"
+                ? await fetch(`${base}/deactivate`, {method:"POST",headers:{"X-CSRF-TOKEN":window.adminCsrf,Accept:"application/json"}})
+                : await fetch(base, {method:"DELETE",headers:{"X-CSRF-TOKEN":window.adminCsrf,Accept:"application/json"}});
+        if (!response.ok) { const payload=await response.json(); throw new Error(payload.message||"The account change could not be saved."); }
+    } catch(error) { showToast(error.message); return; }
     if (action === "permanent-delete") {
         const name = user.name;
         users.splice(pendingDeactivationIndex, 1);
@@ -473,9 +487,12 @@ document.querySelector("#userForm").addEventListener("submit", async (event) => 
     const lastName = document.querySelector("#last").value.trim();
     const role = document.querySelector("#role").value;
     const roleLabel = role === "ta" ? "TA" : "Professor";
+    let createdUser;
     try {
-        await fetch(window.adminAccessApi.users, {method: "POST", headers: {"Content-Type": "application/json", "X-CSRF-TOKEN": window.adminCsrf, Accept: "application/json"}, body: JSON.stringify({name: `${firstName} ${lastName}`, email: document.querySelector("#email").value.trim().toLowerCase(), role: roleLabel})}).then(async (response) => {
-            if (!response.ok) { const payload = await response.json(); throw new Error(payload.message || Object.values(payload.errors || {})[0]?.[0] || "The user could not be created."); }
+        createdUser = await fetch(window.adminAccessApi.users, {method: "POST", headers: {"Content-Type": "application/json", "X-CSRF-TOKEN": window.adminCsrf, Accept: "application/json"}, body: JSON.stringify({name: `${firstName} ${lastName}`, email: document.querySelector("#email").value.trim().toLowerCase(), role: roleLabel})}).then(async (response) => {
+            const payload = await response.json();
+            if (!response.ok) throw new Error(payload.message || Object.values(payload.errors || {})[0]?.[0] || "The user could not be created.");
+            return payload;
         });
     } catch (error) {
         const errorNode = document.querySelector('[data-error="email"]');
@@ -484,6 +501,7 @@ document.querySelector("#userForm").addEventListener("submit", async (event) => 
         return;
     }
     users.unshift({
+        id: createdUser.id,
         initials: `${firstName[0]}${lastName[0]}`.toUpperCase(),
         name: `${firstName} ${lastName}`,
         email: document.querySelector("#email").value.trim().toLowerCase(),

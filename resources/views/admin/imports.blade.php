@@ -72,7 +72,7 @@
                         <tr><td>{{ $row['row'] }}</td><td><strong>{{ $row['name'] }}</strong></td><td>{{ $row['email'] ?: '—' }}</td><td>{{ $row['identifier'] }}</td><td><span class="badge {{ $tone }}">{{ $row['result'] }}</span></td><td>{{ $row['reason'] }}</td></tr>
                     @endforeach</tbody></table>
                 </div>
-                <form method="post" action="{{ route('admin.imports.confirm') }}" class="form-actions split">@csrf
+                <form method="post" action="{{ route('admin.imports.confirm') }}" class="form-actions split" onsubmit="this.querySelector('button[type=submit]').disabled=true;this.querySelector('button[type=submit]').textContent='Creating accounts…'">@csrf
                     <a class="btn secondary" href="{{ route('admin.imports') }}">Start over</a>
                     <button class="btn" type="submit" @disabled($preview['counts']['accepted'] === 0)>Confirm {{ $preview['counts']['accepted'] }} accepted accounts</button>
                 </form>

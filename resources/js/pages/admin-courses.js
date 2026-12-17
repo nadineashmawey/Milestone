@@ -5,6 +5,9 @@ let activeSemesterCard = null;
 let activeCourseButton = null;
 let pendingConfirmation = null;
 let activeCatalogRow = null;
+window.getActiveSemesterCard = () => activeSemesterCard;
+window.getActiveCatalogRow = () => activeCatalogRow;
+window.getActiveCourseButton = () => activeCourseButton;
 
 function catalogCourses() {
     return $$('[data-catalog-row]').map((row) => ({code: row.dataset.code, name: row.dataset.name, professor: row.dataset.professor, tas: row.dataset.tas || '', enrollment: Number(row.dataset.enrollment || 0), capacity: Number(row.dataset.capacity), projects: Number(row.dataset.projects || 0), allowance: Number(row.dataset.allowance || 0)}));
@@ -83,20 +86,7 @@ function formatRange(start, end) {
 }
 
 async function persistAcademic(audit) {
-    const courseButtons = $$('[data-manage-course]');
-    const snapshot = {
-        semestersHtml: $('#semestersPanel').innerHTML,
-        coursesHtml: $('#coursesTable tbody').innerHTML,
-        catalogHtml: $('#catalogTable tbody').innerHTML,
-        courseCount: courseButtons.filter((button) => button.closest('tr').dataset.archived !== 'true').length,
-        studentCount: courseButtons.reduce((sum, button) => sum + Number(button.dataset.students || 0), 0),
-    };
-    try {
-        const response = await fetch(window.adminDemoStateUrl, {method: 'PUT', headers: {'Content-Type': 'application/json', 'X-CSRF-TOKEN': window.adminCsrf, Accept: 'application/json'}, body: JSON.stringify({snapshot, audit})});
-        if (!response.ok) throw new Error('Save failed');
-    } catch (_) {
-        showToast('The visible change could not be saved for refresh.', 'Not saved');
-    }
+    return audit;
 }
 
 function updateSemesterOptions() {
@@ -227,13 +217,6 @@ function bindDynamicContent() {
 }
 
 async function restoreAcademic() {
-    try {
-        const response = await fetch(window.adminDemoStateUrl, {headers: {Accept: 'application/json'}});
-        const payload = await response.json();
-        if (payload.snapshot?.semestersHtml) $('#semestersPanel').innerHTML = payload.snapshot.semestersHtml;
-        if (payload.snapshot?.coursesHtml) $('#coursesTable tbody').innerHTML = payload.snapshot.coursesHtml;
-        if (payload.snapshot?.catalogHtml) $('#catalogTable tbody').innerHTML = payload.snapshot.catalogHtml;
-    } catch (_) {}
     bindDynamicContent();
 }
 

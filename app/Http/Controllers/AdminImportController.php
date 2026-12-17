@@ -165,13 +165,48 @@ class AdminImportController extends Controller
     public function confirm(Request $request): RedirectResponse
     {
         $preview = $request->session()->get('import_preview');
-        abort_if(! $preview, 422, 'Upload and validate a CSV before confirming the import.');
-        $import = CsvImport::with('rows')->whereKey($preview['import_id'])->where('uploaded_by', $request->user()->id)->firstOrFail();
-        abort_if($import->status !== 'previewed', 422, 'This import has already been confirmed.');
+        if (! $preview) {
+            if ($request->session()->has('import_result')) {
+                return redirect()->route('admin.imports');
+            }
+
+            return redirect()->route('admin.imports')->withErrors(['roster' => 'Upload and validate a CSV before confirming the import.']);
+        }
+        $import = CsvImport::with('rows')->whereKey($preview['import_id'])->where('uploaded_by', $request->user()->id)->first();
+        if (! $import) {
+            $request->session()->forget('import_preview');
+
+            return redirect()->route('admin.imports')->withErrors(['roster' => 'This import preview is no longer available. Upload the CSV again.']);
+        }
+        if ($import->status !== 'previewed') {
+            $request->session()->forget('import_preview');
+
+            return redirect()->route('admin.imports')->with('import_result', [
+                'account_type' => $preview['account_type'],
+                'accepted' => $import->accepted_count,
+                'skipped' => $import->skipped_count,
+                'rejected' => $import->rejected_count,
+                'conflicts' => $import->conflict_count,
+            ]);
+        }
         $accepted = $import->rows->where('result', 'accepted');
-        DB::transaction(function () use ($request, $preview, $import, $accepted): void {
+        $resultCounts = DB::transaction(function () use ($request, $preview, $import, $accepted): array {
+            $created = 0;
+            $newConflicts = 0;
             foreach ($accepted as $importRow) {
                 $row = $importRow->payload;
+                $duplicate = User::withTrashed()->where('email', strtolower($row['email']))
+                    ->when(! empty($row['student_id']), fn ($query) => $query->orWhere('student_id', $row['student_id']))
+                    ->exists();
+                if ($duplicate) {
+                    $importRow->update([
+                        'result' => 'conflict',
+                        'reason' => 'This email or student ID was created after preview. Review it from the roster queue.',
+                    ]);
+                    $newConflicts++;
+
+                    continue;
+                }
                 $roleLabel = $preview['account_type'] === 'Staff' ? $row['role'] : 'Student';
                 [$first, $last] = array_pad(explode(' ', trim($row['full_name']), 2), 2, '');
                 $user = User::create([
@@ -183,15 +218,28 @@ class AdminImportController extends Controller
                 $role = Role::firstOrCreate(['name' => strtolower($roleLabel)], ['label' => $roleLabel]);
                 $user->roles()->attach($role, ['assigned_by' => $request->user()->id]);
                 $importRow->update(['resolution' => 'approved', 'resolved_by' => $request->user()->id, 'resolved_at' => now()]);
+                $created++;
             }
-            $import->update(['status' => 'confirmed', 'confirmed_at' => now()]);
-            AuditLog::record($request->user(), 'csv.confirmed', $import, [
-                'accepted' => $accepted->count(), 'skipped' => $preview['counts']['skipped'],
-                'rejected' => $preview['counts']['rejected'], 'conflicts' => $preview['counts']['conflicts'],
+            $import->update([
+                'status' => 'confirmed', 'confirmed_at' => now(),
+                'accepted_count' => $created,
+                'conflict_count' => $import->conflict_count + $newConflicts,
             ]);
+            AuditLog::record($request->user(), 'csv.confirmed', $import, [
+                'accepted' => $created, 'skipped' => $preview['counts']['skipped'],
+                'rejected' => $preview['counts']['rejected'], 'conflicts' => $preview['counts']['conflicts'] + $newConflicts,
+            ]);
+
+            return [
+                'accepted' => $created,
+                'skipped' => $preview['counts']['skipped'],
+                'rejected' => $preview['counts']['rejected'],
+                'conflicts' => $preview['counts']['conflicts'] + $newConflicts,
+                'account_type' => $preview['account_type'],
+            ];
         });
         Storage::disk('local')->delete($preview['path']);
-        $request->session()->put('import_result', $preview['counts'] + ['account_type' => $preview['account_type']]);
+        $request->session()->put('import_result', $resultCounts);
         $request->session()->forget('import_preview');
 
         return redirect()->route('admin.imports');

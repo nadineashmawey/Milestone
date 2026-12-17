@@ -26,7 +26,7 @@
                 catch (error) { status('#domainStatus', error.message, true); }
             });
             domainList.querySelectorAll('[data-remove-domain]').forEach((button) => button.onclick = async () => {
-                if (!confirm(`Remove ${button.dataset.name}? Accounts using it remain, but new accounts and imports will be rejected.`)) return;
+                if (!await window.dashboardConfirm({title: `Remove ${button.dataset.name}?`, message: 'Existing accounts will remain, but new accounts and CSV imports using this domain will be rejected.', confirmLabel: 'Remove domain', danger: true})) return;
                 try { await request(`${api.domains}/${button.dataset.removeDomain}`, {method: 'DELETE'}); status('#domainStatus', 'Domain removed.'); await loadDomains(); }
                 catch (error) { status('#domainStatus', error.message, true); }
             });
@@ -57,7 +57,7 @@
             conflictList.innerHTML = rows.map((row) => `<article class="roster-review-row" data-conflict="${row.id}"><header><strong>${row.payload.full_name || 'Unnamed record'}</strong><span class="badge warning">Conflict</span></header><p>${row.reason}</p><div class="roster-review-fields"><label>Email<input class="control" data-conflict-email value="${row.payload.email || ''}"></label><label>Student ID<input class="control" data-conflict-student value="${row.payload.student_id || ''}"></label></div><div class="roster-review-actions"><button type="button" data-approve-conflict>Approve as new</button><select class="control" data-match-user><option value="">Match existing user…</option>${users.map((user) => `<option value="${user.id}">${user.name} — ${user.email}</option>`).join('')}</select><button type="button" data-match-conflict>Match</button><button type="button" class="reject-conflict" data-reject-conflict>Reject</button></div></article>`).join('');
             conflictList.querySelectorAll('[data-conflict]').forEach((card) => {
                 const resolve = async (resolution, extra = {}) => {
-                    if (!confirm(`Confirm ${resolution} for this roster record?`)) return;
+                    if (!await window.dashboardConfirm({title: `Confirm ${resolution}?`, message: 'This decision updates the roster review queue and will be recorded in the audit log.', confirmLabel: 'Confirm decision', danger: resolution === 'rejected'})) return;
                     try { await request(`${api.conflictBase}/${card.dataset.conflict}`, {method: 'PATCH', body: JSON.stringify({resolution, ...extra})}); status('#rosterStatus', `Roster conflict ${resolution}.`); await loadConflicts(); }
                     catch (error) { status('#rosterStatus', error.message, true); }
                 };

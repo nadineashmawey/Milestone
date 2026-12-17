@@ -7,7 +7,7 @@
 @endpush
 
 @push('scripts')
-    <script>window.liveAnnouncementNotifications = @json($announcementNotifications ?? []);</script>
+    <script>window.liveAnnouncementNotifications = @json($announcementNotifications ?? []); window.notificationApi = {readBase:@json(url('/notifications')), readAll:@json(route('notifications.read-all')), csrf:@json(csrf_token())};</script>
 @endpush
 
 @section('content')

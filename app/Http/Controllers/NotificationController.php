@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -11,7 +12,7 @@ class NotificationController extends Controller
     {
         $announcements = $request->user()?->announcementDeliveries()
             ->where('channel', 'in_app')
-            ->where('status', 'sent')
+            ->where('status', 'sent')->whereNull('dismissed_at')
             ->with(['announcement.creator'])
             ->latest('delivered_at')
             ->limit(100)
@@ -25,9 +26,32 @@ class NotificationController extends Controller
                 'description' => $delivery->announcement->message,
                 'time' => $delivery->delivered_at?->diffForHumans() ?? 'Just now',
                 'email' => false,
-                'unread' => true,
+                'unread' => $delivery->read_at === null,
             ])->values() ?? collect();
 
         return view('shared.notifications', ['announcementNotifications' => $announcements]);
+    }
+
+    public function read(Request $request, int $delivery): JsonResponse
+    {
+        $record = $request->user()->announcementDeliveries()->where('channel', 'in_app')->findOrFail($delivery);
+        $record->update(['read_at' => $record->read_at ?? now()]);
+
+        return response()->json(['read_at' => $record->read_at]);
+    }
+
+    public function dismiss(Request $request, int $delivery): JsonResponse
+    {
+        $record = $request->user()->announcementDeliveries()->where('channel', 'in_app')->findOrFail($delivery);
+        $record->update(['read_at' => $record->read_at ?? now(), 'dismissed_at' => now()]);
+
+        return response()->json(null, 204);
+    }
+
+    public function readAll(Request $request): JsonResponse
+    {
+        $request->user()->announcementDeliveries()->where('channel', 'in_app')->whereNull('read_at')->update(['read_at' => now()]);
+
+        return response()->json(['updated' => true]);
     }
 }

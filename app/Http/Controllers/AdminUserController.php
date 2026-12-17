@@ -17,7 +17,7 @@ class AdminUserController extends Controller
 {
     public function index(): JsonResponse
     {
-        return response()->json(User::withTrashed()->with('roles')->latest()->paginate(25));
+        return response()->json(User::withTrashed()->with('roles')->withCount(['projects', 'eligibleCourses'])->latest()->paginate(100));
     }
 
     public function store(Request $request): JsonResponse

@@ -16,6 +16,7 @@
         <div class="ta-container">
             @yield('content')
         </div>
+        <x-dashboard-confirm />
     </main>
     @stack('overlays')
 @endsection

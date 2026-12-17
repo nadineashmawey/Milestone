@@ -216,3 +216,8 @@ require __DIR__.'/home.php'; // Home page and Help center. Loaded last, so its "
 require __DIR__.'/zina.php'; // Zina's signed-in prototype pages: dashboards, milestones, team and profile.
 
 Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications');
+Route::middleware('auth')->group(function (): void {
+    Route::patch('/notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
+    Route::patch('/notifications/{delivery}/read', [NotificationController::class, 'read'])->name('notifications.read');
+    Route::delete('/notifications/{delivery}', [NotificationController::class, 'dismiss'])->name('notifications.dismiss');
+});

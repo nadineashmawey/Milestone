@@ -20,7 +20,13 @@ class SendAnnouncementDelivery implements ShouldQueue
     public function handle(): void
     {
         $delivery = AnnouncementDelivery::with(['announcement', 'recipient'])->findOrFail($this->deliveryId);
-        if ($delivery->status === 'sent' || $delivery->channel !== 'email') {
+        if ($delivery->status === 'sent') {
+            return;
+        }
+
+        if ($delivery->channel === 'in_app') {
+            $delivery->update(['status' => 'sent', 'delivered_at' => now(), 'last_error' => null]);
+
             return;
         }
         $delivery->increment('attempts');

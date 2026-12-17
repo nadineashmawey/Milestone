@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Jobs\SendAnnouncementDelivery;
 use App\Models\Announcement;
+use App\Models\AnnouncementDelivery;
 use App\Models\AuditLog;
 use App\Models\Course;
 use App\Models\Project;
@@ -142,6 +143,37 @@ class PhaseTwoProjectTaWorkflowTest extends TestCase
         $this->actingAs($this->admin)->get(route('admin.dashboard'))
             ->assertOk()
             ->assertSee('Admin service notice');
+    }
+
+    public function test_scheduled_in_app_announcement_stays_pending_until_its_job_runs(): void
+    {
+        Queue::fake();
+        $this->actingAs($this->admin)->postJson(route('admin.announcements.store'), [
+            'title' => 'Scheduled notice', 'message' => 'Visible later.',
+            'audiences' => ['Admins'], 'channels' => ['In-app'], 'delivery' => 'schedule',
+            'schedule_time' => now()->addHour()->toIso8601String(),
+        ])->assertCreated();
+
+        $delivery = AnnouncementDelivery::firstOrFail();
+        $this->assertSame('pending', $delivery->status);
+        $this->assertNull($delivery->delivered_at);
+        Queue::assertPushed(SendAnnouncementDelivery::class);
+        $this->actingAs($this->admin)->get(route('notifications'))->assertDontSee('Scheduled notice');
+    }
+
+    public function test_admin_can_persist_read_and_dismissed_notification_state(): void
+    {
+        $announcement = Announcement::factory()->create(['created_by' => $this->admin->id]);
+        $delivery = AnnouncementDelivery::create([
+            'announcement_id' => $announcement->id, 'recipient_id' => $this->admin->id,
+            'channel' => 'in_app', 'status' => 'sent', 'delivered_at' => now(),
+        ]);
+
+        $this->actingAs($this->admin)->patchJson(route('notifications.read', $delivery))->assertOk();
+        $this->assertNotNull($delivery->fresh()->read_at);
+        $this->actingAs($this->admin)->deleteJson(route('notifications.dismiss', $delivery))->assertNoContent();
+        $this->assertNotNull($delivery->fresh()->dismissed_at);
+        $this->actingAs($this->admin)->get(route('notifications'))->assertDontSee($announcement->title);
     }
 
     public function test_audit_records_cannot_be_updated_or_deleted(): void

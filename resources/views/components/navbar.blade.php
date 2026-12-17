@@ -148,11 +148,12 @@
                 <div class="ms-navbar__dropdown ms-notification-menu" data-navbar-dropdown>
                     @php
                         $liveAnnouncementPreview = auth()->user()?->announcementDeliveries()
-                            ->where('channel', 'in_app')->where('status', 'sent')->with('announcement')
+                            ->where('channel', 'in_app')->where('status', 'sent')->whereNull('dismissed_at')->with('announcement')
                             ->latest('delivered_at')->limit(3)->get()->map(fn ($delivery) => [
                                 'id' => 'announcement-'.$delivery->id,
                                 'title' => $delivery->announcement->title,
                                 'time' => $delivery->delivered_at?->diffForHumans() ?? 'Just now',
+                                'unread' => $delivery->read_at === null,
                             ])->values() ?? collect();
                     @endphp
                     <button type="button" class="ms-navbar__icon ms-navbar__bell has-unread" aria-expanded="false" aria-controls="{{ $id }}-notifications"

@@ -18,16 +18,6 @@ class AdminDemoStateController extends Controller
     public function store(Request $request, string $resource): JsonResponse
     {
         $snapshotRules = match ($resource) {
-            'users' => [
-                'snapshot' => ['required', 'array', 'max:200'],
-                'snapshot.*.initials' => ['required', 'string', 'max:4'],
-                'snapshot.*.name' => ['required', 'string', 'max:120'],
-                'snapshot.*.email' => ['required', 'email', 'ends_with:@miuegypt.edu.eg', 'max:160'],
-                'snapshot.*.role' => ['required', 'in:Student,Professor,TA,Admin'],
-                'snapshot.*.status' => ['required', 'in:Active,Pending role,Deactivated,Soft deleted'],
-                'snapshot.*.active' => ['required', 'string', 'max:40'],
-                'snapshot.*.protected' => ['required', 'boolean'],
-            ],
             'projects' => [
                 'snapshot' => ['required', 'array', 'max:200'],
                 'snapshot.*.name' => ['required', 'string', 'max:160'],
@@ -35,14 +25,6 @@ class AdminDemoStateController extends Controller
                 'snapshot.*.mode' => ['required', 'in:Academic,Independent'],
                 'snapshot.*.owner' => ['required', 'string', 'max:120'],
                 'snapshot.*.state' => ['required', 'in:Draft,Active,Transfer needed,Completed,Archived,Read only,Soft deleted'],
-            ],
-            'courses' => [
-                'snapshot' => ['required', 'array'],
-                'snapshot.semestersHtml' => ['required', 'string', 'max:100000'],
-                'snapshot.coursesHtml' => ['required', 'string', 'max:100000'],
-                'snapshot.catalogHtml' => ['required', 'string', 'max:100000'],
-                'snapshot.courseCount' => ['required', 'integer', 'min:0', 'max:500'],
-                'snapshot.studentCount' => ['required', 'integer', 'min:0', 'max:100000'],
             ],
             default => abort(404),
         };

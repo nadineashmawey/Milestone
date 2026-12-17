@@ -98,3 +98,32 @@ document.addEventListener('click', (event) => {
     document.querySelectorAll('.admin-enhanced-select .select-menu').forEach((menu) => { menu.hidden = true; });
     document.querySelectorAll('.admin-enhanced-select .select-trigger').forEach((trigger) => trigger.setAttribute('aria-expanded', 'false'));
 });
+
+window.dashboardConfirm = ({ title = 'Confirm action', message = '', confirmLabel = 'Confirm', danger = false } = {}) => new Promise((resolve) => {
+    const dialog = document.querySelector('[data-dashboard-confirm]');
+    const overlay = document.querySelector('[data-dashboard-confirm-overlay]');
+    if (!dialog || !overlay) { resolve(false); return; }
+    const accept = dialog.querySelector('[data-dashboard-confirm-accept]');
+    const cancel = dialog.querySelector('[data-dashboard-confirm-cancel]');
+    const previousFocus = document.activeElement;
+    dialog.querySelector('[data-dashboard-confirm-title]').textContent = title;
+    dialog.querySelector('[data-dashboard-confirm-copy]').textContent = message;
+    accept.textContent = confirmLabel;
+    accept.classList.toggle('danger', danger);
+    const finish = (answer) => { dialog.hidden = true; overlay.hidden = true; document.removeEventListener('keydown', onKeydown); previousFocus?.focus?.(); resolve(answer); };
+    const onKeydown = (event) => {
+        if (event.key === 'Escape') finish(false);
+        if (event.key === 'Tab') {
+            const controls = [cancel, accept];
+            const index = controls.indexOf(document.activeElement);
+            if (event.shiftKey && index === 0) { event.preventDefault(); accept.focus(); }
+            if (!event.shiftKey && index === controls.length - 1) { event.preventDefault(); cancel.focus(); }
+        }
+    };
+    accept.onclick = () => finish(true);
+    cancel.onclick = overlay.onclick = () => finish(false);
+    dialog.hidden = false;
+    overlay.hidden = false;
+    document.addEventListener('keydown', onKeydown);
+    cancel.focus();
+});
