@@ -9,6 +9,7 @@ use App\Http\Controllers\ProfessorRiskRadarController;
 use App\Http\Controllers\ProfessorSubmissionController;
 use App\Http\Controllers\ProfessorTeamController;
 use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\TaReviewController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -135,7 +136,11 @@ Route::get('/ta/assets/js/{path}', function (string $path) {
 Route::redirect('/ta', '/ta/dashboard');
 Route::prefix('ta')->name('ta.')->middleware('role:ta')->group(function () {
     Route::view('/dashboard', 'ta.dashboard')->name('dashboard');
-    Route::view('/reviews', 'ta.reviews')->name('reviews');
+    Route::middleware('auth')->group(function () {
+        Route::get('/reviews', [TaReviewController::class, 'index'])->name('reviews');
+        Route::post('/reviews', [TaReviewController::class, 'store'])->name('reviews.store');
+        Route::get('/reviews/attachments/{attachment}', [TaReviewController::class, 'download'])->name('reviews.attachments.download');
+    });
     Route::view('/issues', 'ta.issues')->name('issues');
     Route::view('/invitations', 'ta.assignments')->name('assignments');
     Route::view('/tasks', 'ta.tasks')->name('tasks');
