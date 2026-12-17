@@ -46,7 +46,7 @@
             @if ($academic)
                 <section class="work-card"><h2>Next milestone</h2>
                     @if ($next)
-                        <p><strong>{{ $next->title }}</strong></p>
+                        <p><strong>{{ $next->name }}</strong></p>
                         <p class="work-meta">Due {{ $due($next)?->format('D, M j · g:i A') }} · {{ $next->weight }}% of the grade</p>
                         <p><a class="ms-button" href="{{ route('student.milestones.index', $project->id) }}">Go to milestones</a></p>
                     @else

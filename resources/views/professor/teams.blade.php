@@ -158,6 +158,23 @@
             <p class="workspace-empty">No pending leave requests.</p>
         @endforelse
     </section>
+
+    <section class="workspace-section workspace-card" id="ta-issues">
+        <div class="workspace-section-head"><div><h2>Issues from TAs</h2><p>Reports your TAs sent about this project. They see the status you set.</p></div><span class="workspace-badge workspace-badge--warning">{{ $taIssues->where('status', '!=', 'resolved')->count() }} open</span></div>
+        @forelse ($taIssues as $issue)
+            <div class="workspace-leave">
+                <div><strong>{{ $issue->title }}</strong><small>{{ $issue->reporter?->name }}@if($issue->team) · {{ $issue->team->name }}@endif · {{ ucfirst($issue->priority) }} · {{ $issue->created_at?->format('M j, g:i A') }}</small><small>{{ $issue->description }}</small>
+                    @foreach ($issue->comments as $comment)<small>{{ $comment->author?->name }}: {{ $comment->body }}</small>@endforeach
+                </div>
+                <form method="post" action="{{ route('professor.ta-issues.update', $issue->id) }}">@csrf
+                    <select name="status" aria-label="Status of {{ $issue->title }}">@foreach (['open' => 'Open', 'reviewing' => 'Reviewing', 'in_progress' => 'In progress', 'resolved' => 'Resolved'] as $value => $label)<option value="{{ $value }}" @selected($issue->status === $value)>{{ $label }}</option>@endforeach</select>
+                    <button class="workspace-link" type="submit">Update</button>
+                </form>
+            </div>
+        @empty
+            <p class="workspace-empty">No issues from TAs.</p>
+        @endforelse
+    </section>
     @endif
 </div></main>
 @endsection

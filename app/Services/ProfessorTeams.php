@@ -75,6 +75,7 @@ class ProfessorTeams
                 ];
             }),
             'unassigned' => $project->students()->whereNotIn('users.id', $onTeams)->orderBy('name')->get(),
+            'taIssues' => \App\Models\TaIssue::with(['reporter', 'team', 'comments.author'])->where('project_id', $project->id)->orderByRaw("case status when 'resolved' then 1 else 0 end")->latest()->get(),
             'leaves' => LeaveRequest::with(['user', 'team'])->whereIn('team_id', $teams->pluck('id'))->where('status', 'pending')->oldest('id')->get(),
         ];
     }

@@ -212,11 +212,17 @@ Route::get('/ta/assets/js/{path}', function (string $path) {
 // ---- TA ----
 Route::redirect('/ta', '/ta/dashboard');
 Route::prefix('ta')->name('ta.')->middleware('role:ta')->group(function () {
-    Route::view('/dashboard', 'ta.dashboard')->name('dashboard');
-    Route::view('/reviews', 'ta.reviews')->name('reviews');
-    Route::view('/issues', 'ta.issues')->name('issues');
+    // Real data for the TA's explicitly assigned projects (FR-77 to FR-83).
+    Route::middleware('auth')->controller(\App\Http\Controllers\TaPagesController::class)->group(function () {
+        Route::get('/dashboard', 'dashboard')->name('dashboard');
+        Route::get('/reviews', 'reviews')->name('reviews');
+        Route::get('/submissions/{submission}', 'submission')->name('submissions.show');
+        Route::get('/issues', 'issues')->name('issues');
+        Route::post('/issues', 'storeIssue')->middleware('throttle:20,1')->name('issues.store');
+        Route::post('/issues/{issue}/comments', 'commentIssue')->middleware('throttle:30,1')->name('issues.comment');
+        Route::get('/tasks', 'tasks')->name('tasks');
+    });
     Route::view('/invitations', 'ta.assignments')->name('assignments');
-    Route::view('/tasks', 'ta.tasks')->name('tasks');
     Route::get('/demo-state/{resource}', [TaDemoStateController::class, 'show'])
         ->whereIn('resource', ['tasks', 'reviews', 'issues'])->name('demo-state.show');
     Route::put('/demo-state/{resource}', [TaDemoStateController::class, 'store'])
@@ -264,3 +270,9 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureAcademicAccountIsActive::c
     Route::get('/task-files/{attachment}', 'file')->name('work.files.show');
     Route::post('/blockers/{blocker}', 'answer')->middleware('throttle:30,1')->name('work.blockers.answer');
 });
+
+// The professor answers a TA's issue report (FR-81).
+Route::post('/professor/ta-issues/{issue}', [\App\Http\Controllers\TaPagesController::class, 'updateIssue'])
+    ->middleware(['auth', 'role:professor', 'throttle:30,1'])->name('professor.ta-issues.update');
+Route::post('/professor/ta-issues/{issue}/comments', [\App\Http\Controllers\TaPagesController::class, 'commentIssue'])
+    ->middleware(['auth', 'role:professor', 'throttle:30,1'])->name('professor.ta-issues.comment');

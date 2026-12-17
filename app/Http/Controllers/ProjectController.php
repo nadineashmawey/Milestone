@@ -43,7 +43,7 @@ class ProjectController extends Controller
                 'members' => $team ? $team->members()->count() : 0,
                 'progress' => $summary['progress'],
                 'archived' => $project->status === 'archived',
-                'next' => $next ? $next->title.' due '.$next->due_at->format('M j') : ($open ? $open.' open '.str('task')->plural($open).' for you' : 'No open tasks for you'),
+                'next' => $next ? $next->name.' due '.$next->due_at->format('M j') : ($open ? $open.' open '.str('task')->plural($open).' for you' : 'No open tasks for you'),
             ];
         });
 

@@ -7,9 +7,10 @@
  $draft = $submission->reviews->where('reviewer_id', auth()->id())->where('submission_version_id', $latest?->id)->sortByDesc('id')->first();
  $maximum = round($project->total_grade * $submission->milestone->weight / 100, 1);
  $due = app(\App\Services\DeadlineService::class)->effective($submission->team, $submission->milestone);
+ $ta = $ta ?? false;
 @endphp
 <div class="academic-page">
-<header><a href="{{ route('professor.submissions.index') }}">← Review queue</a><h1>{{ $submission->team->name }} · {{ $submission->milestone->name }}</h1><p>{{ $project->title }} · {{ $submission->status }}</p></header>
+<header><a href="{{ $ta ? route('ta.reviews') : route('professor.submissions.index') }}">← Review queue</a><h1>{{ $submission->team->name }} · {{ $submission->milestone->name }}</h1><p>{{ $project->title }} · {{ $submission->status }}</p></header>
 @include('academic.feedback')
 <div class="academic-grid">
 <section class="ms-stack"><x-card><h2>Files and version history</h2>
@@ -19,6 +20,18 @@
 @foreach($version->links ?? [] as $link)<p><a href="{{ $link }}" rel="noopener noreferrer" target="_blank">{{ $link }}</a></p>@endforeach
 </article>@endforeach</x-card>
 <x-card><h2>Review history</h2>@forelse($submission->reviews->sortByDesc('id') as $review)<article class="academic-record"><strong>{{ $review->reviewer->name }} · {{ ucfirst($review->action) }}</strong><small> {{ $review->created_at->format('M j, Y H:i') }} · version {{ $review->version->number }}</small><p>{{ $review->feedback }}</p>@if($review->grade !== null)<p>Grade: {{ $review->grade }} / {{ $maximum }}</p>@endif</article>@empty<p>No reviews yet.</p>@endforelse</x-card></section>
+@if($ta)
+<x-card><h2>TA review</h2>
+@if($submission->finalized_at)<p class="academic-notice">The professor released the grade. This submission is locked.</p>
+@else
+<form class="academic-form" method="POST" action="{{ route('ta.submissions.review', $submission) }}">@csrf
+<input type="hidden" name="revision" value="{{ $submission->revision }}"><input type="hidden" name="version_id" value="{{ $latest->id }}">
+<p>Reviewing version {{ $latest->number }}. TAs write feedback; only the professor grades and decides.</p>
+<label>Feedback<textarea class="ms-input" name="feedback" rows="6" maxlength="5000">{{ old('feedback', $draft?->feedback) }}</textarea></label>
+<label>Decision<select class="ms-input" name="action"><option value="draft">Save draft</option><option value="comment">Post feedback</option>@if($fullReview ?? false)<option value="reviewed">Mark TA reviewed</option>@endif</select></label>
+<button class="ms-button ms-button--primary">Save review</button>
+</form>@endif</x-card></div></div>
+@else
 <x-card><h2>Professor review</h2>
 @if($submission->finalized_at)<p class="academic-notice">Final grade: {{ $submission->grade }} / {{ $maximum }}. Released {{ $submission->finalized_at->format('M j, Y H:i') }}. This grade is locked.</p>
 @else
@@ -36,4 +49,5 @@
 <label class="academic-check"><input type="checkbox" name="confirmed" value="1"> I confirm the selected decision. Finalizing releases the grade and locks further edits.</label>
 <button class="ms-button ms-button--primary">Save review</button>
 </form>@endif</x-card></div></div>
+@endif
 @endsection
