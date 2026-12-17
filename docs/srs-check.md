@@ -47,7 +47,7 @@ Automated tests: `php artisan test` (294 passing, 2 skipped). They run on SQLite
 | --- | --- | --- | --- |
 | PROF-1 | Done | Professor Dashboard: figures, needs attention, project cards, deadlines, activity, quick actions, next step. | Zina |
 | PROF-2 | Done | Milestones with deliverable types; date order and semester checked. | Nadine |
-| PROF-3 | Conflict | The SRS says the professor imports students by CSV. The code has the Admin import them instead (`docs/phase2-nadine.md`). The team needs to decide. | Nadine, Habiba |
+| PROF-3 | Done | Decided by Zina on Dec 17: the Admin imports the accounts that can sign in to Milestone (CSV), and the professor picks which of the course's students are on each project when creating or editing it. The code already works this way. | Nadine, Habiba |
 | PROF-4 | Done | Team size, formation deadline, Auto or Manual. | Nadine |
 | PROF-5 | Partial | Comment-only or full review, at most 2 TAs a project. TA invitations don't expire after 7 days yet (DEC-05). | Nadine, Habiba |
 | PROF-6 | Done | Risk Radar and the dashboard's at-risk teams with reasons. | Nadine, Zina |
@@ -173,4 +173,4 @@ setup first.
 
 DEC-01 (permanent deletion), DEC-02 (resubmission after the deadline), DEC-03 (who sees other teams' risk and
 contribution), DEC-04 (several projects in one course), DEC-05 (TA invitation context), DEC-07 (risk weights), DEC-08
-(MariaDB), DEC-09 (Replay), DEC-10 (retention). PROF-3 needs a decision too: professor or Admin imports students.
+(MariaDB), DEC-09 (Replay), DEC-10 (retention). PROF-3 is decided: the Admin imports accounts, the professor picks each project's students.
