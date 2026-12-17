@@ -9,6 +9,7 @@ use App\Support\CurrentUser;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\File;
 use Illuminate\Validation\Validator;
 
 /**
@@ -76,13 +77,13 @@ class StoreProjectRequest extends FormRequest
         return [
             'intent' => ['nullable', Rule::in(['publish', 'draft'])],
             'submission_key' => ['nullable', 'string', 'max:64'],
-            'title' => ['required', 'string', 'max:200'],
+            'title' => ['required', 'string', 'min:3', 'max:150'],
             'color' => ['nullable', 'string', 'max:40'],
-            'course' => [$required, 'integer', Rule::exists('courses', 'id')->where('professor_id', $professorId)],
+            'course' => [$required, 'integer', Rule::exists('courses', 'id')->where(fn ($q) => $q->whereIn('id', Course::forProfessor($this->user())->select('courses.id')))],
             'semester' => ['nullable', 'string', 'max:40'],
-            'description' => [$required, 'string', 'max:5000'],
+            'description' => [$required, 'string', 'max:2000'],
             'goals' => ['array', 'max:10'],
-            'goals.*' => ['string', 'max:300'],
+            'goals.*' => ['string', 'max:2000'],
 
             'milestones' => [$this->publishing() ? 'required' : 'nullable', 'array', $this->publishing() ? 'min:1' : 'min:0', 'max:12'],
             'milestones.*.name' => [$required, 'nullable', 'string', 'max:120'],
@@ -104,6 +105,12 @@ class StoreProjectRequest extends FormRequest
             'formation' => ['nullable', Rule::in(self::FORMATION)],
             'team_deadline' => [$required, 'nullable', 'date'],
             'leftover' => [$required, 'nullable', Rule::in(array_keys(self::LEFTOVER))],
+            'students' => ['nullable', 'array'],
+            'students.*' => ['integer', 'distinct', Rule::exists('course_user', 'user_id')->where('course_id', $this->input('course'))->where('role', 'student')],
+            'tas' => ['nullable', 'array'],
+            'tas.*' => ['integer', 'distinct', Rule::exists('course_user', 'user_id')->where('course_id', $this->input('course'))->where('role', 'ta')],
+            'brief' => ['nullable', File::types(['pdf'])->max('25mb'), 'extensions:pdf'],
+            'confirmed' => $this->route('project')?->status === 'active' ? ['required', 'accepted'] : ['nullable'],
             'permission' => ['nullable', Rule::in(self::PERMISSIONS)],
         ];
     }
@@ -118,6 +125,9 @@ class StoreProjectRequest extends FormRequest
                 return;
             }
 
+            if (mb_strlen(implode(' ', $this->input('goals', []))) > 2000) {
+                $validator->errors()->add('goals', 'Goals must total at most 2,000 characters.');
+            }
             $course = Course::find($this->input('course'));
             $start = CarbonImmutable::parse($course->starts_on)->startOfDay();
             $end = CarbonImmutable::parse($course->ends_on)->endOfDay();

@@ -80,7 +80,7 @@
                         </p>
                     </div>
 
-                    <x-button variant="secondary" class="courses-page__export" aria-describedby="courses-demo-note">
+                    <x-button variant="secondary" class="courses-page__export" :href="route('professor.courses.export', $selectedCourse['id'])">
                         Export roster
                     </x-button>
                 </div>
@@ -146,13 +146,11 @@
                         <div>
                             <h3>Course roster</h3>
                             <p class="ms-muted">
-                                Sample roster preview
+                                Admin-imported course roster
                             </p>
                         </div>
 
-                        <button type="button" class="courses-page__manage" aria-describedby="courses-demo-note">
-                            Manage roster
-                        </button>
+                        <span class="ms-muted">Roster managed by Admin</span>
                     </div>
 
                     @forelse ($selectedCourse['students'] as $student)
@@ -166,7 +164,7 @@
 
                             <div class="courses-page__student-info">
                                 <strong>{{ $student['name'] }}</strong>
-                                <small class="ms-muted">Sample student</small>
+                                <small class="ms-muted">{{ $student['email'] }}</small>
                             </div>
 
                             <x-badge
@@ -177,21 +175,21 @@
                         </div>
                     @empty
                         <p class="ms-muted">
-                            No sample roster entries are available for this course.
+                            No students have been enrolled in this course yet.
                         </p>
                     @endforelse
 
                     @if (count($selectedCourse['students']) > 0)
                         <p class="ms-caption ms-muted">
                             Showing {{ count($selectedCourse['students']) }}
-                            sample entries out of
+                            entries out of
                             {{ $selectedCourse['studentCount'] }} enrolled students.
                         </p>
                     @endif
                 </section>
 
                 <p id="courses-demo-note" class="ms-caption ms-muted">
-                    Export and roster management are not connected yet.
+                    Only an administrator may import or change the course roster.
                 </p>
 
             </x-card>

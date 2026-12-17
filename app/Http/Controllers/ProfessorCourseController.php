@@ -4,37 +4,17 @@ namespace App\Http\Controllers;
 
 use App\Models\Course;
 use App\Models\Project;
-use App\Support\CurrentUser;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class ProfessorCourseController extends Controller
 {
-    /**
-     * Sample roster figures until enrolments are stored (there is no roster table yet), by course code.
-     */
-    private const SAMPLE_ROSTERS = [
-        'CS 490' => [
-            'studentCount' => 24, 'taCount' => 1, 'unassignedCount' => 2,
-            'students' => [
-                ['name' => 'Aya Hassan', 'team' => 'Team 1'],
-                ['name' => 'Malek Mansour', 'team' => 'Team 2'],
-                ['name' => 'Nour Saleh', 'team' => 'Team 3'],
-                ['name' => 'Karim Saleh', 'team' => null],
-            ],
-        ],
-        'CS 342' => ['studentCount' => 28, 'taCount' => 0, 'unassignedCount' => 28, 'students' => []],
-        'CS 210' => ['studentCount' => 31, 'taCount' => 0, 'unassignedCount' => 31, 'students' => []],
-    ];
-
     public function index(Request $request): View
     {
-        $professor = CurrentUser::get();
-
         // The professor's courses and their projects come from the database.
-        $courses = Course::where('professor_id', $professor?->id)
-            ->with(['projects' => fn ($query) => $query->withCount(['teams', 'milestones'])->orderBy('created_at')])
+        $courses = Course::forProfessor($request->user())->with('members')
+            ->with(['projects' => fn ($query) => $query->ownedBy($request->user())->with('teams.members')->withCount(['teams', 'milestones'])->orderBy('created_at')])
             // Highest course code first, the order the page always listed them in (CS 490, CS 342, CS 210).
             ->orderByDesc('code')
             ->get()
@@ -44,7 +24,11 @@ class ProfessorCourseController extends Controller
                 'semester' => $course->semester,
                 'tone' => $course->tone,
                 'schedule' => $course->schedule ?? 'Schedule not assigned',
-                ...(self::SAMPLE_ROSTERS[$course->code] ?? ['studentCount' => 0, 'taCount' => 0, 'unassignedCount' => 0, 'students' => []]),
+                'id' => $course->id,
+                'studentCount' => $course->members->where('pivot.role', 'student')->count(),
+                'taCount' => $course->members->where('pivot.role', 'ta')->count(),
+                'unassignedCount' => $course->members->where('pivot.role', 'student')->filter(fn ($student) => $course->projects->flatMap->teams->every(fn ($team) => ! $team->members->contains('id', $student->id)))->count(),
+                'students' => $course->members->where('pivot.role', 'student')->map(fn ($student) => ['name' => $student->name, 'email' => $student->email, 'team' => $course->projects->flatMap->teams->filter(fn ($team) => $team->members->contains('id', $student->id))->pluck('name')->implode(', ') ?: null])->all(),
                 'projects' => $course->projects->map(fn (Project $project) => [
                     'title' => $project->title,
                     'teams' => $project->teams_count,
@@ -68,5 +52,20 @@ class ProfessorCourseController extends Controller
             'selectedId' => $selectedId,
             'selectedCourse' => $selectedId !== null ? $courses[$selectedId] : null,
         ]);
+    }
+
+    public function export(Request $request, Course $course)
+    {
+        abort_unless(Course::forProfessor($request->user())->whereKey($course->id)->exists(), 403);
+
+        return response()->streamDownload(function () use ($course) {
+            $file = fopen('php://output', 'w');
+            fputcsv($file, ['Name', 'Email']);
+            foreach ($course->members()->where('course_user.role', 'student')->orderBy('name')->cursor() as $student) {
+                $safe = fn ($value) => preg_match('/^[=+@\-\t\r]/', $value) ? "'".$value : $value;
+                fputcsv($file, [$safe($student->name), $safe($student->email)]);
+            }
+            fclose($file);
+        }, 'course-'.$course->id.'-roster.csv', ['Content-Type' => 'text/csv']);
     }
 }
