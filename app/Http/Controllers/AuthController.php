@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
+use App\Support\ZinaDemoData;
 use Illuminate\Validation\Rules\Password;
 
 class AuthController extends Controller
@@ -20,12 +21,11 @@ class AuthController extends Controller
 
     public function showLogin() { return view('auth.login'); }
     public function showRegister() { return view('auth.register'); }
-
     public function login(Request $request)
     {
         $credentials = $request->validate([
-            'email' => ['required', 'email'],
-            'password' => ['required', 'string'],
+            'email' => ['required', 'string', 'email:filter', 'max:255'],
+            'password' => ['required', 'string', 'max:4096'],
         ]);
 
         $key = 'sign-in:'.strtolower($credentials['email']).'|'.$request->ip();
@@ -52,16 +52,25 @@ class AuthController extends Controller
         }
 
         $request->session()->regenerate();
-        return redirect()->intended(route(DashboardRoute::name($request->user())));
+        // Don't carry a prototype viewer or an old intended destination into a new login.
+        $request->session()->forget(ZinaDemoData::SESSION_KEY);
+
+        return redirect()->route(DashboardRoute::name($request->user()));
     }
 
     public function register(Request $request)
     {
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:161'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'name' => ['required', 'string', 'max:161', 'regex:/\A[^\p{C}]+\z/u'],
+            'email' => ['required', 'string', 'email:filter', 'max:255', 'unique:users,email'],
             'account_type' => ['required', 'in:miu,independent'],
-            'password' => ['required', 'confirmed', Password::min(8)],
+            'password' => ['required', 'confirmed', Password::min(8)->max(128)],
+        ], [
+            'name.regex' => 'Enter a name without control characters.',
+            'email.unique' => 'An account already uses this email. Sign in instead or use another email.',
+            'password.confirmed' => 'The passwords do not match. Check both fields and try again.',
+            'password.min' => 'Use at least 8 characters for your password.',
+            'password.max' => 'Use 128 characters or fewer for your password.',
         ]);
 
         if ($validated['account_type'] === 'miu' && ! str_ends_with(strtolower($validated['email']), '@miuegypt.edu.eg')) {
