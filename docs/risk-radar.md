@@ -1,9 +1,7 @@
 # Risk Radar
 
-Route: `/professor/risk-radar`, named `professor.risk-radar.index`.
+`/professor/risk-radar` reads task signals and separate contribution evidence from authorized database teams. Laravel calls a bearer-protected, loopback-only Python logistic-regression HTTP service. No weighted contribution score or automatic grade is produced.
 
-This screen is an ML-ready presentation of a sample prediction contract from `ProfessorRiskRadarController`. Each team has an ID, risk level, progress and activity signals, workload, inactive days, estimated delay, recommended action, and member activity. The selected team propagates between chart bubbles, team quick selectors, contribution dropdown, forecast card, and what-if simulator. The report export downloads sample CSV.
+Missing task inputs show Insufficient Data. Missing or unapproved models, malformed responses and service failures show Unavailable. Available results identify their model and generation time, factors and probability band. CSV export contains recorded results.
 
-All values are illustrative and hard-coded. There is no trained model, confidence score, live activity provider, or current course data. The what-if calculation illustrates arithmetic on sample delay; it is not model inference and does not change the actual deadline. Contribution is an activity index, not work share or a grade. Do not present model accuracy or calibrated probabilities until the model supplies them.
-
-For ML integration, replace the fixture with an authenticated service and keep the UI contract explicit: team and milestone IDs, risk category, signal values with measurement windows and timestamps, forecast horizon, explanation grounded in supplied signals, recommended actions, model/version and generated time. Show confidence only after calibration. Authorization must scope results to the professor's course; handle unavailable/stale predictions and omit sensitive student attributes from model inputs unless explicitly approved.
+The free standard-library training/evaluation tools and current model-data limitation are documented in [Phase II backend notes](phase2-nadine.md). A reviewed training dataset has not been supplied, and no prediction accuracy is claimed.

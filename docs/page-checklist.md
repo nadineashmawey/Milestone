@@ -1,12 +1,13 @@
-# Page implementation checklist
+# Nadine's Phase II checklist
 
-- [x] Courses
-- [x] Create Project
-- [x] Submissions / Reviews (frontend preview)
-- [x] Risk Radar (sample-data prototype; trained ML integration pending)
-- [x] Extensions (sample-data frontend; notification and audit backend integration pending)
-- [ ] Shared navbar in all its design variations: signed-out and signed-in states, role-specific links, active page, account avatar and menu, notifications, help, theme controls, and responsive/mobile layouts. Implement from supplied designs; connect authentication and account actions during backend integration.
+- [x] Courses: persisted roster, scoped records and CSV export.
+- [x] Create Project: validation, drafts, publication, people, protected brief and notifications.
+- [x] Submissions: versioned uploads, reviews, grading and final locks.
+- [x] Extensions: team deadlines, audit history, reminders and CSV export.
+- [x] Risk Radar: database signals, local inference interface and truthful failure states.
+- [x] Automated authorization/business-rule tests, MariaDB workflow tests and Python algorithm tests.
+- [ ] Supply labelled risk outcomes, evaluate the model and approve its probability bands.
+- [ ] Complete teammate UI integrations and whole-system acceptance.
+- [ ] Complete browser visual review; the automation tool timed out during this session.
 
-Backend integration remains pending for all prototype pages.
-
-Replay has been removed from the project scope. Do not implement a Replay page or include Replay in any navbar variation.
+Replay is excluded. See [Phase II implementation and SDD notes](phase2-nadine.md).

@@ -1,11 +1,7 @@
-# Submissions / Reviews
+# Submissions and reviews
 
-Route: `/professor/submissions`, named `professor.submissions.index`.
+`/professor/submissions` is the authenticated, database-backed review queue. Filter by status, team or milestone; open a submission to download protected files, inspect versions, save a review draft, post feedback, request resubmission, approve or finalize a grade. Finalized grades are locked. Stale reviews are rejected.
 
-Uses the shared professor layout, button/badge components, design tokens, and page-scoped CSS/JavaScript. Controller fixtures isolate sample data for replacement with authorized backend records.
+The student leader upload integration is `/student/milestone-submissions`. Files are validated and stored as protected MariaDB binary records. Every successful upload creates a new version; a failed transaction preserves the previous one.
 
-Working frontend interactions: queue filters with empty state, team-specific data, available versions and filenames, weighted rubric grade (10/15/15/10 points), TA feedback copying, comment bank, optional individual adjustments, per-team draft state, and confirmation dialogs. Team grade remains separate from individual adjustments. Save draft uses sessionStorage in the current browser tab and reports storage failures. Switching document versions does not replace the latest-submission grading draft.
-
-Sample document illustration, attachments, GitHub activity, rosters, TA feedback, and timestamps are placeholders. No real files were supplied. File controls explain the missing integration. Approval and resubmission are explicitly preview actions; they do not lock grades, send notifications, or persist to a server. Authentication, authorization, final-grade locking, actual upload URLs, version-specific evidence, server validation, and backend storage remain pending.
-
-See `page-checklist.md` for remaining pages and shared navbar work.
+See [Phase II backend notes](phase2-nadine.md) for grading rules, TA permissions and requirement-to-test mapping.
