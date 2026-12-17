@@ -86,11 +86,12 @@
                     <label for="password">Password</label>
                     <div class="password-wrap">
                         <input class="ms-input" type="password" id="password" name="password"
-                               autocomplete="new-password" placeholder="At least 8 characters" minlength="8" maxlength="128" aria-describedby="password-hint" required @if ($errors->has('password')) aria-invalid="true" @endif>
+                               autocomplete="new-password" placeholder="At least 8 characters" maxlength="128" aria-describedby="password-hint password-live-feedback" required @if ($errors->has('password')) aria-invalid="true" @endif>
                         <button type="button" class="password-toggle"
                                 data-toggle-password="password" aria-pressed="false">Show</button>
                     </div>
                     <small id="password-hint" class="field-hint">Use at least 8 characters. A longer passphrase is easier to remember.</small>
+                    <small id="password-live-feedback" class="field-hint" aria-live="polite"></small>
                     @error('password')<small class="field-error" id="password-error">{{ $message }}</small>@enderror
                 </div>
 
@@ -99,7 +100,7 @@
                     <div class="password-wrap">
                         <input class="ms-input" type="password" id="password_confirmation"
                                name="password_confirmation" autocomplete="new-password"
-                               placeholder="Enter it again" minlength="8" maxlength="128" required @if ($errors->has('password')) aria-invalid="true" aria-describedby="password-error" @endif>
+                               placeholder="Enter it again" maxlength="128" required @if ($errors->has('password')) aria-invalid="true" aria-describedby="password-error" @endif>
                         <button type="button" class="password-toggle"
                                 data-toggle-password="password_confirmation" aria-pressed="false">Show</button>
                     </div>
@@ -135,6 +136,7 @@ if (errorSummary) errorSummary.focus();
     if (!form) return;
     var password = document.getElementById('password');
     var confirmation = document.getElementById('password_confirmation');
+    var passwordFeedback = document.getElementById('password-live-feedback');
     var confirmError = document.createElement('small');
     confirmError.className = 'field-error';
     confirmError.id = 'confirmation-error';
@@ -153,13 +155,28 @@ if (errorSummary) errorSummary.focus();
             if (confirmation.getAttribute('aria-describedby') === 'confirmation-error') confirmation.removeAttribute('aria-describedby');
         }
     }
-    password.addEventListener('input', checkConfirmation);
+    function checkPasswordLength() {
+        var tooShort = password.value.length > 0 && password.value.length < 8;
+        passwordFeedback.textContent = tooShort ? (8 - password.value.length) + ' more character' + (8 - password.value.length === 1 ? '' : 's') + ' needed.' : '';
+        if (tooShort) {
+            password.setAttribute('aria-invalid', 'true');
+        } else if (!document.querySelector('[id="password-error"]')) {
+            password.removeAttribute('aria-invalid');
+        }
+        return tooShort;
+    }
+    password.addEventListener('input', function () {
+        checkPasswordLength();
+        checkConfirmation();
+    });
     confirmation.addEventListener('input', checkConfirmation);
     form.addEventListener('submit', function (event) {
+        var tooShort = checkPasswordLength();
         checkConfirmation();
-        if (!form.checkValidity()) {
+        if (tooShort || !form.checkValidity()) {
             event.preventDefault();
-            form.reportValidity();
+            if (tooShort) password.focus();
+            else form.reportValidity();
         }
     });
 })();

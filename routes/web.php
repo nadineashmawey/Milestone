@@ -23,6 +23,11 @@ Route::middleware('guest')->group(function () {
 
     Route::get('/sign-up', [AuthController::class, 'showRegister'])->name('register');
     Route::post('/sign-up', [AuthController::class, 'register'])->name('register.submit');
+
+    Route::get('/password/forgot', [AuthController::class, 'showPasswordRequest'])->name('password.request');
+    Route::post('/password/email', [AuthController::class, 'sendPasswordResetLink'])->middleware('throttle:5,1')->name('password.email');
+    Route::get('/password/reset/{token}', [AuthController::class, 'showPasswordReset'])->name('password.reset');
+    Route::post('/password/reset', [AuthController::class, 'resetPassword'])->name('password.update');
 });
 
 Route::post('/sign-out', [AuthController::class, 'logout'])
@@ -111,6 +116,7 @@ Route::prefix('admin')->name('admin.')->middleware('role:admin')->group(function
     Route::middleware('auth')->group(function () {
         Route::get('/imports', [AdminImportController::class, 'index'])->name('imports');
         Route::post('/imports/preview', [AdminImportController::class, 'preview'])->name('imports.preview');
+        Route::get('/imports/failed-rows', [AdminImportController::class, 'failedRows'])->name('imports.failed-rows');
         Route::post('/imports/confirm', [AdminImportController::class, 'confirm'])->name('imports.confirm');
     });
 });

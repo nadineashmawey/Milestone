@@ -4,15 +4,49 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Support\DashboardRoute;
+use App\Support\ZinaDemoData;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password as PasswordBroker;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
     public function showLogin() { return view('auth.login'); }
     public function showRegister() { return view('auth.register'); }
+    public function showPasswordRequest() { return view('auth.password-request'); }
+    public function showPasswordReset(Request $request, string $token) { return view('auth.password-reset', ['token' => $token, 'email' => $request->query('email')]); }
+
+    public function sendPasswordResetLink(Request $request)
+    {
+        $request->validate(['email' => ['required', 'email:filter', 'max:255']]);
+        PasswordBroker::sendResetLink(['email' => strtolower($request->input('email'))]);
+
+        return back()->with('status', 'If an account uses that email, a password setup link has been sent.');
+    }
+
+    public function resetPassword(Request $request)
+    {
+        $validated = $request->validate([
+            'token' => ['required', 'string'],
+            'email' => ['required', 'email:filter', 'max:255'],
+            'password' => ['required', 'confirmed', Password::min(8)->max(128)],
+        ]);
+        $status = PasswordBroker::reset($validated, function (User $user, string $password): void {
+            $user->forceFill([
+                'password' => Hash::make($password),
+                'remember_token' => Str::random(60),
+                'status' => 'active',
+            ])->save();
+            event(new \Illuminate\Auth\Events\PasswordReset($user));
+        });
+
+        return $status === PasswordBroker::PASSWORD_RESET
+            ? redirect()->route('login')->with('status', 'Your password is set. You can sign in now.')
+            : back()->withErrors(['email' => 'This password setup link is invalid or expired. Request a new one.']);
+    }
 
     public function login(Request $request)
     {
@@ -26,7 +60,10 @@ class AuthController extends Controller
         }
 
         $request->session()->regenerate();
-        return redirect()->intended(route(DashboardRoute::name($request->user())));
+        // Don't carry a prototype viewer or an old intended destination into a new login.
+        $request->session()->forget(ZinaDemoData::SESSION_KEY);
+
+        return redirect()->route(DashboardRoute::name($request->user()));
     }
 
     public function register(Request $request)

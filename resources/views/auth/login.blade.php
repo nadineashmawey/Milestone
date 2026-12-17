@@ -20,6 +20,8 @@
         <h2>Sign in to Milestone</h2>
         <p class="auth-lead">Use your MIU or independent-project account to continue.</p>
 
+        @if (session('status'))<p class="auth-success" role="status">{{ session('status') }}</p>@endif
+
         @if ($errors->any())
             <div class="auth-error" role="alert" tabindex="-1" data-error-summary>
                 <strong>We couldn’t sign you in.</strong>
@@ -45,6 +47,7 @@
             </div>
             <div class="auth-row">
                 <label class="check-inline"><input type="checkbox" name="remember" value="1"> Remember me</label>
+                <a class="auth-link" href="{{ route('password.request') }}">Forgot password?</a>
             </div>
             <button class="ms-button" type="submit">Sign in</button>
         </form>
