@@ -1,0 +1,22 @@
+Demonstration day guide (written for testing the course assistant, not a real course)
+
+Timetable
+Each team has 20 minutes: 12 minutes to demonstrate, 5 minutes for questions and 3 minutes to change over. Demonstrations take place in the Innovation Lab.
+
+Before the day
+Upload your slides by 6 p.m. the evening before. Bring a recorded video of the demonstration in case the network fails. Arrive 15 minutes before your slot.
+
+What to show
+Show a visitor finding a book, booking it and cancelling the booking. Then show one thing an administrator does. Do not show code unless you are asked.
+
+Who speaks
+Every team member speaks for at least two minutes. Someone who is ill on the day can present alone during the following week with a medical note.
+
+How it is marked
+The demonstration is marked out of 25: 10 for the working system, 6 for clear explanation, 5 for answering questions and 4 for keeping to time. Going more than two minutes over time loses all the points for time.
+
+Equipment
+The room has a projector with HDMI and USB-C. Teams bring their own laptop. Phones can be shown with the document camera on the desk.
+
+After the demonstration
+Written feedback arrives within ten working days. Teams may correct small errors in the report until one week after their demonstration.

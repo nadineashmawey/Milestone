@@ -221,3 +221,8 @@
         flex-wrap: wrap;
     }
 }
+.courses-page__material-actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; justify-content: flex-end; }
+.courses-page__material-actions summary { display: flex; align-items: center; min-height: 2.75rem; cursor: pointer; color: var(--color-danger-text); }
+.courses-page__material-form { padding-top: 1rem; border-top: 1px solid var(--color-border); }
+.courses-page__check { display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; }
+.courses-page__check input { width: 1.2rem; height: 1.2rem; }

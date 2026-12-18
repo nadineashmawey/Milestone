@@ -140,6 +140,8 @@
                     @endforelse
                 </section>
 
+                @include('courses.materials', ['courseId' => $selectedCourse['id']])
+
                 {{-- Roster --}}
                 <section class="ms-stack">
                     <div class="courses-page__section-header">

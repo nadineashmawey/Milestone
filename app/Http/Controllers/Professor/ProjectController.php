@@ -19,6 +19,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
@@ -297,6 +298,9 @@ class ProjectController extends Controller
     /** The page after saving; the wizard's autosave (FR-17) asks for JSON and stays where it is. */
     private function redirectTo(Project $project): RedirectResponse|JsonResponse
     {
+        if (! $project->isDraft()) {
+            rescue(fn () => Artisan::call('assistant:sync')); // so the assistant never quotes an old deadline
+        }
         if (request()->expectsJson()) {
             return response()->json(['id' => $project->id, 'action' => route('professor.projects.update', $project), 'saved_at' => now()->display('g:i A')]);
         }

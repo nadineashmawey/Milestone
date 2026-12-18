@@ -15,7 +15,7 @@ final class SystemHealth
     /** @return list<array{label: string, ok: bool, value: string, help: string|null}> */
     public function checks(): array
     {
-        return [$this->database(), $this->scheduler(), $this->queue(), $this->backup(), $this->storage(), $this->mail()];
+        return [$this->database(), $this->scheduler(), $this->queue(), $this->backup(), $this->storage(), $this->mail(), $this->assistant()];
     }
 
     /** @return array{label: string, ok: bool, value: string, help: string|null} */
@@ -73,6 +73,18 @@ final class SystemHealth
         $free = @disk_free_space(storage_path()) ?: 0;
 
         return $this->row('Disk space', $free > 2 * 1024 ** 3, number_format($free / 1024 ** 3, 1).' GB free', 'Less than 2 GB left. Uploads and backups may fail.');
+    }
+
+    private function assistant(): array
+    {
+        if (! config('assistant.enabled')) {
+            return $this->row('Course assistant', true, 'Turned off');
+        }
+        $states = DB::table('assistant_sources')->whereNotNull('approved_at')->selectRaw('state, COUNT(*) AS total')->groupBy('state')->pluck('total', 'state');
+        $failed = (int) ($states['failed'] ?? 0);
+
+        return $this->row('Course assistant', $failed === 0, (int) ($states['ready'] ?? 0).' documents ready, '.(int) ($states['pending'] ?? 0)." waiting, {$failed} failed",
+            'Check that Ollama and Chroma are running. Everything else works without them. See docs/assistant.md.');
     }
 
     private function mail(): array

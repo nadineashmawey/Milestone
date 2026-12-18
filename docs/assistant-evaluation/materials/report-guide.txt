@@ -1,0 +1,25 @@
+Report writing guide (written for testing the course assistant, not a real course)
+
+Length and format
+The final report is between 3,000 and 4,000 words, without the appendices. Use 11 point text, 1.5 line spacing and numbered headings. Hand it in as a PDF.
+
+Order of the sections
+The report starts with a one-page summary, followed by the introduction, requirements, design, implementation, testing, results and conclusion. References and appendices come last.
+
+The summary
+The summary states the problem, what you built and the two most important results. Write it last. It contains no references and no figures.
+
+Requirements section
+List each requirement with a number, its source and its priority. Use the words must, should and could for priority. Every requirement must be testable.
+
+Design section
+Include one context diagram, one entity relationship diagram and one sequence diagram for making a booking. Explain two design choices you rejected and why.
+
+Figures and tables
+Every figure and table has a number and a caption, and the text mentions it before it appears. Screenshots are no wider than the page and show sample data, never real people's details.
+
+References
+Use the IEEE style. Cite at least eight sources, and at least three of them must be peer reviewed. Web pages need the date you opened them.
+
+Reflection
+Each student writes a personal reflection of 300 words in Appendix A. It describes one thing that went well, one that did not, and what you would do differently.

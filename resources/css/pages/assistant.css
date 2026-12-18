@@ -1,0 +1,20 @@
+/* The student course assistant (resources/views/assistant). */
+.ask-layout { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 1.25rem; align-items: start; }
+.ask-panel { display: grid; gap: 1.2rem; }
+.ask-log { display: grid; gap: 1.4rem; max-height: 60vh; overflow-y: auto; }
+.ask-turn { display: grid; gap: .6rem; }
+.ask-question { justify-self: end; max-width: 85%; margin: 0; padding: .7rem 1rem; border-radius: 1rem 1rem .3rem 1rem; background: var(--color-info-bg); overflow-wrap: anywhere; white-space: pre-line; }
+.ask-card { max-width: 46rem; padding: .9rem 1.1rem; border: 1px solid var(--color-border); border-radius: 1rem 1rem 1rem .3rem; background: var(--color-page); overflow-wrap: anywhere; }
+.ask-card p { margin: 0; }
+.ask-card h3 { margin: 1rem 0 .4rem; font-size: var(--font-small); }
+.ask-answer { line-height: 1.6; white-space: pre-line; }
+.ask-sources { display: grid; gap: .6rem; margin: 0; padding-left: 1.4rem; }
+.ask-card.is-error, .ask-card.is-access_denied { border-color: var(--color-danger-text); }
+.ask-card.is-unavailable_source { border-color: var(--color-warning-text); }
+.ask-loading { color: var(--color-muted); animation: ask-wait 1.4s ease-in-out infinite alternate; }
+.ask-form { display: grid; gap: .5rem; padding-top: 1rem; border-top: 1px solid var(--color-border); }
+.ask-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .7rem; align-items: end; }
+.ask-row textarea { resize: vertical; }
+@keyframes ask-wait { to { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .ask-loading { animation: none; } }
+@media (max-width: 64rem) { .ask-layout { grid-template-columns: minmax(0, 1fr); } }

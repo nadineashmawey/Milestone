@@ -27,6 +27,8 @@ export default defineConfig({
                 'resources/css/pages/ta-issues.css',
                 'resources/css/pages/work.css',
                 'resources/css/pages/calendar.css',
+                'resources/css/pages/assistant.css',
+                'resources/js/pages/assistant.js',
                 'resources/js/ta-issues.js',
             ],
             refresh: true,

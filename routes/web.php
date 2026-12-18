@@ -313,6 +313,18 @@ Route::middleware(['auth', 'role:student', 'project.open', 'throttle:20,1'])->pr
         Route::delete('/share', 'unshare')->name('unshare');
     });
 
+// FR-104 to FR-113: the student course assistant, and the course materials it may read.
+Route::middleware(['auth', \App\Http\Middleware\EnsureAcademicAccountIsActive::class])->group(function (): void {
+    Route::get('/student/assistant', [\App\Http\Controllers\AssistantController::class, 'show'])->middleware('role:student')->name('student.assistant.show');
+    Route::post('/student/assistant', [\App\Http\Controllers\AssistantController::class, 'ask'])->middleware(['role:student', 'throttle:10,1'])->name('student.assistant.ask');
+    Route::get('/materials/{source}', [\App\Http\Controllers\CourseMaterialController::class, 'show'])->name('materials.show');
+    Route::middleware(['role:professor', 'throttle:20,1'])->name('professor.materials.')->controller(\App\Http\Controllers\CourseMaterialController::class)->group(function (): void {
+        Route::post('/professor/courses/{course}/materials', 'store')->name('store');
+        Route::patch('/professor/materials/{source}', 'update')->name('update');
+        Route::delete('/professor/materials/{source}', 'destroy')->name('destroy');
+    });
+});
+
 // FR-73: the calendar, at each role's own address, and personal reminders.
 Route::middleware(['auth', \App\Http\Middleware\EnsureAcademicAccountIsActive::class])->controller(\App\Http\Controllers\CalendarController::class)->group(function (): void {
     foreach (['student', 'professor', 'ta'] as $role) {

@@ -20,6 +20,7 @@
     <env name="DB_DATABASE" value="milestone_backend_test" force="true" />
     <env name="DB_URL" value="" force="true" />
     <env name="MAIL_MAILER" value="array" />
+    <env name="ASSISTANT_ENABLED" value="false"/>
     <env name="QUEUE_CONNECTION" value="sync" />
     <env name="SESSION_DRIVER" value="array" />
     <env name="PULSE_ENABLED" value="false" />

@@ -16,6 +16,7 @@ return [
             ['label' => 'Milestones', 'icon' => 'clock', 'route' => 'student.milestones.index', 'params' => ['project' => 'current'], 'active' => ['student.milestones.*']],
             ['label' => 'Team', 'icon' => 'users', 'route' => 'student.team.show', 'params' => ['project' => 'current'], 'active' => ['student.team.*']],
             ['label' => 'Calendar', 'icon' => 'calendar', 'route' => 'student.calendar.index'],
+            ['label' => 'Assistant', 'icon' => 'help', 'route' => 'student.assistant.show'],
         ],
         'professor' => [
             ['label' => 'Dashboard', 'icon' => 'grid', 'route' => 'professor.dashboard'],

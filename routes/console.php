@@ -2,6 +2,7 @@
 
 use App\Jobs\RefreshGithubEvidence;
 use App\Models\GithubRepository;
+use App\Services\Assistant\SourceLibrary;
 use App\Services\SystemHealth;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -11,6 +12,12 @@ use Illuminate\Support\Facades\Schedule;
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+Artisan::command('assistant:sync', function (SourceLibrary $library) {
+    if (config('assistant.enabled')) {
+        $library->sync();
+    }
+})->purpose('Give the course assistant the documents that are new or changed');
 
 Artisan::command('github:refresh', function () {
     GithubRepository::has('contributors')->whereHas('team.project', fn ($project) => $project->where('status', 'active'))
@@ -22,6 +29,7 @@ Schedule::command('academic:remind')->hourly()->withoutOverlapping();
 Schedule::command('academic:refresh-risk')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('tasks:overdue')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('calendar:remind')->everyMinute()->withoutOverlapping();
+Schedule::command('assistant:sync')->everyFifteenMinutes()->withoutOverlapping();
 Schedule::command('github:refresh')->hourly()->withoutOverlapping();
 Schedule::command('db:backup')->dailyAt('02:00')->withoutOverlapping();
 

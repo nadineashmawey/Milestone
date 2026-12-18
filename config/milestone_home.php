@@ -8,7 +8,7 @@ $faqs = [
     'who-submits' => ['Who can submit academic milestones?', 'Only the team leader assigned by the professor or TA. They can edit and resubmit before the deadline, and every version keeps its submitter and timestamp.'],
     'team-deadline' => ['What happens at the team-choosing deadline?', 'Teams lock and pending requests are cancelled. Unassigned students are placed automatically or by the professor, depending on the mode the professor chose.'],
     'leave-team' => ['Can I leave my team?', 'Not on your own. You send a leave request to the professor, and you stay on the team until they approve it.'],
-    'ai-grading' => ['Does the AI grade students?', 'No. Risk and contribution signals are evidence for the professor, clearly labelled as simulated in this prototype. Grades are always set and released by the professor.'],
+    'ai-grading' => ['Does the AI grade students?', 'No. Risk estimates and contribution counts are evidence for the professor, and they’re labelled as estimates. Grades are always set and released by the professor.'],
     'grade-changes' => ['Can a finalised grade be changed?', 'No. Once the professor finalises a grade it is locked. Disputes are handled by email with the professor, outside Milestone.'],
 ];
 
@@ -45,7 +45,7 @@ return [
                 'Team size' => 'Minimum and maximum set by the professor',
                 'Submissions' => 'Leader submits each milestone; late work is flagged, not penalised',
                 'Grades' => 'Professor only, per team, locked once finalised',
-                'After the course' => 'Read-only 30 days after the semester ends',
+                'After the course' => 'Read-only once the professor completes it, and kept for one year',
             ],
         ],
         'independent' => [

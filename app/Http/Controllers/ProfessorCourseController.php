@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AssistantSource;
 use App\Models\Course;
 use App\Models\Project;
 use Illuminate\Http\Request;
@@ -50,6 +51,8 @@ class ProfessorCourseController extends Controller
         return view('courses.index', [
             'courses' => $courses,
             'selectedId' => $selectedId,
+            'materials' => $selectedId !== null ? AssistantSource::where('kind', 'material')->where('course_id', $courses[$selectedId]['id'])
+                ->latest('id')->get(['id', 'title', 'file_name', 'size', 'state', 'failure', 'approved_at']) : collect(),
             'selectedCourse' => $selectedId !== null ? $courses[$selectedId] : null,
         ]);
     }

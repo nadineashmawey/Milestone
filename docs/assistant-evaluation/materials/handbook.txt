@@ -1,0 +1,25 @@
+Web Systems project handbook (written for testing the course assistant, not a real course)
+
+Purpose of the project
+Teams design, build and test a booking website for a small community library. The project runs for twelve weeks and is worth 40 percent of the course mark.
+
+Teams
+Each team has four or five students. Every team names one person as its coordinator, who runs the weekly meeting and sends the minutes. Teams meet with their teaching assistant every second Tuesday in room B214.
+
+Technology
+The website must use PHP and MySQL. Teams may choose any CSS framework. Page builders such as WordPress and Wix are not allowed, because the project assesses the code you write yourselves.
+
+Code repository
+Keep all code in one Git repository. Every change goes through a pull request that another team member approves. Commit messages start with the number of the task they belong to.
+
+Accessibility
+All pages must work with the keyboard alone. Text needs a contrast ratio of at least 4.5 to 1. Every image that carries meaning has alternative text.
+
+Testing
+Write automated tests for the booking rules. At least 60 percent of the booking code must be covered. Record manual test results in the test log, with the date, the tester and the outcome.
+
+Using outside help
+You may use open-source libraries if you list them, with their licences, in the appendix of the final report. Code copied without naming its source is treated as plagiarism. You may use AI tools to explain errors, but not to write whole features, and you must describe how you used them.
+
+Contact
+Ask technical questions in the weekly lab first. Questions about marks go to the course professor by email.
