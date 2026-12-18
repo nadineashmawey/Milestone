@@ -9,7 +9,7 @@ All values live in `resources/css/tokens.css` as CSS custom properties. Use them
 | Group | Examples |
 | --- | --- |
 | Brand colours (SRS §12.3) | `--color-royal-blue` `#1F4FFF`, `--color-violet` `#B565F0`, `--color-yellow` `#FFD93B`, `--color-coral` `#EE6B6B`, `--color-light-blue` `#4D7CFF`, `--color-green` `#8FD18A` |
-| Text and surfaces | `--color-ink` `#1E1F3B`, `--color-ink-2` `#3A3D5C`, `--color-muted` `#5B6580`, `--color-faint` `#707A93`, `--color-icon` `#9AA3B8`, `--color-border` `#D5DAE8`, `--color-line` `#E1E5EF`, `--color-lavender` `#E8EBF5`, `--color-page` `#F5F6FB`, `--color-surface` `#FFFFFF` |
+| Text and surfaces | `--color-ink` `#1E1F3B`, `--color-ink-2` `#3A3D5C`, `--color-muted` `#5B6580`, `--color-faint` `#646D87`, `--color-icon` `#9AA3B8`, `--color-border` `#D5DAE8`, `--color-line` `#E1E5EF`, `--color-lavender` `#E8EBF5`, `--color-page` `#F5F6FB`, `--color-surface` `#FFFFFF` |
 | Roles | `--color-primary`, `--color-primary-hover`, `--color-text`, and the paired status colours `--color-{info,success,warning,danger,review}-{bg,text}` |
 | Fixed in both modes | `--color-white` (text on coloured fills), `--color-night` (sections that stay dark, dark text on yellow, green, violet and coral), `--color-on-night`, `--color-on-night-muted`, `--color-periwinkle`, `--color-shadow` |
 | Links | `--color-link` and `--color-link-hover` for blue text. `--color-primary` is for fills with white text. |

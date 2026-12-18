@@ -74,7 +74,7 @@
                         <h3 class="pf-subhead">Accessibility</h3>
                         <p class="as-meta">Applies to every page once you save.</p>
                         <div class="pf-fields">
-                            <x-select id="pf-text-size" name="text_size" label="Text size" :options="$options['text_size']" :selected="(string) old('text_size', $v['text_size'])" />
+                            <x-select id="pf-text-size" name="text_size" label="Text size" :options="$options['text_size']" :selected="old('text_size', $v['text_size'])" />
                         </div>
                         @foreach (['high_contrast' => ['High contrast', 'Stronger borders and text'], 'reduce_motion' => ['Reduce motion', 'Turns off animations']] as $field => [$label, $hint])
                             <label class="pf-switch">

@@ -31,10 +31,8 @@ class UpdateProfileRequest extends FormRequest
         }
 
         $this->merge([
-            'first_name' => trim((string) $this->input('first_name')),
-            'last_name' => trim((string) $this->input('last_name')),
             'notifications' => $notifications,
-            'text_size' => (string) $this->input('text_size', '100'),
+            'text_size' => $this->input('text_size') ?? '100',
             'high_contrast' => $this->boolean('high_contrast'),
             'reduce_motion' => $this->boolean('reduce_motion'),
         ]);
@@ -45,7 +43,7 @@ class UpdateProfileRequest extends FormRequest
      */
     public function rules(): array
     {
-        $name = ['required', 'string', 'max:50', "regex:/^[\pL][\pL\s'’.-]*$/u"];
+        $name = ['bail', 'required', 'string', 'max:50', "regex:/^\pL[\pL\pM\s'’.-]*$/u"]; // \pM: accents and Arabic vowel marks
 
         return [
             'first_name' => $name,
@@ -53,7 +51,7 @@ class UpdateProfileRequest extends FormRequest
             'date_format' => ['required', Rule::in(array_keys(ZinaDemoData::DISPLAY_OPTIONS['date_format']))],
             'time_format' => ['required', Rule::in(array_keys(ZinaDemoData::DISPLAY_OPTIONS['time_format']))],
             'week_start' => ['required', Rule::in(array_keys(ZinaDemoData::DISPLAY_OPTIONS['week_start']))],
-            'text_size' => ['required', Rule::in(array_keys(ZinaDemoData::DISPLAY_OPTIONS['text_size']))],
+            'text_size' => ['required', 'string', Rule::in(array_keys(ZinaDemoData::DISPLAY_OPTIONS['text_size']))],
             'high_contrast' => ['boolean'],
             'reduce_motion' => ['boolean'],
             'notifications' => ['required', 'array'],

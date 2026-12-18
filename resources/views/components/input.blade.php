@@ -1,5 +1,6 @@
 @props(['id', 'name', 'label', 'type' => 'text', 'help' => null, 'error' => null])
 @php
+    $attributes = is_array($attributes->get('value')) ? $attributes->except('value') : $attributes; // a changed form can send a list
     $message = $error ?? $errors->first($name);
     $description = trim(($attributes->get('aria-describedby') ?? '').' '.(($message || $help) ? $id.'-message' : ''));
 @endphp

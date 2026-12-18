@@ -31,7 +31,7 @@
                     @if ($independent)
                         <p>Start an independent project and invite up to nine teammates, or join one with the invite code a teammate shared.</p>
                     @else
-                        <p>Join a course project with the code your professor shared, or start an independent project and invite up to nine teammates.</p>
+                        <p>Your course projects show up here once your professor adds you. You can also join an independent project with a code, or start your own and invite up to nine teammates.</p>
                     @endif
                     <div class="as-empty-actions">
                         @if ($independent && $createHref)
@@ -82,7 +82,7 @@
                                 <h2 id="sd-projects-title">My projects</h2>
                                 <p>Academic and independent work</p>
                             </div>
-                            <a class="as-text-link" href="{{ $joinHref }}">All projects @include('public.partials.icon', ['name' => 'arrow', 'size' => 16])</a>
+                            <a class="as-text-link" href="{{ $projectsHref }}">All projects @include('public.partials.icon', ['name' => 'arrow', 'size' => 16])</a>
                         </div>
                         <ul class="as-rows">
                             @foreach ($d['projects'] as $project)

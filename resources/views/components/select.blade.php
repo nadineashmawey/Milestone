@@ -1,5 +1,6 @@
 @props(['id', 'name', 'label', 'options' => [], 'selected' => null, 'placeholder' => null, 'help' => null, 'error' => null])
 @php
+    $selected = is_scalar($selected) ? $selected : null; // a changed form can send a list here
     $message = $error ?? $errors->first($name);
     $description = trim(($attributes->get('aria-describedby') ?? '').' '.(($message || $help) ? $id.'-message' : ''));
 @endphp

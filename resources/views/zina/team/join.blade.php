@@ -33,6 +33,9 @@
             @if ($preview['is_member'])
                 <h2 id="st-join-preview-title">You’re already a member.</h2>
                 <p><x-button :href="route('student.team.show', $preview['project']->id)">Go to the team</x-button></p>
+            @elseif ($preview['is_finished'])
+                <h2 id="st-join-preview-title">This project is finished.</h2>
+                <p>Nobody new can join. Ask {{ $preview['leader'] ?? 'the leader' }} if you think this is a mistake.</p>
             @elseif ($invitation)
                 <h2 id="st-join-preview-title">You’re invited to join.</h2>
                 <p>The invitation expires {{ $invitation->expires_at->format('M j') }}. Once you accept, you see the project’s tasks, files and history.</p>

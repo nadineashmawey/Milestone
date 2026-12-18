@@ -64,7 +64,7 @@ class StudentMilestonesTest extends TestCase
     {
         return [
             'document' => UploadedFile::fake()->createWithContent('design-v2.pdf', '%PDF-1.7 design document, version 2'),
-            'presentation' => UploadedFile::fake()->createWithContent('design-v2.pptx', 'slides for version 2'),
+            'presentation' => UploadedFile::fake()->createWithContent('design-v2.pptx', "PK\x03\x04 slides for version 2"),
             'checklist' => ['final' => '1', 'access' => '1', 'approved' => '1'],
             ...$overrides,
         ];
@@ -212,7 +212,7 @@ class StudentMilestonesTest extends TestCase
     public function test_a_new_draft_replaces_the_old_one_and_can_be_discarded(): void
     {
         $this->asLeader()->post(self::DRAFT, $this->validDraft());
-        $this->post(self::DRAFT, $this->validDraft(['document' => UploadedFile::fake()->createWithContent('design-v2b.pdf', 'again')]));
+        $this->post(self::DRAFT, $this->validDraft(['document' => UploadedFile::fake()->createWithContent('design-v2b.pdf', '%PDF-1.7 again')]));
         $this->assertSame(1, SubmissionDraft::count());
 
         $this->post(self::PAGE.'/m2/draft/discard')->assertRedirect(self::PAGE.'#submit');

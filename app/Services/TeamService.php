@@ -254,7 +254,7 @@ final class TeamService
                     'status' => ProjectInvitation::STATUSES[$invite->status],
                     'note' => $this->invitationNote($invite),
                 ])->all(),
-                'join_requests' => $project->joinRequests()->where('status', 'pending')->with('user')->oldest('id')->get()->map(fn (JoinRequest $request) => [
+                'join_requests' => $project->joinRequests()->where('status', 'pending')->whereHas('user')->with('user')->oldest('id')->get()->map(fn (JoinRequest $request) => [
                     'id' => (string) $request->id,
                     'person' => $this->projects->person($request->user),
                     'status' => 'Pending',
@@ -268,7 +268,7 @@ final class TeamService
         $deadline = $this->deadline($project);
         $hoursLeft = $deadline ? (int) $this->now()->diffInHours($deadline, false) : null;
         $capacity = $this->teamMax($project);
-        $requests = $project->teamRequests()->with(['sender', 'recipient'])->where(fn ($query) => $query->where('sender_id', $viewer->id)->orWhere('recipient_id', $viewer->id))->oldest('id')->get();
+        $requests = $project->teamRequests()->whereHas('sender')->whereHas('recipient')->with(['sender', 'recipient'])->where(fn ($query) => $query->where('sender_id', $viewer->id)->orWhere('recipient_id', $viewer->id))->oldest('id')->get();
 
         return [
             ...$base,
@@ -282,7 +282,8 @@ final class TeamService
             'deadline_label' => $deadline?->display('D, M j · g:i A') ?? 'No deadline set',
             'deadline_countdown' => match (true) {
                 $hoursLeft === null => ['label' => 'Open', 'tone' => 'info'],
-                $hoursLeft > 0 => ['label' => intdiv($hoursLeft, 24) >= 1 ? intdiv($hoursLeft, 24).' '.(intdiv($hoursLeft, 24) === 1 ? 'day' : 'days').' left' : $hoursLeft.' hours left', 'tone' => $hoursLeft <= 72 ? 'warning' : 'info'],
+                $hoursLeft > 0 => ['label' => intdiv($hoursLeft, 24) >= 1 ? intdiv($hoursLeft, 24).' '.(intdiv($hoursLeft, 24) === 1 ? 'day' : 'days').' left' : $hoursLeft.' '.Str::plural('hour', $hoursLeft).' left', 'tone' => $hoursLeft <= 72 ? 'warning' : 'info'],
+                $forming => ['label' => 'Less than an hour left', 'tone' => 'warning'],
                 default => ['label' => 'Closed', 'tone' => 'neutral'],
             },
             'incoming' => $requests->where('recipient_id', $viewer->id)->map(fn (TeamRequest $request) => $this->presentRequest($request, $request->sender))->values()->all(),
@@ -400,7 +401,7 @@ final class TeamService
 
             case 'accept':
             case 'decline':
-                $request = $project->teamRequests()->whereKey((int) $item)->where('recipient_id', $viewer->id)->where('status', 'pending')->first();
+                $request = $project->teamRequests()->whereKey((int) $item)->where('recipient_id', $viewer->id)->where('status', 'pending')->whereHas('sender')->first();
                 if (! $request) {
                     return ['request', 'That request isn’t pending any more.'];
                 }
@@ -433,7 +434,16 @@ final class TeamService
                 if ($taken->contains($identifier)) {
                     return ['identifier', 'That person is already a member.'];
                 }
-                if ($project->invitations()->where('status', 'pending')->whereRaw('lower(identifier) = ?', [$identifier])->exists()) {
+                $invitee = $this->invitee($identifier);
+                if ($invitee && Navigation::normalise((string) $invitee->role) !== 'student') {
+                    return ['identifier', 'Only students can join an independent project.'];
+                }
+                if ($invitee && $project->joinRequests()->where('user_id', $invitee->id)->where('status', 'pending')->exists()) {
+                    return ['identifier', 'They already asked to join. Approve their request on this page instead.'];
+                }
+                // The same person can be invited by email or by username.
+                if ($project->invitations()->where('status', 'pending')->where(fn ($query) => $query->whereRaw('lower(identifier) = ?', [$identifier])
+                    ->when($invitee, fn ($same) => $same->orWhere('invitee_id', $invitee->id)))->exists()) {
                     return ['identifier', 'You already invited them. Their invitation is still pending.'];
                 }
                 if ($members->count() + $project->invitations()->where('status', 'pending')->count() >= self::INDEPENDENT_MEMBER_LIMIT) {
@@ -448,7 +458,7 @@ final class TeamService
 
             case 'approve-join':
             case 'decline-join':
-                if (! $project->joinRequests()->whereKey((int) $item)->where('status', 'pending')->exists()) {
+                if (! $project->joinRequests()->whereKey((int) $item)->where('status', 'pending')->whereHas('user')->exists()) {
                     return ['join', 'That request isn’t pending any more.'];
                 }
                 if ($action === 'approve-join' && $count >= self::INDEPENDENT_MEMBER_LIMIT) {
@@ -530,10 +540,7 @@ final class TeamService
 
                 case 'invite':
                     $identifier = trim((string) $input['identifier']);
-                    $lower = Str::lower($identifier);
-                    $invitee = str_contains($lower, '@')
-                        ? User::whereRaw('lower(email) = ?', [$lower])->first()
-                        : User::whereRaw('lower(email) like ?', [str_replace(['%', '_'], ['\%', '\_'], $lower).'@%'])->first();
+                    $invitee = $this->invitee(Str::lower($identifier));
                     $invitation = $project->invitations()->create([
                         'invited_by' => $viewer->id,
                         'invitee_id' => $invitee?->id,
@@ -608,7 +615,7 @@ final class TeamService
         $team = $recipientTeam ?? $senderTeam;
 
         if (! $team) {
-            $team = $project->teams()->create(['name' => 'Team '.($project->teams()->count() + 1)]);
+            $team = $project->teams()->create(['name' => $this->nextTeamName($project)]);
         }
 
         foreach ([$recipient, $sender] as $student) {
@@ -627,6 +634,14 @@ final class TeamService
         $person?->notify(new AcademicUpdate($message, $url ?? route('student.team.show', $project->id), 'team_requests'));
     }
 
+    /** The account a lower-case email or username belongs to, if there is one (FR-46). */
+    private function invitee(string $identifier): ?User
+    {
+        return str_contains($identifier, '@')
+            ? User::whereRaw('lower(email) = ?', [$identifier])->first()
+            : User::whereRaw('lower(email) like ?', [str_replace(['%', '_'], ['\%', '\_'], $identifier).'@%'])->first();
+    }
+
     private function addMember(Team $team, User $user): void
     {
         $team->members()->syncWithoutDetaching([$user->id]);
@@ -639,7 +654,7 @@ final class TeamService
      */
     public function preview(string $code, User $viewer): ?array
     {
-        $project = Project::where('type', 'independent')->where('join_code', $code)->first();
+        $project = Project::where('type', 'independent')->where('join_code', Str::upper(trim($code)))->first();
         if (! $project) {
             return null;
         }
@@ -659,6 +674,7 @@ final class TeamService
             'member_count' => $team->members()->count(),
             'capacity' => self::INDEPENDENT_MEMBER_LIMIT,
             'is_member' => $team->members()->where('users.id', $viewer->id)->exists(),
+            'is_finished' => $project->isFinished(),
             'pending_request' => $project->joinRequests()->where('user_id', $viewer->id)->where('status', 'pending')->exists(),
             'invitation' => $invitation,
             'team' => $team,

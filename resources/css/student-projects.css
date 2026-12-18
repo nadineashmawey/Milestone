@@ -3,6 +3,7 @@
 .projects-container { width: min(100% - 6rem, 112rem); margin-inline: auto; padding-block: 3.5rem 5rem; }
 .projects-heading, .detail-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 2rem; margin-bottom: 3.25rem; }
 .projects-eyebrow { margin: 0 0 .35rem; color: var(--color-link); font-size: var(--font-small); font-weight: var(--weight-semibold); letter-spacing: .07em; text-transform: uppercase; }
+.projects-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
 .projects-heading h1, .detail-heading h1 { margin: 0; color: var(--color-ink); font-size: var(--font-page-title); font-weight: var(--weight-bold); line-height: 1.15; letter-spacing: -.045em; }
 .projects-intro { margin: .7rem 0 0; color: var(--color-muted); font-size: var(--font-lead); line-height: 1.6; }
 .projects-create { margin-top: .1rem; white-space: nowrap; }

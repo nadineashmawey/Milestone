@@ -258,7 +258,7 @@ final class ProfessorDashboard
      */
     private function leaveItems(Collection $projects, array $link): array
     {
-        return LeaveRequest::where('status', 'pending')->whereHas('team', fn ($team) => $team->whereIn('project_id', $projects->pluck('id')))
+        return LeaveRequest::where('status', 'pending')->whereHas('user')->whereHas('team', fn ($team) => $team->whereIn('project_id', $projects->pluck('id')))
             ->with(['user', 'team.project'])->oldest('id')->get()
             ->map(fn (LeaveRequest $leave) => [
                 ...$link,

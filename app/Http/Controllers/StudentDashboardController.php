@@ -35,7 +35,8 @@ class StudentDashboardController extends Controller
             'tour' => in_array($state, ['populated', 'empty'], true) && ($request->boolean('tour') || ! ($student->preferences['tour_seen'] ?? false)),
             'dashboard' => $data,
             'independent' => $independent,
-            'joinHref' => $demo->link('student.projects.index'),
+            'joinHref' => route('projects.join.code'),
+            'projectsHref' => $demo->link('student.projects.index'),
             'createHref' => $demo->link('student.projects.create'), // FR-14: any student
         ]);
     }

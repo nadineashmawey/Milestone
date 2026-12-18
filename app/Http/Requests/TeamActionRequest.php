@@ -60,8 +60,8 @@ class TeamActionRequest extends FormRequest
             )->pluck('id')->all()))]],
             'transfer-leadership' => ['member' => ['required', 'integer'], 'confirmed' => ['accepted']],
             'leave-project' => ['confirmed' => ['accepted']],
-            'leave' => ['reason' => ['required', 'string', 'min:10', 'max:500']],
-            'invite' => ['identifier' => ['required', 'string', 'max:150', 'regex:/^([^@\s]+@[^@\s]+\.[^@\s]+|[a-z0-9._-]{3,30})$/i']],
+            'leave' => ['reason' => ['bail', 'required', 'string', 'min:10', 'max:500']],
+            'invite' => ['identifier' => ['bail', 'required', 'string', 'max:150', 'regex:/^([^@\s]+@[^@\s]+\.[^@\s]+|[a-z0-9._-]{3,30})$/i']],
             'accept' => ['confirmed' => ['nullable', 'boolean']],
             default => [],
         };
@@ -75,6 +75,8 @@ class TeamActionRequest extends FormRequest
         $professor = $this->project?->professor?->name ?? 'your professor';
 
         return [
+            'confirmed.accepted' => 'Tick the box to confirm.',
+            'member.*' => 'Choose another member of the project.',
             'student.required' => 'Choose who to send a request to.',
             'student.in' => 'Choose a classmate from the list. They may already be on a team.',
             'reason.required' => "Tell {$professor} why you want to leave, in at least 10 characters.",

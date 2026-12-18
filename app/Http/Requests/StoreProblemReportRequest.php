@@ -22,10 +22,10 @@ class StoreProblemReportRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:100'],
-            'email' => ['required', 'string', 'email', 'max:150'],
-            'category' => ['required', 'string', Rule::in(ProblemReport::CATEGORIES)],
-            'description' => ['required', 'string', 'min:20', 'max:2000'],
+            'name' => ['bail', 'required', 'string', 'max:100'],
+            'email' => ['bail', 'required', 'string', 'email', 'max:150'],
+            'category' => ['bail', 'required', 'string', Rule::in(ProblemReport::CATEGORIES)],
+            'description' => ['bail', 'required', 'string', 'min:20', 'max:2000'],
         ];
     }
 

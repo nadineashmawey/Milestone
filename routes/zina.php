@@ -49,6 +49,7 @@ Route::prefix('/student/projects/{project}/team')->name('student.team.')->middle
     });
 
 // Joining an independent project with its code or link, and answering invitations (FR-46–47).
+Route::get('/join', [App\Http\Controllers\StudentTeamController::class, 'joinCode'])->middleware('role:student')->name('projects.join.code');
 Route::prefix('/join/{code}')->name('projects.join')->middleware('role:student')
     ->controller(App\Http\Controllers\StudentTeamController::class)->group(function () {
         Route::get('/', 'join')->name('');

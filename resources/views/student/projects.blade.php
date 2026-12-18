@@ -17,7 +17,10 @@
                     <h1>My Projects</h1>
                     <p class="projects-intro">Academic and independent projects share task tools while keeping their rules distinct.</p>
                 </div>
-                <a class="ms-button ms-button--primary projects-create" href="{{ route('student.projects.create') }}"><span aria-hidden="true">＋</span> New independent project</a>
+                <div class="projects-actions">
+                    <a class="ms-button" href="{{ route('projects.join.code') }}">Join with a code</a>
+                    <a class="ms-button ms-button--primary projects-create" href="{{ route('student.projects.create') }}"><span aria-hidden="true">＋</span> New independent project</a>
+                </div>
             </header>
 
             @if (session('status'))<x-alert tone="success" :title="session('status')" />@endif

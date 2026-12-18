@@ -13,7 +13,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
-        $middleware->alias(['role' => \App\Http\Middleware\EnsureRole::class, 'project.open' => \App\Http\Middleware\EnsureProjectIsOpen::class]);
+        $middleware->alias(['throttle' => \App\Http\Middleware\ThrottleEachRoute::class, 'role' => \App\Http\Middleware\EnsureRole::class, 'project.open' => \App\Http\Middleware\EnsureProjectIsOpen::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

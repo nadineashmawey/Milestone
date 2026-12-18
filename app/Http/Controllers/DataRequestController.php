@@ -20,10 +20,15 @@ class DataRequestController extends Controller
     {
         $user = $request->user();
         $data = $request->validateWithBag('correction', [
-            'field' => ['required', Rule::in(array_keys(DataRequest::FIELDS))],
-            'requested_value' => ['required', 'string', 'max:190', ...$this->rules((string) $request->input('field'), $user)],
+            'field' => ['bail', 'required', 'string', Rule::in(array_keys(DataRequest::FIELDS))],
+            'requested_value' => ['bail', 'required', 'string', 'max:190', ...$this->rules(is_string($request->input('field')) ? $request->input('field') : '', $user)],
             'message' => ['nullable', 'string', 'max:500'],
-        ], ['requested_value.unique' => 'That value can’t be used. Check it, or ask for help from the Help page.']);
+        ], [
+            'field.*' => 'Choose which detail is wrong.',
+            'requested_value.required' => 'Enter what it should say.',
+            'requested_value.max' => 'Use 190 characters or fewer.',
+            'message.max' => 'Keep the note to 500 characters or fewer.',
+            'requested_value.unique' => 'That value can’t be used. Check it, or ask for help from the Help page.']);
 
         if (DataRequest::where('user_id', $user->id)->where('field', $data['field'])->where('status', 'open')->exists()) {
             throw ValidationException::withMessages(['field' => 'You already have an open request for this detail.'])->errorBag('correction');

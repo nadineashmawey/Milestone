@@ -19,7 +19,7 @@ class HomeController extends Controller
 
     public function help(Request $request): View
     {
-        $query = trim((string) $request->query('q', ''));
+        $query = is_string($request->query('q')) ? trim($request->query('q')) : '';
         $needle = $this->normalise($query);
         $resultCount = 0;
 

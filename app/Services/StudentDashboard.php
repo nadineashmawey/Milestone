@@ -252,7 +252,7 @@ final class StudentDashboard
 
         // Join requests on independent projects the student leads.
         $led = $projects->filter(fn (Project $project) => $project->isIndependent() && $teams[$project->id]?->leader_id === $student->id);
-        foreach (JoinRequest::whereIn('project_id', $led->pluck('id'))->where('status', 'pending')->with(['user', 'project'])->get() as $request) {
+        foreach (JoinRequest::whereIn('project_id', $led->pluck('id'))->where('status', 'pending')->whereHas('user')->with(['user', 'project'])->get() as $request) {
             $members = $teams[$request->project_id]->members()->count();
             $actions[] = [
                 'kind' => 'Join request',
@@ -266,7 +266,7 @@ final class StudentDashboard
         }
 
         // Team requests waiting for the student's answer, while formation is open.
-        $incoming = TeamRequest::where('recipient_id', $student->id)->where('status', 'pending')->with(['sender', 'project'])->get()
+        $incoming = TeamRequest::where('recipient_id', $student->id)->where('status', 'pending')->whereHas('sender')->whereHas('project', fn ($project) => $project->where('status', 'active'))->with(['sender', 'project'])->get()
             ->filter(fn (TeamRequest $request) => $this->teams->isForming($request->project));
         foreach ($incoming as $request) {
             $actions[] = [
@@ -303,7 +303,7 @@ final class StudentDashboard
      */
     private function invitationsFor(User $student): Collection
     {
-        return ProjectInvitation::where('status', 'pending')->where('expires_at', '>=', $this->demo->now())
+        return ProjectInvitation::where('status', 'pending')->whereHas('project', fn ($project) => $project->whereNotIn('status', Project::FINISHED))->where('expires_at', '>=', $this->demo->now())
             ->where(fn ($query) => $query->where('invitee_id', $student->id)
                 ->orWhereRaw('lower(identifier) in (?, ?)', [Str::lower($student->email), $student->username()]))
             ->with('project')->get()

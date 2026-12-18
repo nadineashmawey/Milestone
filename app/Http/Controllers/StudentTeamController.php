@@ -36,7 +36,7 @@ class StudentTeamController extends Controller
             'state' => $this->demo->state($request),
             'team' => $team,
             'refusals' => $refusals,
-            'confirm' => (string) $request->query('confirm', ''),
+            'confirm' => is_string($request->query('confirm')) ? $request->query('confirm') : '',
         ]);
     }
 
@@ -52,6 +52,24 @@ class StudentTeamController extends Controller
         }
 
         return redirect()->route('student.team.show', $project)->with('team_status', $message);
+    }
+
+    /** Where someone types the code a leader gave them (FR-46). */
+    public function joinCode(Request $request): View|RedirectResponse
+    {
+        $student = $this->projects->viewer();
+        if (! $student) {
+            return redirect()->guest(route('login'));
+        }
+        $code = is_string($request->query('code')) ? trim($request->query('code')) : '';
+        if ($code !== '' && $preview = $this->teams->preview($code, $student)) {
+            return redirect()->route('projects.join', $preview['code']);
+        }
+
+        return view('zina.team.join-code', [
+            'code' => $code,
+            'error' => $code === '' ? null : 'No project uses this code. Check it with the person who sent it.',
+        ]);
     }
 
     /**
@@ -83,6 +101,9 @@ class StudentTeamController extends Controller
         if ($preview['is_member']) {
             return redirect()->route('student.team.show', $preview['project']->id);
         }
+        if ($preview['is_finished']) {
+            return back()->withErrors(['message' => 'This project is finished, so nobody new can join.']);
+        }
         if ($preview['pending_request']) {
             return back()->withErrors(['message' => 'You already asked to join. '.($preview['leader'] ?? 'The leader').' will answer soon.']);
         }
@@ -103,6 +124,9 @@ class StudentTeamController extends Controller
         abort_if($preview === null || ! $preview['invitation']?->is($invitation), 404);
 
         $accept = $request->routeIs('projects.join.accept');
+        if ($accept && $preview['is_finished']) {
+            return back()->withErrors(['message' => 'This project is finished, so nobody new can join.']);
+        }
         if ($accept && $preview['member_count'] >= $preview['capacity']) {
             return back()->withErrors(['message' => 'This project already has '.$preview['capacity'].' members, so the invitation can’t be accepted.']);
         }

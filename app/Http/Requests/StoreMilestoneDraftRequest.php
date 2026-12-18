@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Http\Requests\Concerns\AuthorizesMilestoneSubmission;
+use App\Rules\MatchesFileType;
 use App\Services\MilestoneSubmissions;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -21,7 +22,7 @@ class StoreMilestoneDraftRequest extends FormRequest
         foreach ($this->deliverables() as $field => $deliverable) {
             if ($deliverable['kind'] === 'file') {
                 $extensions = array_intersect(MilestoneSubmissions::ALLOWED_EXTENSIONS, array_map(fn ($ext) => ltrim($ext, '.'), explode(',', $deliverable['accept'])));
-                $rules[$field] = ['required', 'file', 'extensions:'.implode(',', $extensions), 'max:'.MilestoneSubmissions::MAX_UPLOAD_KB];
+                $rules[$field] = ['bail', 'required', 'file', 'extensions:'.implode(',', $extensions), 'max:'.MilestoneSubmissions::MAX_UPLOAD_KB, new MatchesFileType];
             } elseif ($deliverable['type'] === 'github') {
                 $rules[$field] = ['required', 'string', 'max:255', 'url:https', 'regex:#^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/?$#'];
             } else {
