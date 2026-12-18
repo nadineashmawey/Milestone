@@ -1,6 +1,6 @@
 # SRS check
 
-The `zina/phase1` branch checked against the SRS of Dec 14 2026 (FR-01 to FR-115 and NFR-01 to NFR-62), on Dec 18 2026.
+The `phase2` branch checked against the SRS of Dec 14 2026 (FR-01 to FR-115 and NFR-01 to NFR-62), on Dec 18 2026.
 
 - **Done**: built and enforced on the server, or visible in the code.
 - **Partial**: the row says what is missing.
@@ -11,17 +11,15 @@ Automated tests run with `php artisan test`, on SQLite.
 ## Still to do
 
 1. Run the tests, the speed check and one restore test on MySQL 8.
-2. Update the packages that `composer audit` and `npm audit` list.
-3. Supply reviewed training data for the risk model.
-4. Install Ollama and Chroma, review the 50 questions, and run the evaluation.
-5. Decide whether sign-up should keep accepting any email for “independent” accounts (FR-01).
-6. Try the app in Firefox, Safari and on a real phone.
+2. Supply reviewed training data for the risk model.
+3. Install Ollama and Chroma, name who reviewed the 50 questions, and run the evaluation.
+4. Try the app in Firefox, Safari and on a real phone.
 
 ## Accounts and access
 
 | ID | Status | Where, or what is missing |
 | --- | --- | --- |
-| FR-01 | Partial | Sign-up with a confirmed email from a domain the Admin allows. It also has an “independent” choice that accepts any email, which the SRS doesn't mention. The team should keep it or remove it. |
+| FR-01 | Done | Sign-up with a confirmed email from a domain the Admin allows, for every kind of account. |
 | FR-02 | Done | Admin Users page and the staff CSV import. |
 | FR-03 to FR-06 | Done | One message for every failed sign-in, 30-minute sessions, hashed passwords of 8 characters or more, password reset, one role per account. |
 | FR-07 | Done | Deactivation keeps records. Permanent deletion needs a soft-deleted account with no academic records and its own confirmation. |
@@ -141,7 +139,7 @@ Automated tests run with `php artisan test`, on SQLite.
 | NFR-09 to NFR-12 | Done | Hashed passwords, a 15-minute lockout after five failures, optional two-factor sign-in for Admins, and the audit log. |
 | NFR-13, NFR-14 | Set-up | Cookies are HTTP-only. Set `SESSION_SECURE_COOKIE=true` and use HTTPS. |
 | NFR-15 to NFR-17 | Done | Authorized access, escaping, query bindings, server validation, and rate limits. |
-| NFR-18 | Partial | On Dec 18 `composer audit` listed 12 PHP packages and `npm audit` listed 2 (Vite and ws) with known vulnerabilities. They need updating. |
+| NFR-18 | Done | On Dec 18 `composer audit --locked` and `npm audit` listed no known vulnerabilities. Run `composer install` and `npm install` to get the updated versions. |
 
 ## Reliability
 

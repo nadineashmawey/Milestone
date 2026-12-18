@@ -36,8 +36,11 @@ class GlobalSearchController extends Controller
                 'url' => Navigation::projectUrl($project, $role),
             ]);
 
-        $taskResults = Task::query()
-            ->whereHas('team', fn (Builder $team) => $team->whereIn('project_id', $projectIds))
+        // Only tasks the person may open (FR-08): students see their own teams' tasks. The Admin opens a project's work
+        // through a logged support session (FR-91), so tasks stay out of their search.
+        $taskResults = $role === 'admin' ? collect() : Task::query()
+            ->whereHas('team', fn (Builder $team) => $team->whereIn('project_id', $projectIds)
+                ->when($role === 'student', fn (Builder $own) => $own->whereHas('members', fn (Builder $member) => $member->where('users.id', $user->id))))
             ->where(fn (Builder $builder) => $builder
                 ->where('title', 'like', "%{$query}%")
                 ->orWhere('description', 'like', "%{$query}%"))
@@ -63,7 +66,7 @@ class GlobalSearchController extends Controller
             ->where(fn (Builder $builder) => $builder
                 ->where('name', 'like', "%{$query}%")
                 ->orWhere('email', 'like', "%{$query}%")
-                ->orWhere('student_id', 'like', "%{$query}%"))
+                ->when($role !== 'student', fn (Builder $staff) => $staff->orWhere('student_id', 'like', "%{$query}%")))
             ->limit(6)->get()
             ->map(fn (User $person) => [
                 'type' => 'Person',

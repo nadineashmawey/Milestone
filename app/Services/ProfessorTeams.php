@@ -256,12 +256,7 @@ class ProfessorTeams
         return DB::transaction(function () use ($professor, $project, $name) {
             Project::whereKey($project->id)->lockForUpdate()->firstOrFail();
             $name = trim($name ?? '');
-            $number = $project->teams()->count() + 1;
-            if ($name === '') {
-                do {
-                    $name = 'Team '.$number++;
-                } while ($project->teams()->where('name', $name)->exists());
-            }
+            $name = $name ?: $this->teams->nextTeamName($project);
             if ($project->teams()->where('name', $name)->exists()) {
                 throw ValidationException::withMessages(['name' => 'A team with this name already exists.']);
             }
@@ -299,19 +294,23 @@ class ProfessorTeams
     public function autoPlace(User $professor, Project $project): string
     {
         $this->authorize($professor, $project);
-        $placed = 0;
-        $left = 0;
-        foreach ($this->page($project)['unassigned']->shuffle() as $student) {
-            $team = $project->teams()->withCount('members')->get()->filter(fn (Team $team) => $team->members_count < $this->max($project))->sortBy('members_count')->first();
-            if (! $team) {
-                $this->createTeam($professor, $project);
-                $team = $project->teams()->latest('id')->firstOrFail();
-            }
-            $this->place($professor, $team, $student);
-            $placed++;
-        }
 
-        return $placed.' '.str('student')->plural($placed).' placed.'.($left ? ' '.$left.' still need a team: every team is full, so create one by splitting or ask the Admin.' : '');
+        return DB::transaction(function () use ($professor, $project) {
+            $project = Project::whereKey($project->id)->lockForUpdate()->firstOrFail();
+            $waiting = $this->page($project)['unassigned'];
+            $before = $project->teams()->pluck('id');
+            $pairs = $this->teams->placements($project, $waiting);
+            foreach ($pairs->pluck(1)->unique('id')->whereNotIn('id', $before) as $team) {
+                $this->audit($professor, 'team.created', $team, [], 'created '.$team->name);
+            }
+            foreach ($pairs as [$student, $team]) {
+                $this->place($professor, $team->withoutRelations(), $student);
+            }
+            $placed = $pairs->count();
+            $left = $waiting->count() - $placed;
+
+            return $placed.' '.str('student')->plural($placed).' placed.'.($left ? ' '.$left.' still '.($left === 1 ? 'needs' : 'need').' a team: there’s no space, and too few are left for a new team of at least '.$this->min($project).'.' : '');
+        });
     }
 
     /** FR-42: the professor approves or rejects a leave request. */

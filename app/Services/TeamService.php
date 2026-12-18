@@ -91,37 +91,14 @@ final class TeamService
                 return null;
             }
 
-            $max = $this->teamMax($project);
             $min = $project->team_min ?: self::DEFAULT_TEAM_MIN;
             $onTeams = $project->teams()->with('members')->get()->flatMap->members->pluck('id');
             $waiting = $project->students()->whereNotIn('users.id', $onTeams)->get()->shuffle()->values();
             $placed = collect();
 
             if ($project->leftover_mode !== 'manual') {
-                foreach ($waiting as $student) {
-                    $open = $project->teams()->withCount('members')->get()->filter(fn (Team $team) => $team->members_count < $max);
-                    if ($open->isEmpty()) {
-                        break;
-                    }
-                    $team = $open->random();
-                    $this->addMember($team, $student);
-                    $placed->push([$student, $team]);
-                }
-                // New teams for the rest: as few as fit, evenly sized, none below the minimum.
-                $rest = $waiting->slice($placed->count())->values();
-                $teams = (int) ceil($rest->count() / $max);
-                while ($teams > 0 && intdiv($rest->count(), $teams) < $min) {
-                    $teams--;
-                }
-                $placeable = min($rest->count(), $teams * $max);
-                for ($i = 0; $i < $teams; $i++) {
-                    $size = intdiv($placeable, $teams) + ($i < $placeable % $teams ? 1 : 0);
-                    $team = $project->teams()->create(['name' => 'Team '.($project->teams()->count() + 1)]);
-                    foreach ($rest->splice(0, $size) as $student) {
-                        $this->addMember($team, $student);
-                        $placed->push([$student, $team]);
-                    }
-                }
+                $placed = $this->placements($project, $waiting);
+                $placed->each(fn (array $pair) => $this->addMember($pair[1], $pair[0]));
             }
 
             $unplaced = $waiting->reject(fn (User $student) => $placed->contains(fn ($pair) => $pair[0]->is($student)))->values();
@@ -151,6 +128,60 @@ final class TeamService
 
             return ['placed' => $placed->count(), 'unplaced' => $unplaced->count()];
         });
+    }
+
+    /**
+     * Who goes on which team at random (FR-38): first the teams that already have people and still have space, those
+     * below the minimum before the others. Then new teams for the rest: as few as fit, evenly sized, none below the
+     * minimum. Teams nobody is on yet are used before making more. Students left out still need the professor.
+     *
+     * @param  Collection<int, User>  $waiting
+     * @return Collection<int, array{0: User, 1: Team}>
+     */
+    public function placements(Project $project, Collection $waiting): Collection
+    {
+        $max = $this->teamMax($project);
+        $min = $project->team_min ?: self::DEFAULT_TEAM_MIN;
+        $teams = $project->teams()->withCount('members')->orderBy('id')->get();
+        $empty = $teams->where('members_count', 0)->values();
+        $open = $teams->where('members_count', '>', 0);
+        $rest = $waiting->shuffle()->values();
+        $pairs = collect();
+
+        while ($rest->isNotEmpty()) {
+            $space = $open->filter(fn (Team $team) => $team->members_count < $max);
+            $small = $space->filter(fn (Team $team) => $team->members_count < $min);
+            if ($space->isEmpty()) {
+                break;
+            }
+            $team = ($small->isNotEmpty() ? $small : $space)->random();
+            $team->members_count++;
+            $pairs->push([$rest->shift(), $team]);
+        }
+
+        $count = (int) ceil($rest->count() / $max);
+        while ($count > 0 && intdiv($rest->count(), $count) < $min) {
+            $count--;
+        }
+        $placeable = min($rest->count(), $count * $max);
+        for ($i = 0; $i < $count; $i++) {
+            $size = intdiv($placeable, $count) + ($i < $placeable % $count ? 1 : 0);
+            $team = $empty->shift() ?? $project->teams()->create(['name' => $this->nextTeamName($project)]);
+            foreach ($rest->splice(0, $size) as $student) {
+                $pairs->push([$student, $team]);
+            }
+        }
+
+        return $pairs;
+    }
+
+    /** The default name, Team N (FR-41), skipping names already taken. */
+    public function nextTeamName(Project $project): string
+    {
+        $names = $project->teams()->pluck('name');
+        for ($number = $names->count() + 1; $names->contains('Team '.$number); $number++);
+
+        return 'Team '.$number;
     }
 
     private function teamMax(Project $project): int

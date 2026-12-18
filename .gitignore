@@ -32,3 +32,6 @@ Thumbs.db
 /risk_service/model.json
 /risk_service/data/
 /risk_service/__pycache__/
+
+# Word lock files
+~$*

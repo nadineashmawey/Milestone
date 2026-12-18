@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Project;
+use App\Models\Task;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -41,6 +42,22 @@ class GlobalSearchTest extends TestCase
 
         $this->getJson(route('global-search', ['q' => 'Research']))
             ->assertOk()->assertJsonFragment(['title' => 'Research summary', 'type' => 'Task']);
+    }
+
+    public function test_search_never_shows_tasks_the_person_cannot_open(): void
+    {
+        $student = User::where('email', 'student@demo.milestone.test')->firstOrFail();
+        $professor = User::where('email', 'professor@demo.milestone.test')->firstOrFail();
+        $project = Project::where('title', 'Software Engineering Capstone')->firstOrFail();
+        $other = $project->teams()->whereHas('members')->whereDoesntHave('members', fn ($member) => $member->where('users.id', $student->id))->firstOrFail();
+        $task = Task::create(['team_id' => $other->id, 'title' => 'Zebra plan', 'created_by' => $professor->id, 'due_at' => now()->addDay(), 'priority' => 'low', 'status' => 'to_do']);
+        $other->members()->first()->forceFill(['student_id' => '2299887'])->save();
+        $search = fn (User $user, string $text) => $this->actingAs($user)->getJson(route('global-search', ['q' => $text]))->assertOk();
+
+        $search($student, 'Zebra')->assertJsonCount(0, 'items');
+        $search($student, '2299887')->assertJsonCount(0, 'items');
+        $search(User::where('email', 'admin@demo.milestone.test')->firstOrFail(), 'Zebra')->assertJsonCount(0, 'items');
+        $search($professor, 'Zebra')->assertJsonFragment(['title' => 'Zebra plan', 'url' => route('work.tasks.show', $task)]);
     }
 
     public function test_admin_can_search_people_and_the_navbar_exposes_search_and_project_switching(): void

@@ -89,13 +89,16 @@ function initFit(navbar) {
         entries.forEach(entry => { entry.hidden = false; });
         more.hidden = true;
         panel.replaceChildren();
-        navbar.classList.remove('is-icons');
+        navbar.classList.remove('is-tight', 'is-compact');
         const width = () => [...list.children].filter(item => !item.hidden).reduce((sum, item) => sum + item.getBoundingClientRect().width, 0)
             + Math.max(0, entries.filter(item => !item.hidden).length - 1) * 2
             + (more.hidden ? 0 : more.getBoundingClientRect().width + 2);
         if (width() <= nav.clientWidth) return;
-        navbar.classList.add('is-icons');
-        if (width() <= nav.clientWidth) return;
+        // Tighter spacing first, then each name under its icon, so every item still says what it is. The rest go in More.
+        for (const step of ['is-tight', 'is-compact']) {
+            navbar.classList.add(step);
+            if (width() <= nav.clientWidth) return;
+        }
         more.hidden = false;
         const candidates = entries.filter(entry => !entry.querySelector('[aria-current="page"]')).reverse();
         for (const entry of candidates) {

@@ -91,6 +91,8 @@
 /* Publishing (backend wiring): Cancel and Save as draft sit beside Continue, and fields the server rejected are marked. */
 .cp-actions { flex-wrap: wrap; gap: var(--space-3); }
 .cp-actions { position: sticky; bottom: 0; z-index: 2; background: var(--color-surface); padding-bottom: var(--space-3); box-shadow: 0 -4px 12px color-mix(in srgb, var(--color-shadow) 8%, transparent); }
+/* On a phone the buttons take four rows, so they stay at the end of the form instead of covering it. */
+@media (max-width: 45rem) { .cp-actions { position: static; box-shadow: none; } }
 .cp-primary-help { flex-basis: 100%; margin: 0; color: var(--color-muted); font-size: var(--font-caption); text-align: right; }
 .cp-actions-end { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-3); }
 .cp-field-error { display: block; margin-top: var(--space-1); color: var(--color-danger-text); font-size: var(--font-caption); font-weight: var(--weight-semibold); }

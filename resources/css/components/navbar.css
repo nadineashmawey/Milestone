@@ -94,7 +94,7 @@ a.ms-navbar__panel-link:hover { background: var(--color-page); }
 .ms-navbar__mobile-project select { min-height: 2.75rem; padding: 0 var(--space-3); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-ink); font: inherit; }
 
 /* Shared command search. It uses the current user's server-authorized project set. */
-.ms-global-search { width: min(42rem, calc(100vw - 2rem)); max-height: min(44rem, calc(100dvh - 2rem)); padding: 0; border: var(--border-width) solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); color: var(--color-ink); box-shadow: var(--shadow-popover); overflow: hidden; }
+.ms-global-search { margin: auto; width: min(42rem, calc(100vw - 2rem)); max-height: min(44rem, calc(100dvh - 2rem)); padding: 0; border: var(--border-width) solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); color: var(--color-ink); box-shadow: var(--shadow-popover); overflow: hidden; }
 .ms-global-search::backdrop { background: color-mix(in srgb, var(--color-shadow) 58%, transparent); backdrop-filter: blur(2px); }
 .ms-global-search__head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-4); padding: var(--space-5); border-bottom: var(--border-width) solid var(--color-line); }
 .ms-global-search__head div { display: grid; gap: 2px; }
@@ -178,6 +178,9 @@ a.ms-navbar__panel-link:hover { background: var(--color-page); }
     .ms-navbar--guest { transition: none; }
 }
 
+.ms-navbar__account .ms-navbar__mobile-project { display: none; grid-template-columns: minmax(0, 1fr); padding: var(--space-3) var(--space-2) 0; }
+.ms-navbar__account .ms-navbar__mobile-project select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+
 /* Signed-in navigation keeps tools available and moves only navigation links into More. */
 .ms-navbar--app .ms-navbar__inner { gap: .5rem; padding-inline: clamp(.5rem, 1.5vw, 1.5rem); }
 .ms-navbar--app .ms-navbar__nav { display: flex; align-items: center; gap: 2px; overflow: visible; }
@@ -187,9 +190,6 @@ a.ms-navbar__panel-link:hover { background: var(--color-page); }
 .ms-navbar--app .ms-navbar__actions { min-width: 0; gap: 2px; }
 .ms-navbar--app .ms-navbar__project-switch { min-width: 0; }
 .ms-navbar--app .ms-navbar__project-switch select { width: clamp(3rem, 9vw, 11rem); min-width: 0; padding-inline: .45rem 1.25rem; text-overflow: ellipsis; }
-.ms-navbar--app.is-icons .ms-navbar__nav .ms-navbar__link { justify-content: center; width: 2.5rem; min-height: 2.5rem; padding: 0; }
-.ms-navbar--app.is-icons .ms-navbar__nav .ms-navbar__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
-.ms-navbar--app.is-icons .ms-navbar__badge { position: absolute; top: 0; right: 0; }
 .ms-navbar__more { position: relative; flex: none; }
 .ms-navbar__more-button { min-height: 2.5rem; padding: 0 .65rem; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--color-muted); font: inherit; font-weight: 600; cursor: pointer; }
 .ms-navbar__more-button.is-active { background: var(--color-info-bg); color: var(--color-info-text); }
@@ -205,12 +205,14 @@ a.ms-navbar__panel-link:hover { background: var(--color-page); }
     .ms-navbar--app .ms-navbar__nav { order: 3; flex: 1 1 100%; }
     .ms-navbar--app .ms-navbar__actions .ms-navbar__wide { display: inline-grid !important; }
     .ms-navbar--app .ms-navbar__actions .ms-navbar__role, .ms-navbar--app .ms-navbar__actions .ms-navbar__switch { display: none !important; }
-    .ms-navbar--app .ms-navbar__project-switch { display: block !important; }
-    .ms-navbar--app .ms-navbar__icon, .ms-navbar--app .ms-navbar__avatar-button { width: 2rem; height: 2.25rem; }
     .ms-navbar--app .ms-navbar__brand img { height: 1.5rem; }
 }
 @media (max-width: 480px) {
     .ms-navbar--app .ms-navbar__actions { gap: 0; }
     .ms-navbar--app .ms-navbar__avatar { width: 1.8rem; height: 1.8rem; }
-    .ms-navbar--app .ms-navbar__project-switch select { width: 3rem; min-height: 2.25rem; }
+}
+/* Below laptop width the course and project pickers can't show a name, so they move to the account menu. */
+@media (max-width: 1080px) {
+    .ms-navbar--app .ms-navbar__actions .ms-navbar__project-switch { display: none !important; }
+    .ms-navbar--app .ms-navbar__account .ms-navbar__mobile-project { display: grid; }
 }

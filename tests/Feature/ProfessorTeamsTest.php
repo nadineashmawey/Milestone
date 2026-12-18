@@ -86,9 +86,31 @@ class ProfessorTeamsTest extends TestCase
             'type' => 'academic', 'title' => 'Random teams project', 'status' => 'active', 'team_max' => 2,
         ]);
         $student = $this->student('Malek Mansour');
-        $project->participants()->attach($student, ['permission' => 'student']);
+        $project->participants()->attach([$student->id, $this->student('Nour Saleh')->id], ['permission' => 'student']);
         $this->actingAs($this->lee())->post(route('professor.teams.auto-place', $project))->assertSessionHasNoErrors();
         $this->assertTrue($project->teams()->whereHas('members', fn ($q) => $q->where('users.id', $student->id))->exists());
+    }
+
+    public function test_random_placement_never_makes_a_team_below_the_minimum(): void
+    {
+        $project = Project::create([
+            'professor_id' => $this->lee()->id, 'course_id' => $this->capstone()->course_id,
+            'type' => 'academic', 'title' => 'Minimum project', 'status' => 'active', 'team_min' => 3, 'team_max' => 4,
+        ]);
+        $project->teams()->createMany([['name' => 'Team 1'], ['name' => 'Team 2'], ['name' => 'Team 3']]);
+        $students = User::where('role', 'Student')->limit(8)->get();
+        $sizes = fn () => $project->teams()->withCount('members')->pluck('members_count')->filter()->sort()->values()->all();
+
+        // Five students make one team of four. One still needs a team, and empty teams stay empty.
+        $project->participants()->attach($students->take(5)->modelKeys(), ['permission' => 'student']);
+        $this->actingAs($this->lee())->post(route('professor.teams.auto-place', $project))->assertSessionHas('status', fn ($text) => str_contains($text, '4 students placed. 1 still needs a team'));
+        $this->assertSame([4], $sizes());
+
+        // Three more arrive: now there are enough for a second team.
+        $project->participants()->attach($students->skip(5)->modelKeys(), ['permission' => 'student']);
+        $this->post(route('professor.teams.auto-place', $project))->assertSessionHasNoErrors();
+        $this->assertSame([4, 4], $sizes());
+        $this->assertSame(3, $project->teams()->count());
     }
 
     public function test_removing_a_student_redistributes_open_tasks_and_keeps_finished_work(): void

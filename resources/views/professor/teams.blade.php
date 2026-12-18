@@ -41,7 +41,7 @@
         <p>Create a team first, then choose it beside each unassigned student below.</p>
         <form method="post" action="{{ route('professor.teams.create', $project->id) }}" class="work-form">@csrf
             <label for="new-team-name" class="ms-field__label">Team name (optional)</label>
-            <input class="ms-input" id="new-team-name" name="name" maxlength="60" placeholder="Leave blank for Team 1">
+            <input class="ms-input" id="new-team-name" name="name" maxlength="60" placeholder="Leave blank for a default name">
             <button class="ms-button" type="submit">Create team</button>
         </form>
     </section>

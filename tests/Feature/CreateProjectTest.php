@@ -212,7 +212,7 @@ class CreateProjectTest extends TestCase
             'milestone without a deliverable type' => [['milestones' => [['name' => 'Only', 'deadline' => '2026-10-11', 'deliverable_types' => [], 'weight' => 100]], 'criteria' => []], 'milestones.0.deliverable_types'],
             'dates out of order' => [['milestones' => [['name' => 'A', 'deadline' => '2026-10-18', 'deliverable' => 'PDF report', 'weight' => 50], ['name' => 'B', 'deadline' => '2026-10-11', 'deliverable' => 'PDF report', 'weight' => 50]]], 'milestones.1.deadline'],
             'milestone after the semester' => [['milestones' => [['name' => 'Late', 'deadline' => '2027-02-01', 'deliverable' => 'PDF report', 'weight' => 100]]], 'milestones.0.deadline'],
-            'milestone before the formation deadline' => [['team_deadline' => '2026-10-15', 'milestones' => [['name' => 'Early', 'deadline' => '2026-10-11', 'deliverable' => 'PDF report', 'weight' => 100]]], 'milestones.0.deadline'],
+            'milestone before the formation deadline' => [['team_deadline' => '2026-10-15', 'milestones' => [['name' => 'Early', 'deadline' => '2026-10-11', 'deliverable' => 'PDF report', 'weight' => 100]]], 'team_deadline'],
             'weights not 100' => [['milestones' => [['name' => 'A', 'deadline' => '2026-10-11', 'deliverable' => 'PDF report', 'weight' => 40]]], 'milestones'],
             'rubric not equal to the grade' => [['criteria' => [['name' => 'Only', 'points' => 10]]], 'criteria'],
         ];

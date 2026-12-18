@@ -213,6 +213,19 @@
                     </button>
                     <div class="ms-navbar__popover ms-navbar__account" id="{{ $id }}-account" hidden data-navbar-dropdown-panel>
                         <p class="ms-navbar__account-name"><strong>{{ $person['name'] }}</strong><small>{{ $person['detail'] }}</small></p>
+                        @foreach (['Course' => $courseOptions, 'Project' => count($projectOptions) > 1 ? $projectOptions : []] as $pickerLabel => $pickerOptions)
+                            @if ($pickerOptions)
+                                <label class="ms-navbar__mobile-project">
+                                    <span>{{ $pickerLabel }}</span>
+                                    <select data-project-switch>
+                                        <option value="">Choose a {{ strtolower($pickerLabel) }}</option>
+                                        @foreach ($pickerOptions as $pickerOption)
+                                            <option value="{{ $pickerOption['url'] }}">{{ $pickerOption['label'] }}</option>
+                                        @endforeach
+                                    </select>
+                                </label>
+                            @endif
+                        @endforeach
                         <ul>
                             <li>
                                 @if ($profileHref !== '#')
