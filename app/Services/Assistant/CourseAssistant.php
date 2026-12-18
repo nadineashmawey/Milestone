@@ -90,7 +90,8 @@ class CourseAssistant
             ],
         ])->throw()->json('message.content');
 
-        return trim(preg_replace('/<think>.*?(<\/think>|$)/s', '', $answer));
+        // Reasoning is never shown, also when a model leaves out the opening tag.
+        return trim(preg_replace(['/^.*<\/think>/s', '/<think>.*$/s'], '', $answer));
     }
 
     /** @return list<int> the passages an answer cites, in order and without numbers that don't exist */

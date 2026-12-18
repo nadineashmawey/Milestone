@@ -115,6 +115,16 @@ class CourseAssistantTest extends TestCase
         $this->get(route('materials.show', $source))->assertOk()->assertDownload('guide.txt');
     }
 
+    public function test_the_models_reasoning_is_never_shown(): void
+    {
+        $this->material();
+        foreach (["<think>Maybe [1]?</think>\nFriday [1].", "Maybe [1]?\n</think>\n\nFriday [1]."] as $this->reply) {
+            $this->ask($this->aya)->assertOk()->assertJson(['state' => 'answered', 'answer' => 'Friday [1].']);
+        }
+        $this->reply = '<think>It could be [1] but';
+        $this->ask($this->aya)->assertExactJson(['state' => 'no_evidence']);
+    }
+
     public function test_students_outside_the_course_get_nothing_from_its_documents(): void
     {
         $source = $this->material();

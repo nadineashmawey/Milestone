@@ -8,7 +8,8 @@ return [
 
     'ollama_url' => rtrim((string) env('OLLAMA_URL', 'http://127.0.0.1:11434'), '/'),
     'embedding_model' => env('ASSISTANT_EMBEDDING_MODEL', 'qwen3-embedding:0.6b'),
-    'answer_model' => env('ASSISTANT_ANSWER_MODEL', 'qwen3:4b'),
+    // The version that answers directly. Plain qwen3:4b always writes out its reasoning first, which is too slow here.
+    'answer_model' => env('ASSISTANT_ANSWER_MODEL', 'qwen3:4b-instruct'),
 
     'chroma_url' => rtrim((string) env('CHROMA_URL', 'http://127.0.0.1:8100'), '/'),
     'collection' => env('ASSISTANT_COLLECTION', 'milestone_sources'),

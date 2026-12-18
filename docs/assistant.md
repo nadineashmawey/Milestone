@@ -20,8 +20,10 @@ Everything runs on this computer. Plan for 16 GB of memory.
 
    ```
    ollama pull qwen3-embedding:0.6b
-   ollama pull qwen3:4b
+   ollama pull qwen3:4b-instruct
    ```
+
+   Use the `instruct` version. Plain `qwen3:4b` writes out its reasoning before every answer, which is too slow and gets cut off.
 
 2. Install Chroma in its own Python environment and start it:
 
