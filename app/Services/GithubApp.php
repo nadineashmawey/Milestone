@@ -133,7 +133,8 @@ class GithubApp
     /** @return array<string, mixed> the new app's id, slug, client_id, client_secret and pem */
     public function finishRegistration(string $code): array
     {
-        return $this->http()->post('/app-manifests/'.rawurlencode($code).'/conversions')->throw()->json();
+        // Without a body, Laravel sends [], which GitHub refuses.
+        return $this->http()->withBody('{}', 'application/json')->post('/app-manifests/'.rawurlencode($code).'/conversions')->throw()->json();
     }
 
     private function http(): PendingRequest

@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\GithubApp;
 use App\Support\EnvironmentFile;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -48,7 +49,7 @@ class AdminGithubController extends Controller
                 'GITHUB_APP_PRIVATE_KEY' => base64_encode($app['pem']),
             ]);
         } catch (Throwable $exception) {
-            Log::error('Registering Milestone on GitHub failed.', ['kind' => $exception::class]);
+            Log::error('Registering Milestone on GitHub failed.', ['kind' => $exception::class, 'status' => $exception instanceof RequestException ? $exception->response->status() : null]);
 
             return redirect()->route('admin.system')->withErrors(['github' => 'GitHub registered the app, but its settings couldn’t be saved. Delete it on GitHub, then try again.']);
         }
