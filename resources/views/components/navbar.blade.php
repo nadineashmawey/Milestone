@@ -19,7 +19,7 @@
     <header {{ $attributes->class(['ms-navbar', 'ms-navbar--guest', 'is-preview' => $preview]) }} data-navbar data-navbar-guest>
         <div class="ms-navbar__inner">
             <a class="ms-navbar__brand" href="{{ route('home') }}">
-                <img src="{{ asset('images/milestone-logo.png') }}" alt="Milestone home" width="640" height="149">
+                <x-logo alt="Milestone home" />
             </a>
 
             @if ($full)
@@ -106,7 +106,7 @@
     <header {{ $attributes->class(['ms-navbar', 'ms-navbar--app', 'is-preview' => $preview]) }} data-navbar data-navbar-role="{{ $role }}">
         <div class="ms-navbar__inner">
             <a class="ms-navbar__brand" href="{{ $homeHref === '#' ? route('home') : $homeHref }}">
-                <img src="{{ asset('images/milestone-logo.png') }}" alt="Milestone, {{ $roleLabel }} dashboard" width="640" height="149">
+                <x-logo :alt="'Milestone, '.$roleLabel.' dashboard'" />
             </a>
 
             <nav class="ms-navbar__nav" aria-label="{{ $navLabel }}">
@@ -144,20 +144,14 @@
                     @include('public.partials.icon', ['name' => 'help', 'size' => 19])<span class="ms-sr">Help</span>
                 </a>
 
-                {{-- Notifications preview. The full page and its data are Raghad's (shared/notifications). --}}
+                {{-- The latest notifications. The full list is Raghad's page (shared/notifications). --}}
                 <div class="ms-navbar__dropdown ms-notification-menu" data-navbar-dropdown>
                     @php
-                        $liveAnnouncementPreview = auth()->user()?->announcementDeliveries()
-                            ->where('channel', 'in_app')->where('status', 'sent')->whereNull('dismissed_at')->with('announcement')
-                            ->latest('delivered_at')->limit(3)->get()->map(fn ($delivery) => [
-                                'id' => 'announcement-'.$delivery->id,
-                                'title' => $delivery->announcement->title,
-                                'time' => $delivery->delivered_at?->diffForHumans() ?? 'Just now',
-                                'unread' => $delivery->read_at === null,
-                            ])->values() ?? collect();
+                        $feed = app(\App\Services\NotificationFeed::class);
+                        $bell = ['unread' => $feed->unread(auth()->user()), 'items' => $feed->items(auth()->user(), 3)];
                     @endphp
-                    <button type="button" class="ms-navbar__icon ms-navbar__bell has-unread" aria-expanded="false" aria-controls="{{ $id }}-notifications"
-                        data-navbar-dropdown-toggle data-notifications-toggle data-notifications-role="{{ $role }}" data-live-notifications='@json($liveAnnouncementPreview)' aria-label="Notifications" title="Notifications">
+                    <button type="button" class="ms-navbar__icon ms-navbar__bell{{ $bell['unread'] ? ' has-unread' : '' }}" aria-expanded="false" aria-controls="{{ $id }}-notifications"
+                        data-navbar-dropdown-toggle data-notifications-toggle data-notifications='@json($bell, JSON_HEX_APOS | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_QUOT)' @auth data-notifications-feed="{{ route('notifications.feed') }}" @endauth aria-label="{{ $bell['unread'] ? 'Notifications, '.$bell['unread'].' unread' : 'Notifications' }}" title="Notifications">
                         @include('public.partials.icon', ['name' => 'bell', 'size' => 19])
                         <span class="ms-navbar__dot" aria-hidden="true"></span>
                     </button>

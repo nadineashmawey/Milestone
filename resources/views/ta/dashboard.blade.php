@@ -15,9 +15,9 @@
     </header>
 
     @if ($projects->isEmpty())
-        <section class="work-card"><h2>No assigned projects yet</h2><p class="work-note">When a professor assigns you to a project, its teams, deadlines and reviews show up here. Check <a href="{{ route('ta.assignments') }}">Invitations</a> for pending requests.</p></section>
+        <section class="work-card" data-tour-start><h2>No assigned projects yet</h2><p class="work-note">When a professor assigns you to a project, its teams, deadlines and reviews show up here. See <a href="{{ route('ta.assignments') }}">Assignments</a> for your courses and projects.</p></section>
     @else
-        <div class="work-form-row" style="align-items: stretch">
+        <div class="work-form-row" style="align-items: stretch" data-tour-start>
             <section class="work-card"><h2>Waiting for review</h2><p class="work-heading" style="margin:0"><strong style="font-size:2rem">{{ $queue->count() }}</strong></p><p class="work-meta">{{ $reviewTasks->count() }} tasks in review · {{ $overdueTasks }} overdue tasks</p></section>
             <section class="work-card"><h2>Open blockers</h2><p style="margin:0"><strong style="font-size:2rem">{{ $blockers->count() }}</strong></p><p class="work-meta">Reported by students on your teams</p></section>
             <section class="work-card"><h2>Your open issues</h2><p style="margin:0"><strong style="font-size:2rem">{{ $issues->count() }}</strong></p><p class="work-meta"><a href="{{ route('ta.issues') }}">Report or follow an issue</a></p></section>
@@ -69,5 +69,6 @@
             </section>
         </div>
     @endif
+    <x-tour />
 </div></main>
 @endsection

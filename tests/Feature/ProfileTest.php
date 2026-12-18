@@ -57,7 +57,7 @@ class ProfileTest extends TestCase
             ->assertSee('Student ID')
             ->assertSee('20230012')
             ->assertSee('Program')
-            ->assertSee('Request a correction')
+            ->assertSee('Your stored data')
             ->assertDontSee('name="email"', false)
             ->assertDontSee('name="student_id"', false);
     }
@@ -66,7 +66,7 @@ class ProfileTest extends TestCase
     {
         $this->asRole('professor')->get('/profile')->assertSee('Professor Lee')->assertSee('Department')->assertSee('CS 342 · Database Systems')->assertDontSee('Student ID');
         $this->asRole('ta')->get('/profile')->assertSee('Sara Ahmed')->assertSee('Assigned courses');
-        $this->asRole('admin')->get('/profile')->assertSee('Two-factor authentication')->assertSee('Manage in Security')->assertSee('Habiba’s page');
+        $this->asRole('admin')->get('/profile')->assertSee('Two-factor authentication')->assertSee('Manage in Security')->assertDontSee('coming soon');
     }
 
     public function test_notification_preferences_cover_every_category_and_channel(): void

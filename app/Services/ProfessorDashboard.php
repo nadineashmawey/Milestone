@@ -107,7 +107,8 @@ final class ProfessorDashboard
                 }, 'icon' => 'chart', 'tone' => 'danger'],
             ],
             'next_step' => $this->nextStep($waiting, $attention),
-            'attention' => $attention,
+            // With nothing waiting for review, the first item is already shown as the next step.
+            'attention' => $waiting->isEmpty() ? array_slice($attention, 1) : $attention,
             'projects' => $projects,
             'deadlines' => $deadlines,
             'activity' => $this->activity($active),

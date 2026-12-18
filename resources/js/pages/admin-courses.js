@@ -16,7 +16,7 @@ function catalogCourses() {
 function escapeHtml(value) {
     const node = document.createElement('span');
     node.textContent = String(value);
-    return node.innerHTML;
+    return node.innerHTML.replace(/"/g, '&quot;');
 }
 
 function showToast(message, title = 'Saved') {
@@ -413,7 +413,7 @@ function updateProfessorPicker(changed = null) {
     choices.forEach((choice) => (choice.disabled = !choice.checked && selected.length >= 3));
     $('#catalogProfessorCount').textContent = `${selected.length} of 3 selected`;
     $('#catalogProfessorSummary').textContent = selected.length ? `${selected.length} professor${selected.length === 1 ? '' : 's'} selected` : 'Choose up to three professors';
-    $('#catalogProfessorChips').innerHTML = selected.map((choice) => `<button type="button" data-remove-professor="${choice.value}" aria-label="Remove ${choice.value}">${choice.value}<span aria-hidden="true">×</span></button>`).join('');
+    $('#catalogProfessorChips').innerHTML = selected.map((choice) => `<button type="button" data-remove-professor="${escapeHtml(choice.value)}" aria-label="Remove ${escapeHtml(choice.value)}">${escapeHtml(choice.value)}<span aria-hidden="true">×</span></button>`).join('');
     $$('[data-remove-professor]', $('#catalogProfessorChips')).forEach((button) => {
         button.onclick = () => {
             const choice = choices.find((item) => item.value === button.dataset.removeProfessor);

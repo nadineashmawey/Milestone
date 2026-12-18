@@ -1,6 +1,6 @@
 <footer class="hp-footer">
     <div class="hp-footer-brand">
-        <img class="hp-footer-logo" src="{{ asset('images/milestone-logo.png') }}" alt="Milestone" width="640" height="149">
+        <x-logo class="hp-footer-logo" />
         <p>Clear projects. Stronger teams. Better outcomes.</p>
     </div>
     <nav class="hp-footer-nav" aria-label="Footer">
@@ -26,5 +26,5 @@
             @endauth
         </div>
     </nav>
-    <small>© {{ now()->year }} Milestone · Software Engineering 26F, Misr International University · Prototype</small>
+    <small>© {{ now()->year }} Milestone · Software Engineering 26F, Misr International University</small>
 </footer>

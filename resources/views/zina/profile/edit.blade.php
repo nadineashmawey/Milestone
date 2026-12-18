@@ -10,7 +10,7 @@
     @php
         $p = $profile;
         $v = $p['values'];
-        $correction = route('help').'#report';
+        $correctionErrors = $errors->getBag('correction');
         // After a failed save, unticked boxes aren't in the old input, so they must stay unticked.
         $hasOld = session()->hasOldInput();
     @endphp
@@ -82,20 +82,19 @@
                                 <span><strong>{{ $label }}</strong><small>{{ $hint }}</small></span>
                             </label>
                         @endforeach
-                        @if ($p['role'] === 'student')
-                            <p class="pf-tour"><a class="as-text-link" href="{{ route('student.dashboard', ['tour' => 1]) }}">Take the welcome tour again @include('public.partials.icon', ['name' => 'arrow', 'size' => 16])</a></p>
+                        @if ($p['role'])
+                            <p class="pf-tour"><a class="as-text-link" href="{{ $p['tour_href'] }}">Take the welcome tour again @include('public.partials.icon', ['name' => 'arrow', 'size' => 16])</a></p>
                         @endif
                     </section>
 
                     <section class="as-panel" aria-labelledby="pf-account-title">
-                        <div class="as-panel-head"><div><h2 id="pf-account-title">Account details</h2><p>Set by your university. Only an administrator can change them.</p></div></div>
+                        <div class="as-panel-head"><div><h2 id="pf-account-title">Account details</h2><p>Set by your university. If something is wrong, ask for a correction below.</p></div></div>
                         <dl class="pf-locked">
                             @foreach ($p['locked'] as $field)
                                 <div>
                                     <dt>{{ $field['label'] }}</dt>
                                     <dd>
                                         <span class="pf-locked-value">@include('public.partials.icon', ['name' => 'lock', 'size' => 15]){{ $field['value'] }}<span class="as-sr"> (read-only)</span></span>
-                                        <a class="as-text-link" href="{{ $correction }}">Request a correction<span class="as-sr"> to your {{ strtolower($field['label']) }}</span></a>
                                     </dd>
                                 </div>
                             @endforeach
@@ -109,8 +108,7 @@
                                             @isset($detail['tone'])<x-badge :tone="$detail['tone']">{{ $detail['value'] }}</x-badge>@else<span class="pf-locked-value">{{ $detail['value'] }}</span>@endisset
                                         @endisset
                                         @isset($detail['link'])
-                                            <a class="as-text-link" href="{{ $detail['link']['href'] }}" @if ($detail['link']['href'] === '#') aria-disabled="true" @endif>{{ $detail['link']['label'] }}</a>
-                                            @if ($detail['link']['href'] === '#')<small class="as-note">Security is {{ $detail['link']['owner'] }}’s page, coming soon</small>@endif
+                                            <a class="as-text-link" href="{{ $detail['link']['href'] }}">{{ $detail['link']['label'] }}</a>
                                         @endisset
                                     </dd>
                                 </div>
@@ -159,6 +157,38 @@
                     </div>
                 </div>
             </form>
+
+            <section class="as-panel pf-data" aria-labelledby="pf-data-title">
+                <div class="as-panel-head"><div><h2 id="pf-data-title" tabindex="-1">Your stored data</h2><p>What Milestone keeps about you. Coursework and grades are kept for a year after a project ends.</p></div></div>
+                @if (session('success'))<x-alert tone="success" :title="session('success')" />@endif
+                <dl class="pf-stored">
+                    @foreach ($p['stored'] as $row)<div><dt>{{ $row['label'] }}</dt><dd>{{ $row['value'] }}</dd></div>@endforeach
+                </dl>
+                @if ($p['corrections']->isNotEmpty())
+                    <h3 class="pf-subhead">Your correction requests</h3>
+                    <ul class="pf-corrections">
+                        @foreach ($p['corrections'] as $item)
+                            <li><span>{{ \App\Models\DataRequest::FIELDS[$item->field] ?? $item->field }} to “{{ $item->requested_value }}”<small>Sent {{ $item->created_at->display('M j, Y') }}</small></span>
+                                <x-badge :tone="['open' => 'warning', 'approved' => 'success', 'rejected' => 'danger'][$item->status] ?? 'neutral'">{{ ['open' => 'Waiting for the Admin', 'approved' => 'Corrected', 'rejected' => 'Not changed'][$item->status] ?? $item->status }}</x-badge></li>
+                        @endforeach
+                    </ul>
+                @endif
+                @auth
+                    <details class="pf-correction" @if ($correctionErrors->any()) open @endif>
+                        <summary>Request a correction</summary>
+                        <form method="POST" action="{{ route('profile.corrections.store') }}">
+                            @csrf
+                            @if ($correctionErrors->any())<x-alert tone="error" :title="$correctionErrors->first()" />@endif
+                            <div class="pf-fields">
+                                <x-select id="pf-correct-field" name="field" label="What is wrong?" :options="\App\Models\DataRequest::FIELDS" :selected="old('field', 'name')" />
+                                <x-input id="pf-correct-value" name="requested_value" label="What should it say?" :value="old('requested_value')" maxlength="190" required />
+                            </div>
+                            <x-input id="pf-correct-message" name="message" label="Anything the Admin should know (optional)" :value="old('message')" maxlength="500" />
+                            <x-button type="submit" variant="secondary">Send request</x-button>
+                        </form>
+                    </details>
+                @endauth
+            </section>
         @endif
     </div>
 @endsection

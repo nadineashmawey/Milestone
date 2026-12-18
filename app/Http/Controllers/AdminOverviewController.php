@@ -3,20 +3,45 @@
 namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
+use App\Models\Course;
 use App\Models\CsvImportRow;
+use App\Models\DataRequest;
+use App\Models\ProblemReport;
 use App\Models\Project;
-use App\Models\TaInvitation;
+use App\Models\Semester;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
+use Illuminate\View\View;
 
 class AdminOverviewController extends Controller
 {
-    public function dashboard(): JsonResponse
+    /** The Admin dashboard, all from the database. */
+    public function show(): View
     {
-        return response()->json([
-            'roster_conflicts' => CsvImportRow::where('result', 'conflict')->whereNull('resolved_at')->count(),
-            'ta_access_reviews' => TaInvitation::where('status', 'pending')->count(),
-            'retention_expiring' => Project::whereNotNull('retention_until')->whereBetween('retention_until', [now(), now()->addDays(60)])->count(),
+        $semester = Semester::where('status', 'active')->withCount('offerings')->orderByDesc('starts_on')->first();
+        $users = User::query()->toBase()->whereNull('deleted_at')->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+        $queue = collect([
+            ['label' => 'data correction', 'count' => DataRequest::where('status', 'open')->count(), 'hint' => 'Details people asked you to correct', 'href' => route('admin.users', ['tab' => 'requests'])],
+            ['label' => 'roster conflict', 'count' => CsvImportRow::where('result', 'conflict')->whereNull('resolved_at')->count(), 'hint' => 'Imported rows that clash with an account', 'href' => route('admin.users', ['tab' => 'requests'])],
+            ['label' => 'problem report', 'count' => ProblemReport::where('status', 'open')->count(), 'hint' => 'Sent from the Help page', 'href' => route('admin.system').'#reports'],
+            ['label' => 'retention deadline', 'count' => Project::whereBetween('retention_until', [now(), now()->addDays(60)])->count(), 'hint' => 'Completed projects that can be reviewed within 60 days', 'href' => route('admin.projects', ['retention' => 'expiring'])],
+        ])->where('count', '>', 0)->values();
+
+        return view('admin.dashboard', [
+            'semester' => $semester,
+            'week' => $semester ? max(0, min($this->weeks($semester), (int) floor($semester->starts_on->diffInWeeks(now(), false)) + 1)) : 0,
+            'weeks' => $semester ? $this->weeks($semester) : 0,
+            'students' => $semester ? (int) $semester->offerings()->sum('enrollment_count') : 0,
+            'accounts' => (int) ($users['active'] ?? 0), 'deactivated' => (int) ($users['deactivated'] ?? 0),
+            'courses' => Course::count(), 'projects' => Project::where('status', 'active')->count(),
+            'queue' => $queue,
+            'activity' => AuditLog::with('actor:id,name')->latest('created_at')->latest('id')->limit(6)->get(),
         ]);
+    }
+
+    private function weeks(Semester $semester): int
+    {
+        return max(1, (int) ceil($semester->starts_on->diffInDays($semester->ends_on) / 7));
     }
 
     public function audit(): JsonResponse

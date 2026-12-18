@@ -101,7 +101,7 @@ function parseCsvLine(line) {
 function escapeHtml(value) {
     const element = document.createElement("span");
     element.textContent = value;
-    return element.innerHTML;
+    return element.innerHTML.replace(/"/g, '&quot;');
 }
 function validateRows(importRows) {
     const seenEmails = new Set();

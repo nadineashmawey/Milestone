@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Submission;
+use App\Services\TaWork;
 use Illuminate\Support\Facades\Route;
 
 /**
@@ -61,24 +62,22 @@ final class Navigation
     }
 
     /**
-     * A badge's count. A signed-in professor sees how many submissions really wait for them; the other badges, and
-     * the demo roles with nobody signed in, still use the sample numbers in config/navigation.php.
+     * A badge's count, from the signed-in person's own projects. Nobody signed in, or nothing waiting, shows no badge.
      *
      * @return array{count: int, label: string}|null
      */
     private static function badge(string $key): ?array
     {
-        $badge = config('navigation.badges.'.$key);
         $user = auth()->user();
+        $role = $user ? self::normalise((string) $user->role) : null;
+        $count = match (true) {
+            $key === 'submissions' && $role === 'professor' => Submission::whereIn('status', Submission::WAITING)
+                ->whereHas('team.project', fn ($project) => $project->ownedBy($user)->where('status', 'active'))->count(),
+            $key === 'reviews' && $role === 'ta' => app(TaWork::class)->queue($user, ['status' => 'Submitted'])->count(),
+            default => 0,
+        };
 
-        if ($badge && $key === 'submissions' && $user && self::normalise((string) $user->role) === 'professor') {
-            $count = Submission::whereIn('status', Submission::WAITING)
-                ->whereHas('team.project', fn ($project) => $project->ownedBy($user)->where('status', 'active'))->count();
-
-            return $count ? ['count' => $count, 'label' => $badge['label']] : null;
-        }
-
-        return $badge;
+        return $count ? ['count' => $count, 'label' => config('navigation.badges.'.$key)] : null;
     }
 
     /**

@@ -8,6 +8,7 @@
 --}}
 @section('body')
     <x-navbar />
+    @if (session('access_requested'))<div class="ms-flash"><x-alert tone="success" :title="__('errors.access_sent')" /></div>@endif
     @hasSection('page')
         @yield('page')
     @else

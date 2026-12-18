@@ -12,7 +12,7 @@
     -webkit-font-smoothing: antialiased;
 }
 /* Zero-specificity resets, so any page class can set its own spacing. */
-:where(.as) :where(h1, h2, h3, h4, p, ul, ol, dl, dd, figure, blockquote) { margin: 0; }
+.as :where(h1, h2, h3, h4, p, ul, ol, dl, dd, figure, blockquote) { margin: 0; }
 :where(.as) :where(ul, ol) { padding: 0; list-style: none; }
 .as .ms-button { white-space: nowrap; }
 .as .ms-button svg { flex: none; }
@@ -157,18 +157,6 @@
 .as-next-cta:hover { text-decoration: underline; }
 .as-next-cta:focus-visible { outline: 3px solid var(--color-white); outline-offset: 3px; }
 
-/* Welcome tour */
-.as-tour { position: fixed; inset: 0; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; overflow: hidden; border: 0; background: transparent; }
-.as-tour::backdrop { background: transparent; }
-.as-tour-spot { position: fixed; top: 50%; left: 50%; width: 0; height: 0; border-radius: var(--radius-lg); box-shadow: 0 0 0 200vmax color-mix(in srgb, var(--color-night) 65%, transparent); transition: top .25s, left .25s, width .25s, height .25s; }
-.as-tour-spot.has-target { outline: 3px solid var(--color-yellow); }
-.as-tour-card { position: fixed; top: 50%; left: 50%; width: min(22rem, calc(100vw - 2rem)); padding: var(--space-6); border-radius: var(--radius-xl); background: var(--color-surface); color: var(--color-ink); }
-.as-tour-count { color: var(--color-link); font-size: var(--font-xs); font-weight: var(--weight-bold); letter-spacing: .06em; text-transform: uppercase; }
-.as-tour-card h2 { margin-top: var(--space-2); font-size: var(--font-large); letter-spacing: -.015em; }
-.as-tour-card h2:focus { outline: none; }
-.as-tour-card section > p:last-child { margin-top: var(--space-2); color: var(--as-ink-2); font-size: var(--font-ui); }
-.as-tour-buttons { display: flex; justify-content: flex-end; gap: var(--space-3); margin-top: var(--space-5); }
-@media (prefers-reduced-motion: reduce) { .as-tour-spot { transition: none; } }
 @media (max-width: 600px) {
     .as-next { grid-template-columns: minmax(0, 1fr); padding: var(--space-5) var(--space-4); }
     .as-next-icon { display: none; }

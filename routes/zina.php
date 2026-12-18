@@ -12,12 +12,12 @@ Route::post('/prototype/context', [PrototypeContextController::class, 'update'])
 // ---- Student dashboard ----
 // Added on zina/student-dashboard.
 Route::get('/student/dashboard', [App\Http\Controllers\StudentDashboardController::class, 'show'])->middleware('role:student')->name('student.dashboard');
-Route::post('/student/dashboard/tour', [App\Http\Controllers\StudentDashboardController::class, 'tourSeen'])->middleware(['role:student', 'throttle:20,1'])->name('student.tour.seen');
+Route::post('/tour', App\Http\Controllers\TourController::class)->middleware('throttle:20,1')->name('tour.seen'); // every role's first-visit tour
 Route::get('/student/deadlines.ics', [App\Http\Controllers\StudentDashboardController::class, 'calendar'])->middleware('role:student')->name('student.deadlines.calendar');
 
 // ---- Milestones ----
 // Added on zina/milestones.
-Route::prefix('/student/projects/{project}/milestones')->name('student.milestones.')->middleware('role:student')
+Route::prefix('/student/projects/{project}/milestones')->name('student.milestones.')->middleware(['role:student', 'project.open'])
     ->controller(App\Http\Controllers\StudentMilestoneController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/{milestone}/draft', 'draft')->middleware('throttle:20,1')->name('draft');
@@ -28,7 +28,7 @@ Route::prefix('/student/projects/{project}/milestones')->name('student.milestone
 
 // ---- Student team ----
 // Added on zina/student-team.
-Route::prefix('/student/projects/{project}/team')->name('student.team.')->middleware('role:student')
+Route::prefix('/student/projects/{project}/team')->name('student.team.')->middleware(['role:student', 'project.open'])
     ->controller(App\Http\Controllers\StudentTeamController::class)->group(function () {
         Route::get('/', 'show')->name('show');
         // Academic team formation (TEAM-1–3) and leave requests (TEAM-8).
@@ -63,3 +63,4 @@ Route::get('/professor/dashboard', [App\Http\Controllers\ProfessorDashboardContr
 // Added on zina/profile.
 Route::get('/profile', [App\Http\Controllers\ProfileController::class, 'edit'])->name('profile.edit');
 Route::put('/profile', [App\Http\Controllers\ProfileController::class, 'update'])->middleware('throttle:30,1')->name('profile.update');
+Route::post('/profile/corrections', [App\Http\Controllers\DataRequestController::class, 'store'])->middleware(['auth', 'throttle:10,1'])->name('profile.corrections.store');

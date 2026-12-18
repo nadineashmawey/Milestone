@@ -2,7 +2,7 @@
     const api = window.taPhaseTwoApi;
     if (!api) return;
     const headers = {'Content-Type':'application/json','X-CSRF-TOKEN':window.taCsrf,Accept:'application/json'};
-    const esc = (value) => { const node=document.createElement('span');node.textContent=value??'';return node.innerHTML; };
+    const esc = (value) => { const node=document.createElement('span');node.textContent=value??'';return node.innerHTML.replace(/"/g, '&quot;'); };
     async function request(url,options={}){const response=await fetch(url,{headers,...options});const payload=response.status===204?null:await response.json();if(!response.ok)throw new Error(payload?.message||Object.values(payload?.errors||{})[0]?.[0]||'The request could not be completed.');return payload;}
     const permissionLabel=value=>value==='full_review'?'Full review':'Comment only';
 

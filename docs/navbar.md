@@ -70,7 +70,7 @@ No page, controller, view or script picks a role of its own: not from `?role=`, 
 
 ## Small screens
 
-Under 900px a menu button opens the full list with labels. It closes on Escape, when you choose a link, or when you press the button again, and focus returns to the button. When a role's labels don't fit on a medium-width screen, the bar first tightens its spacing, then shows icons only. Labels then appear as tooltips and stay available to screen readers.
+Under 1080px (900px on the public pages) a menu button opens the full list with labels. It closes on Escape, when you choose a link, or when you press the button again, and focus returns to the button. When a role's labels don't fit on a medium-width screen, the bar first tightens its spacing, then moves each label under its icon. Labels are never hidden.
 
 ## Public pages
 

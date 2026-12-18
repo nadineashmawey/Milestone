@@ -428,3 +428,11 @@
     .project-table { min-width: 55rem; }
     .project-record-search{min-width:100%;width:100%}
 }
+/* Phones and small tablets: one filter per line, whatever the rules above say. */
+@media (max-width: 900px) {
+    .project-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .project-record-search { grid-column: 1 / -1; min-width: 0; }
+}
+@media (max-width: 560px) { .project-filters { grid-template-columns: minmax(0, 1fr); } }
+.support-session + .support-session { margin-top: var(--space-4); padding-top: var(--space-4); border-top: var(--border-width) solid var(--color-line); }
+.support-session p { margin: 0; }

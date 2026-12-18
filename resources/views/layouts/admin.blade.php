@@ -9,11 +9,13 @@
 
 @prepend('scripts')
     <script src="{{ route('admin.assets.js', ['path' => 'components/admin-dropdowns.js']) }}"></script>
+    <script src="{{ route('admin.assets.js', ['path' => 'components/admin-pager.js']) }}"></script>
 @endprepend
 
 @section('page')
     <main id="main" class="@yield('page-class', 'page')">
         <div class="container">
+            @if (session('status') && ! request()->routeIs('admin.security'))<x-alert tone="success" :title="session('status')" />@endif
             @yield('content')
         </div>
         <x-dashboard-confirm />

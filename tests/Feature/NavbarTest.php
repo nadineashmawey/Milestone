@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Submission;
 use App\Models\User;
 use App\Support\Navigation;
 use App\Support\ZinaDemoData;
@@ -19,7 +20,7 @@ class NavbarTest extends TestCase
     private const OWN = [
         'student' => ['My projects', 'Tasks', 'Milestones', 'Team'],
         'professor' => ['Courses', 'My projects', 'Create project', 'Teams', 'Submissions', 'Risk Radar', 'Extensions'],
-        'ta' => ['Reviews', 'Issues', 'Invitations'],
+        'ta' => ['Reviews', 'Issues', 'Assignments'],
         'admin' => ['Users', 'Imports', 'Courses & terms', 'Project records', 'Announcements', 'Audit log'],
     ];
 
@@ -105,15 +106,20 @@ class NavbarTest extends TestCase
         $this->assertMatchesRegularExpression('#aria-current="page"\s*>\s*<svg.*?</svg>\s*<span class="ms-navbar__label">Milestones</span>#s', $nav);
     }
 
-    public function test_badges_are_announced_to_screen_readers(): void
+    public function test_badges_count_the_signed_in_persons_own_work_and_are_announced(): void
     {
-        $nav = $this->navOf($this->asDemoRole('professor')->get('/professor/dashboard')->getContent());
+        $this->seed(DatabaseSeeder::class);
+        $professor = User::where('email', 'professor@demo.milestone.test')->firstOrFail();
+        $waiting = Submission::whereIn('status', Submission::WAITING)->whereHas('team.project', fn ($q) => $q->ownedBy($professor)->where('status', 'active'))->count();
+        $nav = $this->navOf($this->actingAs($professor)->get('/professor/dashboard')->getContent());
 
-        $this->assertMatchesRegularExpression('#Submissions</span>\s*<span class="ms-navbar__badge" aria-hidden="true">7</span>\s*<span class="ms-sr">, 7 waiting</span>#', $nav);
+        $this->assertGreaterThan(0, $waiting);
+        $this->assertMatchesRegularExpression('#Submissions</span>\s*<span class="ms-navbar__badge" aria-hidden="true">'.$waiting.'</span>\s*<span class="ms-sr">, '.$waiting.' waiting</span>#', $nav);
+    }
 
-        $nav = $this->navOf($this->asDemoRole('ta')->get('/profile')->getContent());
-        $this->assertStringContainsString(', 5 to review', $nav);
-        $this->assertStringContainsString(', 1 pending', $nav);
+    public function test_a_visitor_sees_no_badges(): void
+    {
+        $this->assertStringNotContainsString('ms-navbar__badge', $this->navOf($this->asDemoRole('professor')->get('/profile')->getContent()));
     }
 
     public function test_a_missing_route_renders_as_coming_soon_without_errors(): void
@@ -248,8 +254,8 @@ class NavbarTest extends TestCase
             'student@demo.milestone.test' => ['/student/dashboard', '/student/projects/software-engineering-capstone/milestones', '/student/projects/software-engineering-capstone/team', '/student/projects', '/student/projects/software-engineering-capstone', '/student/tasks', '/profile', '/notifications'],
             'independent@demo.milestone.test' => ['/student/projects/create'],
             'professor@demo.milestone.test' => ['/professor/dashboard', '/professor/courses', '/professor/projects', '/professor/projects/1', '/professor/projects/create', '/professor/teams', '/professor/submissions', '/professor/risk-radar', '/professor/extensions'],
-            'ta@demo.milestone.test' => ['/ta/dashboard', '/ta/reviews', '/ta/issues', '/ta/invitations', '/ta/tasks'],
-            'admin@demo.milestone.test' => ['/admin/dashboard', '/admin/users', '/admin/imports', '/admin/courses', '/admin/projects', '/admin/announcements', '/admin/audit'],
+            'ta@demo.milestone.test' => ['/ta/dashboard', '/ta/reviews', '/ta/issues', '/ta/assignments', '/ta/tasks'],
+            'admin@demo.milestone.test' => ['/admin/dashboard', '/admin/users', '/admin/imports', '/admin/courses', '/admin/projects', '/admin/announcements', '/admin/audit', '/admin/system', '/admin/security'],
         ];
 
         foreach ($pages as $email => $paths) {

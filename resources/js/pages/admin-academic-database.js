@@ -2,7 +2,7 @@
     const api=window.adminAcademicApi;if(!api)return;
     const $=(selector,root=document)=>root.querySelector(selector),$$=(selector,root=document)=>[...root.querySelectorAll(selector)];
     const headers={'Content-Type':'application/json','X-CSRF-TOKEN':window.adminCsrf,Accept:'application/json'};
-    const esc=value=>{const node=document.createElement('span');node.textContent=value??'';return node.innerHTML;};
+    const esc=value=>{const node=document.createElement('span');node.textContent=value??'';return node.innerHTML.replace(/"/g, '&quot;');};
     async function request(url,options={}){const response=await fetch(url,{headers,...options});const payload=response.status===204?null:await response.json();if(!response.ok)throw new Error(payload?.message||Object.values(payload?.errors||{})[0]?.[0]||'The academic change could not be saved.');return payload;}
     const date=value=>String(value||'').slice(0,10);
     const format=value=>new Date(`${date(value)}T00:00:00`).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
@@ -21,7 +21,7 @@
             $('#courseProfessor').innerHTML=professors.map(user=>`<option value="${esc(user.name)}" data-id="${user.id}">${esc(user.name)}</option>`).join('');
             $('#courseTas').innerHTML=tas.map(user=>`<option value="${esc(user.name)}" data-id="${user.id}">${esc(user.name)}</option>`).join('');
             window.bindDynamicContent?.();window.updateSemesterOptions?.();window.updateSummary?.();window.updateCatalogAssignmentCounts?.();window.filterSemesters?.();
-        }catch(error){message(error.message,true);}
+        }catch(error){message(error.message,true);['#semestersPanel','#semesterToolbar','#catalogPanel','#coursesPanel'].forEach(id=>$(id).hidden=true);$('#academicErrorState').hidden=false;}
     }
     $('#semesterForm').addEventListener('submit',async event=>{event.preventDefault();event.stopImmediatePropagation();const card=window.getActiveSemesterCard?.();const id=card?.dataset.semesterId;const payload={name:$('#semesterName').value.trim(),starts_on:$('#semesterStart').value,ends_on:$('#semesterEnd').value,status:$('#semesterStatus').value};try{await request(id?`${api.semesterBase}/${id}`:api.semesterBase,{method:id?'PATCH':'POST',body:JSON.stringify(payload)});await load();window.closeSemesterDrawer?.();message(`${payload.name} was saved.`);}catch(error){message(error.message,true);}},true);
     $('#catalogForm').addEventListener('submit',async event=>{event.preventDefault();event.stopImmediatePropagation();const row=window.getActiveCatalogRow?.();const id=row?.dataset.courseId;const payload={code:$('#catalogCode').value.trim().toUpperCase().replace(/\s+/g,' '),name:$('#catalogName').value.trim(),default_capacity:Number($('#catalogCapacity').value),project_allowance:Number($('#catalogAllowance').value),professor_ids:$$('#catalogProfessor input:checked').map(input=>Number(input.dataset.id)),...(id?{is_active:true}:{})};try{await request(id?`${api.courseBase}/${id}`:api.courseBase,{method:id?'PATCH':'POST',body:JSON.stringify(payload)});await load();window.closeCatalogDrawer?.();message(`${payload.code} was saved.`);}catch(error){message(error.message,true);}},true);

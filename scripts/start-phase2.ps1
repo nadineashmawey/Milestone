@@ -44,4 +44,4 @@ try {
 
 Write-Host "Milestone: http://127.0.0.1:$Port/sign-in"
 Write-Host 'Test email inbox: http://127.0.0.1:8025'
-Write-Host 'MariaDB must be running in XAMPP. Logs are in .runtime/phase2.'
+Write-Host 'MySQL must be running. Logs are in .runtime/phase2.'

@@ -154,7 +154,7 @@ class StudentDashboardTest extends TestCase
         $student = \App\Models\User::where('email', 'student@demo.milestone.test')->first();
 
         $this->actingAs($student)->get('/student/dashboard')->assertSee('data-as-tour', false)->assertSee('Welcome to Milestone, Aya');
-        $this->post('/student/dashboard/tour')->assertRedirect('/student/dashboard');
+        $this->post('/tour')->assertRedirect('/student/dashboard');
         $this->get('/student/dashboard')->assertDontSee('data-as-tour', false);
         $this->get('/student/dashboard?tour=1')->assertSee('data-as-tour', false);
     }

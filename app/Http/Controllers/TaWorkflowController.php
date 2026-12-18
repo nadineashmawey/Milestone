@@ -4,14 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\AuditLog;
 use App\Models\Project;
-use App\Models\TaInvitation;
 use App\Models\TaIssue;
 use App\Models\TaReview;
 use App\Models\TaTask;
-use App\Services\CourseAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class TaWorkflowController extends Controller
@@ -22,7 +19,6 @@ class TaWorkflowController extends Controller
 
         return response()->json([
             'assigned_projects' => (clone $projects)->count(),
-            'pending_invitations' => TaInvitation::where('ta_id', $request->user()->id)->where('status', 'pending')->count(),
             'open_tasks' => TaTask::where('created_by', $request->user()->id)->whereNotIn('status', ['completed', 'cancelled'])->count(),
             'draft_reviews' => TaReview::where('ta_id', $request->user()->id)->where('status', 'draft')->count(),
             'open_issues' => TaIssue::where('reported_by', $request->user()->id)->where('status', '!=', 'resolved')->count(),
@@ -33,26 +29,7 @@ class TaWorkflowController extends Controller
     {
         return response()->json([
             'active' => $request->user()->teachingProjects()->with(['course', 'professor', 'teams'])->get(),
-            'invitations' => TaInvitation::with(['project.course', 'project.professor', 'inviter'])->where('ta_id', $request->user()->id)->latest()->get(),
         ]);
-    }
-
-    public function respond(Request $request, TaInvitation $invitation): JsonResponse
-    {
-        abort_unless($invitation->ta_id === $request->user()->id && $invitation->status === 'pending', 403);
-        $data = $request->validate(['decision' => ['required', Rule::in(['accepted', 'declined'])]]);
-        DB::transaction(function () use ($request, $invitation, $data): void {
-            $invitation->update(['status' => $data['decision'], 'responded_at' => now()]);
-            if ($data['decision'] === 'accepted') {
-                $invitation->project->teachingAssistants()->syncWithoutDetaching([
-                    $request->user()->id => ['permission' => $invitation->permission, 'assigned_by' => $invitation->invited_by, 'revoked_at' => null],
-                ]);
-                app(CourseAccess::class)->grantProjectTa($invitation->project, $request->user()->id, $invitation->permission);
-            }
-            AuditLog::record($request->user(), 'ta.invitation_'.$data['decision'], $invitation);
-        });
-
-        return response()->json($invitation->fresh());
     }
 
     public function tasks(Request $request): JsonResponse

@@ -3,10 +3,12 @@
 namespace App\Services;
 
 use App\Models\Course;
+use App\Models\DataRequest;
 use App\Models\User;
 use App\Support\DashboardRoute;
 use App\Support\Navigation;
 use App\Support\ZinaDemoData;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The shared Profile page (FR-10, UR-13): one design for every role. Users edit their name, display options and
@@ -68,7 +70,30 @@ final class ProfileService
             ])),
             'details' => $this->details($user, $role, $newAccount),
             'dashboard_href' => DashboardRoute::url($user),
+            'tour_href' => DashboardRoute::url($user).'?tour=1',
+            'corrections' => DataRequest::where('user_id', $user->id)->latest()->limit(5)->get(),
+            'stored' => $this->stored($user, $role),
         ];
+    }
+
+    /**
+     * What Milestone keeps about the person besides the fields above (NFR-43), so they can check it.
+     *
+     * @return list<array{label: string, value: string}>
+     */
+    private function stored(User $user, string $role): array
+    {
+        $count = fn (string $table, string $column) => DB::table($table)->where($column, $user->id)->count();
+        $rows = [['label' => 'Account created', 'value' => $user->created_at?->display('F j, Y') ?? 'Unknown']];
+        if ($role === 'student') {
+            $rows[] = ['label' => 'Teams', 'value' => (string) $count('team_user', 'user_id')];
+            $rows[] = ['label' => 'Tasks assigned to you', 'value' => (string) $count('tasks', 'assignee_id')];
+            $rows[] = ['label' => 'Work you submitted', 'value' => (string) $count('submission_versions', 'submitter_id')];
+        }
+        $rows[] = ['label' => 'Files you uploaded', 'value' => (string) $count('attachments', 'uploader_id')];
+        $rows[] = ['label' => 'Comments and messages', 'value' => (string) ($count('task_comments', 'user_id') + $count('project_messages', 'user_id'))];
+
+        return $rows;
     }
 
     /**
@@ -81,13 +106,13 @@ final class ProfileService
         return match ($role) {
             'professor' => [
                 ['label' => 'Department', 'value' => $user->department ?: 'Not set yet'],
-                ...$this->courseList('Courses', Course::where('professor_id', $user->id)->orderBy('code')->get()),
+                ...$this->courseList('Courses', Course::forProfessor($user)->orderBy('code')->get()),
             ],
             'ta' => [
                 ...($this->courseList('Assigned courses', $this->courses($user, 'ta')) ?: [['label' => 'Assigned courses', 'value' => 'Your professors assign you to courses']]),
             ],
             'admin' => [
-                ['label' => 'Two-factor authentication', 'value' => 'Off', 'tone' => 'warning', 'link' => ['label' => 'Manage in Security', 'href' => Navigation::href('admin.security'), 'owner' => 'Habiba']],
+                ['label' => 'Two-factor authentication', 'value' => $user->two_factor_confirmed_at ? 'On' : 'Off', 'tone' => $user->two_factor_confirmed_at ? 'success' : 'warning', 'link' => ['label' => 'Manage in Security', 'href' => route('admin.security')]],
             ],
             default => [
                 ['label' => 'Program', 'value' => ! $newAccount && $user->program ? $user->program : 'Not set yet'],

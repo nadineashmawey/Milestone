@@ -2,7 +2,7 @@
     const api = window.adminAcademicApi;
     if (!api) return;
     const headers = {'Content-Type':'application/json','X-CSRF-TOKEN':window.adminCsrf,Accept:'application/json'};
-    const esc = (value) => { const node=document.createElement('span'); node.textContent=value??''; return node.innerHTML; };
+    const esc = (value) => { const node=document.createElement('span'); node.textContent=value??''; return node.innerHTML.replace(/"/g, '&quot;'); };
     const status = (message,error=false) => { taAccessStatus.textContent=message;taAccessStatus.style.color=error?'var(--color-danger-text)':''; };
     async function request(url,options={}){const response=await fetch(url,{headers,...options});const data=response.status===204?null:await response.json();if(!response.ok)throw new Error(data?.message||'The request could not be completed.');return data;}
     function confirmAccessChange({title,copy,impact,confirmLabel}){
@@ -17,9 +17,9 @@
     }
     async function render(){
         try{
-            const [academic,projectPage,audit,userPage]=await Promise.all([request(api.academic),request(api.projects),request(api.audit),request(api.users)]);
-            setupTaPicker((userPage.data||[]).filter(user=>user.role==='TA'));
-            const projects=projectPage.data||[];
+            const [academic,projectPage,audit,userPage]=await Promise.all([request(api.academic),adminLoadAll(api.projects),request(api.audit),adminLoadAll(api.users)]);
+            setupTaPicker(userPage.filter(user=>user.role==='TA'));
+            const projects=projectPage;
             const offerings=academic.semesters.flatMap(semester=>semester.offerings.map(offering=>({...offering,semester_name:semester.name})));
             courseTaAssignments.innerHTML=offerings.length?offerings.map(offering=>`<article class="ta-access-row"><header><strong>${esc(offering.course.code)} · ${esc(offering.semester_name)}</strong><span>${offering.enrollment_count}/${offering.capacity}</span></header><p>${esc(offering.professors.map(item=>item.name).join(', ')||'No professor')} · Projects: ${offering.course.projects_count??0} of ${offering.project_allowance} allowed</p>${offering.teaching_assistants.length?offering.teaching_assistants.map(ta=>`<div class="ta-access-actions"><span>${esc(ta.name)}</span>${ta.pivot.revoked_at?'<span class="badge danger">Revoked</span>':`<button class="revoke" data-remove-course-ta="${offering.id}" data-ta="${ta.id}" data-name="${esc(ta.name)}">Remove TA</button>`}</div>`).join(''):'<small>No teaching assistants assigned.</small>'}</article>`).join(''):'<p>No semester course assignments.</p>';
             const permissions=projects.flatMap(project=>project.teaching_assistants.map(ta=>({project,ta,pivot:ta.pivot})));

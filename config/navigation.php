@@ -29,7 +29,7 @@ return [
             ['label' => 'Dashboard', 'icon' => 'grid', 'route' => 'ta.dashboard'],
             ['label' => 'Reviews', 'icon' => 'check', 'route' => 'ta.reviews', 'badge' => 'reviews'],
             ['label' => 'Issues', 'icon' => 'bell', 'route' => 'ta.issues'],
-            ['label' => 'Invitations', 'icon' => 'users', 'route' => 'ta.assignments', 'badge' => 'invitations'],
+            ['label' => 'Assignments', 'icon' => 'users', 'route' => 'ta.assignments'],
         ],
         'admin' => [
             ['label' => 'Dashboard', 'icon' => 'grid', 'route' => 'admin.dashboard'],
@@ -39,15 +39,12 @@ return [
             ['label' => 'Project records', 'icon' => 'folder', 'route' => 'admin.projects'],
             ['label' => 'Announcements', 'icon' => 'bell', 'route' => 'admin.announcements'],
             ['label' => 'Audit log', 'icon' => 'clock', 'route' => 'admin.audit'],
+            ['label' => 'System', 'icon' => 'chart', 'route' => 'admin.system'],
         ],
     ],
 
-    // Badge counts (fictional prototype numbers until real data exists). "label" is read after the count by screen readers.
-    'badges' => [
-        'submissions' => ['count' => 7, 'label' => 'waiting'],
-        'reviews' => ['count' => 5, 'label' => 'to review'],
-        'invitations' => ['count' => 1, 'label' => 'pending'],
-    ],
+    // What each badge counts (App\Support\Navigation::badge). Screen readers hear the word after the number.
+    'badges' => ['submissions' => 'waiting', 'reviews' => 'to review'],
 
     'role_labels' => ['student' => 'Student', 'professor' => 'Professor', 'ta' => 'TA', 'admin' => 'Admin'],
 ];

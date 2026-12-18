@@ -6,7 +6,6 @@ use App\Models\AuditLog;
 use App\Models\Project;
 use App\Models\ProjectOwnershipTransfer;
 use App\Models\ProjectTaPermission;
-use App\Models\TaInvitation;
 use App\Models\User;
 use App\Services\CourseAccess;
 use Illuminate\Http\JsonResponse;
@@ -18,7 +17,10 @@ class AdminProjectBackendController extends Controller
 {
     public function index(): JsonResponse
     {
-        return response()->json(Project::withTrashed()->with(['course', 'professor', 'owner', 'teachingAssistants'])->latest()->paginate(25));
+        $projects = Project::withTrashed()->with(['course', 'professor', 'owner', 'teachingAssistants'])->latest()->latest('id')->paginate(100);
+        $projects->each(fn (Project $project) => $project->setAttribute('deletable', $project->canBePermanentlyDeleted()));
+
+        return response()->json($projects);
     }
 
     public function transfer(Request $request, Project $project): JsonResponse
@@ -27,6 +29,7 @@ class AdminProjectBackendController extends Controller
             'professor_id' => ['required', Rule::exists('users', 'id')->where(fn ($query) => $query->whereRaw('LOWER(role) = ?', ['professor']))],
             'reason' => ['required', 'string', 'min:10', 'max:1000'],
         ]);
+        abort_if($project->isIndependent(), 422, 'An independent project has no professor.');
         abort_if((int) $data['professor_id'] === $project->professor_id, 422, 'Choose a different professor.');
         DB::transaction(function () use ($request, $project, $data): void {
             ProjectOwnershipTransfer::create([
@@ -34,20 +37,13 @@ class AdminProjectBackendController extends Controller
                 'to_professor_id' => $data['professor_id'], 'transferred_by' => $request->user()->id, 'reason' => $data['reason'],
             ]);
             $project->update(['professor_id' => $data['professor_id']]);
+            if ($project->course) {
+                app(CourseAccess::class)->add($project->course, [$data['professor_id']], 'professor');
+            }
             AuditLog::record($request->user(), 'project.transferred', $project, $data);
         });
 
         return response()->json($project->fresh('professor'));
-    }
-
-    public function complete(Request $request, Project $project): JsonResponse
-    {
-        $data = $request->validate(['confirmed' => ['accepted']]);
-        abort_unless(in_array($project->status, ['active'], true), 422, 'Only an active project can be completed.');
-        $project->update(['status' => 'completed', 'completed_at' => now(), 'retention_until' => now()->addYear()]);
-        AuditLog::record($request->user(), 'project.completed', $project, $data);
-
-        return response()->json($project);
     }
 
     public function archive(Request $request, Project $project): JsonResponse
@@ -73,18 +69,22 @@ class AdminProjectBackendController extends Controller
         return response()->json($record);
     }
 
+    /** FR-20 and FR-24: soft-delete first, then a second confirmation deletes it for good. Both are audited. */
     public function destroy(Request $request, int $project): JsonResponse
     {
-        $request->validate(['confirmed' => ['accepted']]);
+        $data = $request->validate(['confirmed' => ['accepted'], 'reason' => ['nullable', 'string', 'max:200']]);
         $record = Project::withTrashed()->findOrFail($project);
-        abort_unless($record->canBePermanentlyDeleted(), 422, 'Only a never-started draft without academic records can be deleted.');
-        if ($record->trashed()) {
-            AuditLog::record($request->user(), 'project.permanently_deleted', null, ['project_id' => $record->id, 'title' => $record->title]);
-            $record->forceDelete();
-        } else {
-            $record->delete();
-            AuditLog::record($request->user(), 'project.soft_deleted', $record);
-        }
+        abort_unless($record->canBePermanentlyDeleted(), 422, 'Only a project that never started, or one whose retention period has ended, can be deleted.');
+        DB::transaction(function () use ($request, $record, $data): void {
+            $details = ['project_id' => $record->id, 'title' => $record->title, 'reason' => $data['reason'] ?? 'Not given'];
+            if ($record->trashed()) {
+                AuditLog::record($request->user(), 'project.permanently_deleted', null, $details);
+                $record->deleteWithRecords();
+            } else {
+                $record->delete();
+                AuditLog::record($request->user(), 'project.soft_deleted', $record, $details);
+            }
+        });
 
         return response()->json(null, 204);
     }
@@ -108,28 +108,11 @@ class AdminProjectBackendController extends Controller
         return response()->json($permission, 201);
     }
 
-    public function inviteTa(Request $request, Project $project): JsonResponse
-    {
-        $data = $request->validate([
-            'ta_id' => ['required', Rule::exists('users', 'id')->where(fn ($query) => $query->whereRaw('LOWER(role) = ?', ['ta']))],
-            'permission' => ['required', Rule::in(['comment_only', 'full_review'])],
-        ]);
-        $invitation = TaInvitation::updateOrCreate(
-            ['project_id' => $project->id, 'ta_id' => $data['ta_id']],
-            ['invited_by' => $request->user()->id, 'permission' => $data['permission'], 'status' => 'pending', 'responded_at' => null],
-        );
-        AuditLog::record($request->user(), 'project.ta_invited', $project, $data);
-
-        return response()->json($invitation, 201);
-    }
-
     public function revokeTa(Request $request, Project $project, User $ta): JsonResponse
     {
         $permission = ProjectTaPermission::where('project_id', $project->id)->where('ta_id', $ta->id)->firstOrFail();
         $permission->update(['revoked_at' => now()]);
         app(CourseAccess::class)->revokeProjectTa($project, $ta->id);
-        TaInvitation::where('project_id', $project->id)->where('ta_id', $ta->id)
-            ->update(['status' => 'revoked', 'responded_at' => now()]);
         AuditLog::record($request->user(), 'project.ta_access_revoked', $project, ['ta_id' => $ta->id]);
 
         return response()->json($permission);

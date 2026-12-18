@@ -19,11 +19,8 @@
                 <nav class="tabs" role="tablist">
                     <button data-tab="all" aria-selected="true">
                         All users</button
-                    ><button data-tab="pending" aria-selected="false">
-                        Pending approval
-                        <span id="pendingCount">1</span></button
                     ><button data-tab="requests" aria-selected="false">
-                        Data requests <span>1</span>
+                        Requests and access <span id="requestCount">0</span>
                     </button>
                 </nav>
                 <section class="users-panel" data-panel="all">
@@ -49,7 +46,7 @@
                                 <button data-value="admin">Admin</button>
                             </div>
                         </div>
-                        <label class="status-filter"><span class="sr-only">Account status</span><select class="control" id="userStatus"><option value="all">All statuses</option><option value="active">Active</option><option value="pending role">Pending role</option><option value="deactivated">Deactivated</option><option value="soft deleted">Soft deleted</option></select></label>
+                        <label class="status-filter"><span class="sr-only">Account status</span><select class="control" id="userStatus"><option value="all">All statuses</option><option value="active">Active</option><option value="deactivated">Deactivated</option><option value="soft deleted">Soft deleted</option></select></label>
                         <div class="bulk">
                             <span id="selectionCount">0 selected</span
                             ><button
@@ -117,50 +114,6 @@
                         </button>
                     </div>
                 </section>
-                <section class="users-panel" data-panel="pending" hidden>
-                    <div class="toolbar">
-                        <strong id="pendingSummary"
-                            >1 account awaiting approval</strong
-                        >
-                    </div>
-                    <div id="pendingTable">
-                        <table>
-                            <tbody>
-                                <tr>
-                                    <td>
-                                        <div class="person">
-                                            <span class="avatar">DL</span>
-                                            <div>
-                                                <strong>Dr. Lina Haddad</strong
-                                                ><span
-                                                    >lina.haddad@miuegypt.edu.eg</span
-                                                >
-                                            </div>
-                                        </div>
-                                    </td>
-                                    <td>
-                                        <span class="badge info"
-                                            >Professor</span
-                                        >
-                                    </td>
-                                    <td>Oct 16, 2026</td>
-                                    <td>
-                                        <button
-                                            type="button"
-                                            class="row-action"
-                                            id="reviewPending"
-                                        >
-                                            Review
-                                        </button>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                    <div class="empty" id="pendingEmpty" hidden>
-                        No accounts are awaiting approval.
-                    </div>
-                </section>
                 <section class="users-panel" data-panel="requests" hidden>
                     <div class="toolbar request-toolbar">
                         <div>
@@ -172,42 +125,7 @@
                         </div>
                         <div class="field request-status-field">
                             <span>Status</span>
-                            <div class="select" id="requestStatusSelect">
-                                <button
-                                    type="button"
-                                    class="select-trigger"
-                                    aria-expanded="false"
-                                >
-                                    <span>All statuses</span
-                                    ><svg viewBox="0 0 24 24">
-                                        <path d="m7 10 5 5 5-5" />
-                                    </svg>
-                                </button>
-                                <div class="select-menu" hidden>
-                                    <button
-                                        type="button"
-                                        data-request-status="all"
-                                        aria-selected="true"
-                                    >
-                                        All statuses</button
-                                    ><button
-                                        type="button"
-                                        data-request-status="open"
-                                    >
-                                        Open</button
-                                    ><button
-                                        type="button"
-                                        data-request-status="approved"
-                                    >
-                                        Approved</button
-                                    ><button
-                                        type="button"
-                                        data-request-status="rejected"
-                                    >
-                                        Rejected
-                                    </button>
-                                </div>
-                            </div>
+                            <select class="control" id="requestStatus" aria-label="Request status"><option value="open">Open</option><option value="all">All statuses</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select>
                         </div>
                     </div>
                     <div class="table-wrap">
@@ -224,44 +142,7 @@
                                     <th>Action</th>
                                 </tr>
                             </thead>
-                            <tbody id="requestsBody">
-                                <tr data-request-row data-status="open">
-                                    <td>
-                                        <div class="person">
-                                            <span class="avatar">AH</span>
-                                            <div>
-                                                <strong>Aya Hassan</strong
-                                                ><span
-                                                    >aya.hassan@miuegypt.edu.eg</span
-                                                >
-                                            </div>
-                                        </div>
-                                    </td>
-                                    <td>
-                                        <span class="badge info">Student</span>
-                                    </td>
-                                    <td><strong>Student ID</strong></td>
-                                    <td>20230012</td>
-                                    <td><strong>20230021</strong></td>
-                                    <td>Oct 12, 2026</td>
-                                    <td>
-                                        <span
-                                            class="badge warning"
-                                            data-request-badge
-                                            >Open</span
-                                        >
-                                    </td>
-                                    <td>
-                                        <button
-                                            type="button"
-                                            class="row-action"
-                                            id="reviewDataRequest"
-                                        >
-                                            Review
-                                        </button>
-                                    </td>
-                                </tr>
-                            </tbody>
+                            <tbody id="requestsBody"></tbody>
                         </table>
                         <div class="empty" id="requestsEmpty" hidden>
                             No data requests match this filter.
@@ -350,10 +231,7 @@
                             </div>
                         </div>
                     </div>
-                    <label class="invite"
-                        ><input type="checkbox" checked /> Send an invitation
-                        email</label
-                    >
+                    <p class="review-note">They choose their own password with “Forgot password?” on the sign-in page.</p>
                     <div class="drawer-actions">
                         <button
                             type="button"
@@ -364,112 +242,6 @@
                         ><button class="btn">Add user</button>
                     </div>
                 </form>
-            </aside>
-            <div class="overlay" id="reviewOverlay" hidden></div>
-            <aside
-                class="drawer review-drawer"
-                id="reviewDrawer"
-                aria-hidden="true"
-            >
-                <button type="button" class="drawer-close" id="closeReview">
-                    ×
-                </button>
-                <p class="eyebrow">Admin · Role approval</p>
-                <h2>Review role request</h2>
-                <div class="review-person">
-                    <span class="avatar">DL</span>
-                    <div>
-                        <strong>Dr. Lina Haddad</strong>
-                        <p>lina.haddad@miuegypt.edu.eg</p>
-                    </div>
-                </div>
-                <dl class="review-details">
-                    <div>
-                        <dt>Requested role</dt>
-                        <dd><span class="badge info">Professor</span></dd>
-                    </div>
-                    <div>
-                        <dt>Submitted</dt>
-                        <dd>Oct 16, 2026</dd>
-                    </div>
-                    <div>
-                        <dt>Verification</dt>
-                        <dd>
-                            <span class="badge success">Verified faculty</span>
-                        </dd>
-                    </div>
-                </dl>
-                <p class="review-note">
-                    Approving assigns the Professor role and activates the
-                    account. Historical records remain retained.
-                </p>
-                <div class="drawer-actions">
-                    <button
-                        type="button"
-                        class="btn secondary"
-                        id="rejectPending"
-                    >
-                        Reject request</button
-                    ><button type="button" class="btn" id="approvePending">
-                        Approve professor role
-                    </button>
-                </div>
-            </aside>
-            <div class="overlay" id="dataRequestOverlay" hidden></div>
-            <aside
-                class="drawer review-drawer"
-                id="dataRequestDrawer"
-                aria-hidden="true"
-            >
-                <button
-                    type="button"
-                    class="drawer-close"
-                    id="closeDataRequest"
-                >
-                    ×
-                </button>
-                <p class="eyebrow">Admin · Data request</p>
-                <h2>Review data correction</h2>
-                <div class="review-person">
-                    <span class="avatar">AH</span>
-                    <div>
-                        <strong>Aya Hassan</strong>
-                        <p>aya.hassan@miuegypt.edu.eg</p>
-                    </div>
-                </div>
-                <dl class="review-details">
-                    <div>
-                        <dt>Field</dt>
-                        <dd>Student ID</dd>
-                    </div>
-                    <div>
-                        <dt>Current value</dt>
-                        <dd>20230012</dd>
-                    </div>
-                    <div>
-                        <dt>Requested value</dt>
-                        <dd>20230021</dd>
-                    </div>
-                    <div>
-                        <dt>Submitted</dt>
-                        <dd>Oct 12, 2026</dd>
-                    </div>
-                </dl>
-                <p class="review-note">
-                    Approve only after confirming the requested value against
-                    the university record.
-                </p>
-                <div class="drawer-actions">
-                    <button
-                        type="button"
-                        class="btn secondary"
-                        id="rejectDataRequest"
-                    >
-                        Reject request</button
-                    ><button type="button" class="btn" id="approveDataRequest">
-                        Approve correction
-                    </button>
-                </div>
             </aside>
             <div class="overlay" id="deactivateOverlay" hidden></div>
             <section
@@ -520,7 +292,7 @@
 @endpush
 
 @push('scripts')
-    <script>window.adminApprovedDomains = @json(config('demo.university_domains', ['miuegypt.edu.eg'])); window.adminSessionUsers = @json(session('admin_demo.users', [])); window.adminDemoStateUrl = @json(route('admin.demo-state.store', 'users')); window.adminCsrf = @json(csrf_token()); window.adminAccessApi = {domains: @json(route('admin.api.domains.index')), users: @json(route('admin.api.users.index')), conflicts: @json(route('admin.imports.conflicts')), conflictBase: @json(url('/admin/imports/conflicts'))};</script>
+    <script>window.adminApprovedDomains = @json(config('demo.university_domains', ['miuegypt.edu.eg'])); window.adminCsrf = @json(csrf_token()); window.adminAccessApi = {domains: @json(route('admin.api.domains.index')), users: @json(route('admin.api.users.index')), conflicts: @json(route('admin.imports.conflicts')), conflictBase: @json(url('/admin/imports/conflicts')), dataRequests: @json(route('admin.api.data-requests.index'))};</script>
     <script src="{{ route('admin.assets.js', ['path' => 'pages/admin-users.js']) }}"></script>
     <script src="{{ route('admin.assets.js', ['path' => 'pages/admin-access-settings.js']) }}"></script>
 @endpush

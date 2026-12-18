@@ -34,7 +34,7 @@
                         </div>
                         <label><span class="sr-only">Date range</span><select class="control" id="auditRange"><option value="all">All retained records</option><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option></select></label>
                         <p id="auditRangeSummary">
-                            <span id="visibleCount">5</span> records · Showing the last 30 days
+                            <span id="visibleCount">0</span> records · Showing the last 30 days
                         </p>
                     </div>
                     <div class="table-wrap">
@@ -42,7 +42,7 @@
                             <thead>
                                 <tr>
                                     <th>Time</th>
-                                    <th>Administrator</th>
+                                    <th>Person</th>
                                     <th>Action</th>
                                     <th>Target</th>
                                     <th>Result</th>
@@ -90,11 +90,11 @@
                     <strong>Export ready</strong>
                     <p id="toastCopy"></p>
                 </div>
-                <button>×</button>
+                <button type="button" aria-label="Dismiss" onclick="this.parentElement.hidden = true">×</button>
             </div>
 @endpush
 
 @push('scripts')
-    <script>window.adminSessionAudit = @json(session('admin_demo.audit', [])); window.adminAuditApi = @json(route('admin.api.audit'));</script>
+    <script>window.adminAuditApi = @json(route('admin.api.audit'));</script>
     <script src="{{ route('admin.assets.js', ['path' => 'pages/admin-audit.js']) }}"></script>
 @endpush

@@ -17,7 +17,11 @@ class AdminUserController extends Controller
 {
     public function index(): JsonResponse
     {
-        return response()->json(User::withTrashed()->with('roles')->withCount(['projects', 'eligibleCourses'])->latest()->paginate(100));
+        $users = User::withTrashed()->with('roles')->withCount(['projects', 'eligibleCourses'])->latest()->latest('id')->paginate(100);
+        // Only soft-deleted accounts can be permanently deleted, so only they need the check.
+        $users->each(fn (User $user) => $user->setAttribute('protected', ! $user->trashed() || $user->hasAcademicRecords()));
+
+        return response()->json($users);
     }
 
     public function store(Request $request): JsonResponse
@@ -99,9 +103,9 @@ class AdminUserController extends Controller
         $target = User::withTrashed()->findOrFail($user);
         abort_if($target->is($request->user()), 422, 'You cannot delete your own administrator account.');
         if ($target->trashed()) {
-            // ACC-7 and ADM-2: permanent account deletion stays off until DEC-01 is approved. Remove this line to turn it on.
-            abort(422, 'Permanent deletion is turned off until the retention policy (DEC-01) is approved. The account stays deleted and its history is kept.');
-            abort_if($target->projects()->exists() || $target->eligibleCourses()->exists(), 422, 'Protected academic records prevent permanent deletion.');
+            // FR-07 and FR-89: only an already soft-deleted account with no academic records, after its own confirmation.
+            $request->validate(['confirmed' => ['accepted']]);
+            abort_if($target->hasAcademicRecords(), 422, 'This account has academic records that must be kept, so it can’t be permanently deleted.');
             AuditLog::record($request->user(), 'user.permanently_deleted', null, ['user_id' => $target->id, 'email' => $target->email]);
             $target->forceDelete();
         } else {

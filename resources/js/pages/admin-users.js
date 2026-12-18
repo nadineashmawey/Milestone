@@ -1,62 +1,8 @@
-const users = [
-    {
-        initials: "AH",
-        name: "Aya Hassan",
-        email: "aya.hassan@miuegypt.edu.eg",
-        role: "Student",
-        status: "Active",
-        active: "Today",
-        protected: true,
-    },
-    {
-        initials: "PL",
-        name: "Professor Lee",
-        email: "lee@miuegypt.edu.eg",
-        role: "Professor",
-        status: "Active",
-        active: "Today",
-        protected: true,
-    },
-    {
-        initials: "SA",
-        name: "Sara Ahmed",
-        email: "sara.ahmed@miuegypt.edu.eg",
-        role: "TA",
-        status: "Active",
-        active: "Today",
-        protected: true,
-    },
-    {
-        initials: "DL",
-        name: "Dr. Lina Haddad",
-        email: "lina.haddad@miuegypt.edu.eg",
-        role: "Student",
-        status: "Pending role",
-        active: "Never",
-        protected: false,
-    },
-    {
-        initials: "NK",
-        name: "Nadia Karim",
-        email: "nadia.karim@miuegypt.edu.eg",
-        role: "Student",
-        status: "Deactivated",
-        active: "Sep 28",
-        protected: false,
-    },
-];
-(window.adminSessionUsers || []).forEach((record) => {
-    if (users.some((user) => user.email.toLowerCase() === String(record.email).toLowerCase())) return;
-    const parts = String(record.name).trim().split(/\s+/);
-    users.push({
-        initials: parts.slice(0, 2).map((part) => part[0]).join("").toUpperCase(),
-        name: record.name, email: record.email, role: record.role, status: record.status || "Active",
-        active: "Imported", protected: record.role === "Student",
-    });
-});
+const users = [];
 const body = document.querySelector("#usersBody");
 const toast = document.querySelector("#toast");
 const toastMessage = document.querySelector("#toastMessage");
+function escapeHtml(value) { const node = document.createElement('span'); node.textContent = value ?? ''; return node.innerHTML.replace(/"/g, '&quot;'); }
 let filter = "all";
 let statusFilter = "all";
 let searchTerm = "";
@@ -64,26 +10,26 @@ let pendingDeactivationIndex = null;
 let pendingStatusAction = null;
 let statusDialogTrigger = null;
 
-async function persistUsers(audit) {
-    return audit;
-}
 async function restoreUsers() {
     try {
-        const response = await fetch(window.adminAccessApi.users, {headers: {"Accept": "application/json"}});
-        const payload = await response.json();
-        if (!response.ok) throw new Error(payload.message || "Users could not be loaded.");
-        const records = (payload.data || []).map((record) => ({
+        const records = (await adminLoadAll(window.adminAccessApi.users)).map((record) => ({
             id: record.id,
             initials: String(record.name).trim().split(/\s+/).slice(0,2).map((part)=>part[0]).join("").toUpperCase(),
             name: record.name,
             email: record.email,
             role: record.role,
-            status: record.deleted_at ? "Soft deleted" : record.status === "deactivated" ? "Deactivated" : record.status === "pending role" ? "Pending role" : "Active",
-            active: record.updated_at ? new Date(record.updated_at).toLocaleDateString() : "Never",
-            protected: Number(record.projects_count || 0) > 0 || Number(record.eligible_courses_count || 0) > 0,
+            status: record.deleted_at ? "Soft deleted" : record.status === "deactivated" ? "Deactivated" : "Active",
+            active: record.updated_at ? new Date(record.updated_at).toLocaleDateString() : "",
+            protected: Boolean(record.protected),
         }));
         users.splice(0, users.length, ...records); draw();
-    } catch (error) { showToast(error.message); }
+    } catch (error) {
+        document.querySelector("#usersToolbar").hidden = true;
+        document.querySelector("#usersTableWrap").hidden = true;
+        document.querySelector("#usersEmptyState").hidden = true;
+        document.querySelector("#usersErrorState").hidden = false;
+        showToast(error.message);
+    }
 }
 
 function visibleUsers() {
@@ -115,14 +61,15 @@ function updateSelection() {
     document.querySelector("#assignProfessor").disabled = count === 0;
     document.querySelector("#assignTa").disabled = count === 0;
 }
+const pager = adminPager(document.querySelector("#usersTableWrap"), () => draw());
 function draw() {
-    const visible = visibleUsers();
+    const visible = pager.slice(visibleUsers());
     body.innerHTML = visible
         .map(
             ({ user, index }) => `<tr data-user-index="${index}">
-    <td><input type="checkbox" class="user-check" value="${index}" aria-label="Select ${user.name}"></td>
-    <td><div class="person"><span class="avatar">${user.initials}</span><div><strong>${user.name}</strong><span>${user.email}</span></div></div></td>
-    <td><span class="badge info">${user.role}</span></td>
+    <td><input type="checkbox" class="user-check" value="${index}" aria-label="Select ${escapeHtml(user.name)}"></td>
+    <td><div class="person"><span class="avatar">${escapeHtml(user.initials)}</span><div><strong>${escapeHtml(user.name)}</strong><span>${escapeHtml(user.email)}</span></div></div></td>
+    <td><span class="badge info">${escapeHtml(user.role)}</span></td>
     <td><span class="badge ${user.status === "Active" ? "success" : "warning"}">${user.status}</span></td>
     <td>${user.active}</td>
     <td><div class="user-actions"><button type="button" class="row-action" data-toggle-status="${index}" ${user.status === "Soft deleted" ? "disabled" : ""}>${user.status === "Deactivated" ? "Activate" : user.status === "Soft deleted" ? "Soft deleted" : "Deactivate"}</button>${user.status === "Deactivated" ? `<button type="button" class="row-action danger-link" data-soft-delete="${index}">Soft delete</button>` : ""}${user.status === "Soft deleted" ? (user.protected ? `<button type="button" class="row-action" disabled title="Protected academic records must be retained">Deletion unavailable</button>` : `<button type="button" class="row-action danger-link" data-permanent-delete="${index}">Delete permanently</button>`) : ""}</div></td>
@@ -156,16 +103,13 @@ async function assignRole(role) {
     if (!selected.length) return;
     const eligible = selected.filter((index) => users[index].role === "Student" && !["Deactivated", "Soft deleted"].includes(users[index].status));
     const excluded = selected.length - eligible.length;
-    if (!eligible.length) { showToast("No selected accounts are eligible. Choose active Student or Pending role accounts."); return; }
+    if (!eligible.length) { showToast("No selected accounts are eligible. Choose active Student accounts."); return; }
     try { await Promise.all(eligible.map((index) => fetch(`${window.adminAccessApi.users}/${users[index].id}`, {method:"PATCH",headers:{"Content-Type":"application/json","X-CSRF-TOKEN":window.adminCsrf,Accept:"application/json"},body:JSON.stringify({role})}).then(async(response)=>{if(!response.ok)throw new Error((await response.json()).message||"Role update failed.");}))); }
     catch(error){ showToast(error.message); return; }
     eligible.forEach((index) => {
         users[index].role = role;
-        if (users[index].status === "Pending role")
-            users[index].status = "Active";
     });
     draw();
-    persistUsers({action: `Assigned ${role} role`, target: `${eligible.length} account${eligible.length === 1 ? "" : "s"}`, result: "Success", reason: "Eligible verified accounts only", before: "Student", after: role, details: excluded ? `${excluded} ineligible selection${excluded === 1 ? " was" : "s were"} excluded.` : "All selected accounts were eligible."});
     showToast(
         `${eligible.length} user${eligible.length === 1 ? "" : "s"} assigned the ${role} role.${excluded ? ` ${excluded} ineligible account${excluded === 1 ? " was" : "s were"} excluded.` : ""}`,
     );
@@ -193,10 +137,10 @@ function openDeactivateDialog(index, action) {
     const permanentDeleting = pendingStatusAction === "permanent-delete";
     title.textContent = activating ? "Activate account?" : permanentDeleting ? "Permanently delete account?" : softDeleting ? "Soft-delete account?" : "Deactivate account?";
     message.innerHTML = activating
-        ? `<strong>${user.name}</strong> will be able to sign in and access the workspace again.`
-        : permanentDeleting ? `<strong>${user.name}</strong> will be removed from this demonstration. This separate action cannot be undone.`
-        : softDeleting ? `<strong>${user.name}</strong> will move to Soft deleted while retained history remains available.`
-        : `<strong>${user.name}</strong> will no longer be able to sign in or access the workspace.`;
+        ? `<strong>${escapeHtml(user.name)}</strong> will be able to sign in and access the workspace again.`
+        : permanentDeleting ? `<strong>${escapeHtml(user.name)}</strong> will be removed for good. This cannot be undone.`
+        : softDeleting ? `<strong>${escapeHtml(user.name)}</strong> will move to Soft deleted while retained history remains available.`
+        : `<strong>${escapeHtml(user.name)}</strong> will no longer be able to sign in or access the workspace.`;
     notice.textContent = activating
         ? "The user’s existing role and retained historical records will be restored without creating a new account."
         : permanentDeleting ? "Permanent deletion is available only because this account has no protected academic records."
@@ -232,21 +176,17 @@ document.querySelector("#confirmDeactivate").addEventListener("click", async () 
             ? await fetch(`${base}/activate`, {method:"POST",headers:{"X-CSRF-TOKEN":window.adminCsrf,Accept:"application/json"}})
             : action === "deactivate"
                 ? await fetch(`${base}/deactivate`, {method:"POST",headers:{"X-CSRF-TOKEN":window.adminCsrf,Accept:"application/json"}})
-                : await fetch(base, {method:"DELETE",headers:{"X-CSRF-TOKEN":window.adminCsrf,Accept:"application/json"}});
+                : await fetch(base, {method:"DELETE",headers:{"Content-Type":"application/json","X-CSRF-TOKEN":window.adminCsrf,Accept:"application/json"},body:JSON.stringify({confirmed:true})});
         if (!response.ok) { const payload=await response.json(); throw new Error(payload.message||"The account change could not be saved."); }
     } catch(error) { showToast(error.message); return; }
     if (action === "permanent-delete") {
         const name = user.name;
         users.splice(pendingDeactivationIndex, 1);
         closeDeactivateDialog(); draw();
-        persistUsers({action: "Permanently deleted account", target: name, result: "Success", reason: "Eligible soft-deleted account without protected records", before, after: "Removed"});
         showToast(`${name} was permanently deleted.`); return;
     }
-    user.status = activating ? "Active" : action === "soft-delete" ? "Soft deleted" : "Deactivated";
-    if (activating) user.active = "Today";
     closeDeactivateDialog();
-    draw();
-    persistUsers({action: activating ? "Activated account" : action === "soft-delete" ? "Soft-deleted account" : "Deactivated account", target: user.name, result: activating ? "Success" : "History retained", before, after: user.status, details: "Historical project records, submissions, activity, and role history remain available."});
+    await restoreUsers();
     showToast(
         activating
             ? `${user.name} was activated and can access the workspace again.`
@@ -297,6 +237,7 @@ document.querySelectorAll("[data-select]").forEach((select) => {
             if (input) input.value = option.dataset.value;
             else {
                 filter = option.dataset.value;
+                pager.reset();
                 draw();
             }
         }),
@@ -320,112 +261,44 @@ document
     .addEventListener("click", () => toggleDrawer(false));
 overlay.addEventListener("click", () => toggleDrawer(false));
 
-const reviewDrawer = document.querySelector("#reviewDrawer");
-const reviewOverlay = document.querySelector("#reviewOverlay");
-function toggleReview(open) {
-    reviewDrawer.classList.toggle("open", open);
-    reviewDrawer.setAttribute("aria-hidden", String(!open));
-    reviewOverlay.hidden = !open;
+// NFR-43: corrections people asked for on their Profile. Approving one changes the account.
+let dataRequests = [];
+const requestsBody = document.querySelector("#requestsBody");
+const requestStatus = document.querySelector("#requestStatus");
+function drawRequests() {
+    const visible = dataRequests.filter((item) => requestStatus.value === "all" || item.status === requestStatus.value);
+    const tones = {open: "warning", approved: "success", rejected: "danger"};
+    document.querySelector("#requestCount").dataset.open = String(dataRequests.filter((item) => item.status === "open").length);
+    document.querySelector("#requestCount").textContent = document.querySelector("#requestCount").dataset.open;
+    requestsBody.innerHTML = visible.map((item) => `<tr data-request-row data-status="${item.status}">
+        <td><div class="person"><div><strong>${escapeHtml(item.name)}</strong><span>${escapeHtml(item.email)}</span></div></div></td>
+        <td><span class="badge info">${escapeHtml(item.role)}</span></td><td><strong>${escapeHtml(item.field)}</strong></td>
+        <td>${escapeHtml(item.current)}</td><td><strong>${escapeHtml(item.requested)}</strong>${item.message ? `<br><small>${escapeHtml(item.message)}</small>` : ""}</td>
+        <td>${escapeHtml(item.submitted)}</td><td><span class="badge ${tones[item.status]}">${item.status[0].toUpperCase()}${item.status.slice(1)}</span></td>
+        <td>${item.status === "open" ? `<button type="button" class="row-action" data-decide="approved" data-id="${item.id}">Approve</button> <button type="button" class="row-action danger-link" data-decide="rejected" data-id="${item.id}">Reject</button>` : ""}</td></tr>`).join("");
+    document.querySelector("#requestsEmpty").hidden = visible.length > 0;
+    requestsBody.querySelectorAll("[data-decide]").forEach((button) => button.addEventListener("click", async () => {
+        const item = dataRequests.find((candidate) => String(candidate.id) === button.dataset.id);
+        const approving = button.dataset.decide === "approved";
+        if (!await window.dashboardConfirm({title: approving ? "Approve this correction?" : "Reject this request?", message: approving ? `${item.name}’s ${item.field.toLowerCase()} changes from ${item.current} to ${item.requested}. Check it against the university record first.` : `${item.name} is told the request was rejected. Nothing changes.`, confirmLabel: approving ? "Approve correction" : "Reject request", danger: !approving})) return;
+        const response = await fetch(`${window.adminAccessApi.dataRequests}/${item.id}`, {method: "PATCH", headers: {"Content-Type": "application/json", "X-CSRF-TOKEN": window.adminCsrf, Accept: "application/json"}, body: JSON.stringify({decision: button.dataset.decide})});
+        const payload = await response.json();
+        if (!response.ok) { showToast(payload.message || "The decision could not be saved."); return; }
+        showToast(`Request ${button.dataset.decide}.`);
+        await loadRequests();
+        if (approving) restoreUsers();
+    }));
 }
-function resolvePending(approved) {
-    if (approved) {
-        const user = users.find(
-            (item) => item.email === "lina.haddad@miuegypt.edu.eg",
-        );
-        user.role = "Professor";
-        user.status = "Active";
-        user.active = "Today";
-    }
-    document.querySelector("#pendingCount").textContent = "0";
-    document.querySelector("#pendingSummary").textContent =
-        "No accounts awaiting approval";
-    document.querySelector("#pendingTable").hidden = true;
-    document.querySelector("#pendingEmpty").hidden = false;
-    toggleReview(false);
-    draw();
-    showToast(
-        approved
-            ? "Dr. Lina Haddad was approved as Professor."
-            : "Dr. Lina Haddad’s role request was rejected.",
-    );
+async function loadRequests() {
+    try {
+        const response = await fetch(window.adminAccessApi.dataRequests, {headers: {Accept: "application/json"}});
+        if (!response.ok) throw new Error();
+        dataRequests = await response.json();
+        drawRequests();
+    } catch { showToast("The correction requests could not be loaded."); }
 }
-document
-    .querySelector("#reviewPending")
-    .addEventListener("click", () => toggleReview(true));
-document
-    .querySelector("#closeReview")
-    .addEventListener("click", () => toggleReview(false));
-reviewOverlay.addEventListener("click", () => toggleReview(false));
-document
-    .querySelector("#approvePending")
-    .addEventListener("click", () => resolvePending(true));
-document
-    .querySelector("#rejectPending")
-    .addEventListener("click", () => resolvePending(false));
-
-const dataRequestDrawer = document.querySelector("#dataRequestDrawer");
-const dataRequestOverlay = document.querySelector("#dataRequestOverlay");
-const requestRow = document.querySelector("[data-request-row]");
-function toggleDataRequest(open) {
-    dataRequestDrawer.classList.toggle("open", open);
-    dataRequestDrawer.setAttribute("aria-hidden", String(!open));
-    dataRequestOverlay.hidden = !open;
-}
-function resolveDataRequest(status) {
-    requestRow.dataset.status = status.toLowerCase();
-    const badge = requestRow.querySelector("[data-request-badge]");
-    badge.textContent = status;
-    badge.className = `badge ${status === "Approved" ? "success" : "danger"}`;
-    const action = requestRow.querySelector("#reviewDataRequest");
-    action.textContent = "Reviewed";
-    action.disabled = true;
-    document.querySelector('[data-tab="requests"] span').textContent = "0";
-    toggleDataRequest(false);
-    showToast(`Aya Hassan’s data request was ${status.toLowerCase()}.`);
-}
-document
-    .querySelector("#reviewDataRequest")
-    .addEventListener("click", () => toggleDataRequest(true));
-document
-    .querySelector("#closeDataRequest")
-    .addEventListener("click", () => toggleDataRequest(false));
-dataRequestOverlay.addEventListener("click", () => toggleDataRequest(false));
-document
-    .querySelector("#approveDataRequest")
-    .addEventListener("click", () => resolveDataRequest("Approved"));
-document
-    .querySelector("#rejectDataRequest")
-    .addEventListener("click", () => resolveDataRequest("Rejected"));
-
-const requestStatusSelect = document.querySelector("#requestStatusSelect");
-const requestStatusTrigger =
-    requestStatusSelect.querySelector(".select-trigger");
-const requestStatusMenu = requestStatusSelect.querySelector(".select-menu");
-requestStatusTrigger.addEventListener("click", () => {
-    requestStatusMenu.hidden = !requestStatusMenu.hidden;
-    requestStatusTrigger.setAttribute(
-        "aria-expanded",
-        String(!requestStatusMenu.hidden),
-    );
-});
-requestStatusMenu.querySelectorAll("button").forEach((option) =>
-    option.addEventListener("click", () => {
-        const status = option.dataset.requestStatus;
-        requestStatusTrigger.querySelector("span").textContent =
-            option.textContent;
-        requestStatusMenu.hidden = true;
-        requestStatusTrigger.setAttribute("aria-expanded", "false");
-        requestStatusMenu
-            .querySelectorAll("button")
-            .forEach((item) =>
-                item.setAttribute("aria-selected", String(item === option)),
-            );
-        const visible =
-            status === "all" || requestRow.dataset.status === status;
-        requestRow.hidden = !visible;
-        document.querySelector("#requestsEmpty").hidden = visible;
-    }),
-);
+requestStatus.addEventListener("change", drawRequests);
+loadRequests();
 
 const userFormRules = {
     first: (value) => {
@@ -509,7 +382,6 @@ document.querySelector("#userForm").addEventListener("submit", async (event) => 
         status: "Active",
         active: "Just added",
     });
-    persistUsers({action: "Created staff account", target: `${firstName} ${lastName}`, result: "Success", reason: "Approved university domain and unique email", before: "No account", after: role === "ta" ? "TA" : "Professor"});
     toggleDrawer(false);
     document.querySelector("#userForm").reset();
     filter = "all";
@@ -521,13 +393,12 @@ document.querySelector("#clearUserFilter").addEventListener("click", () => {
     document.querySelector('[data-panel="all"] [data-select] .select-trigger span').textContent = "All roles";
     draw();
 });
-draw();
 restoreUsers();
-document.querySelector("#userSearch").addEventListener("input", (event) => { searchTerm = event.target.value.trim().toLowerCase(); draw(); });
-document.querySelector("#userStatus").addEventListener("change", (event) => { statusFilter = event.target.value; draw(); });
+document.querySelector("#userSearch").addEventListener("input", (event) => { searchTerm = event.target.value.trim().toLowerCase(); pager.reset(); draw(); });
+document.querySelector("#userStatus").addEventListener("change", (event) => { statusFilter = event.target.value; pager.reset(); draw(); });
 const usersPageState = new URLSearchParams(location.search).get("state");
 const usersPageTab = new URLSearchParams(location.search).get("tab");
-if (["all", "pending", "requests"].includes(usersPageTab)) {
+if (["all", "requests"].includes(usersPageTab)) {
     document.querySelector(`[data-tab="${usersPageTab}"]`)?.click();
 }
 if (usersPageState === "error") {

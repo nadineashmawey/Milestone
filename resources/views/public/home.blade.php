@@ -16,7 +16,6 @@
                 @endauth
                 <x-button variant="secondary" size="large" href="#how">See how it works</x-button>
             </div>
-            <p class="hp-note">Prototype. Email, GitHub evidence and risk predictions are simulated.</p>
         </div>
 
         <div class="hp-preview" role="img" aria-label="Preview of a team workspace showing the M2 milestone, three tasks and a submission receipt">
@@ -30,7 +29,7 @@
                     <div class="hp-win-milestone">
                         <div class="hp-win-milestone-top"><span class="hp-tag">M2</span><strong>Design document</strong><small>Due Oct 18 · 5:00 PM</small></div>
                         <div class="hp-win-items">
-                            <span class="done">SRS update</span><span class="done">Diagrams</span><span class="done">Prototype link</span><span>Reflection</span>
+                            <span class="done">SRS update</span><span class="done">Diagrams</span><span class="done">Demo link</span><span>Reflection</span>
                         </div>
                         <div class="hp-bar"><span style="width: 75%"></span></div>
                         <small class="hp-win-meta">3 of 4 deliverables ready</small>

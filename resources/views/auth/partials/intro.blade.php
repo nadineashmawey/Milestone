@@ -4,7 +4,7 @@
 <section class="auth-intro">
     <a href="{{ url('/') }}" class="auth-logo" aria-label="Milestone home">
         {{-- change to wherever your logo file lives --}}
-        <img src="{{ asset('images/milestone-logo.png') }}" alt="Milestone">
+        <x-logo />
     </a>
 
     <div class="auth-intro-body">

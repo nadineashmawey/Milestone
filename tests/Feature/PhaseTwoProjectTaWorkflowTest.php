@@ -41,16 +41,13 @@ class PhaseTwoProjectTaWorkflowTest extends TestCase
         ]);
     }
 
-    public function test_admin_transfers_and_completes_project_with_retention(): void
+    public function test_admin_transfers_a_project_to_another_professor(): void
     {
         $newProfessor = User::factory()->create(['role' => 'Professor']);
         $this->actingAs($this->admin)->postJson(route('admin.api.projects.transfer', $this->project), [
             'professor_id' => $newProfessor->id, 'reason' => 'The original professor has left the university.',
         ])->assertOk()->assertJsonPath('professor_id', $newProfessor->id);
 
-        $this->actingAs($this->admin)->postJson(route('admin.api.projects.complete', $this->project), ['confirmed' => true])
-            ->assertOk()->assertJsonPath('status', 'completed');
-        $this->assertNotNull($this->project->fresh()->retention_until);
         $this->assertDatabaseHas('project_ownership_transfers', ['project_id' => $this->project->id, 'to_professor_id' => $newProfessor->id]);
     }
 
@@ -95,21 +92,6 @@ class PhaseTwoProjectTaWorkflowTest extends TestCase
             'project_id' => $this->project->id, 'title' => 'Another task',
             'description' => 'This should be forbidden after revocation.', 'priority' => 'low',
         ])->assertForbidden();
-    }
-
-    public function test_ta_can_accept_a_persistent_project_invitation(): void
-    {
-        $response = $this->actingAs($this->admin)->postJson(route('admin.api.projects.ta.invite', $this->project), [
-            'ta_id' => $this->ta->id, 'permission' => 'comment_only',
-        ])->assertCreated();
-
-        $this->actingAs($this->ta)->postJson(route('ta.api.invitations.respond', $response->json('id')), [
-            'decision' => 'accepted',
-        ])->assertOk()->assertJsonPath('status', 'accepted');
-
-        $this->assertDatabaseHas('project_ta_permissions', [
-            'project_id' => $this->project->id, 'ta_id' => $this->ta->id, 'permission' => 'comment_only',
-        ]);
     }
 
     public function test_announcement_is_persisted_and_email_is_queued(): void

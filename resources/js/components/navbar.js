@@ -1,6 +1,4 @@
 // The one Milestone navbar (<x-navbar />). The navbar works without this file; it adds the menus, dropdowns and theme.
-import { notificationStorageKey, previewNotifications } from '../notification-data.js';
-
 const navbars = [...document.querySelectorAll('[data-navbar]')];
 
 navbars.forEach((navbar) => {
@@ -19,7 +17,7 @@ function initFit(navbar) {
     const list = nav?.querySelector('.ms-navbar__list');
     if (!nav || !list) return;
 
-    // First tighten the spacing, and only drop to icons if the labels still don't fit.
+    // First tighten the spacing; if the labels still don't fit, they move under their icons.
     const overflows = () => list.scrollWidth > nav.clientWidth + 1;
     const fit = () => {
         navbar.classList.remove('is-tight', 'is-compact');
@@ -52,8 +50,8 @@ function initMenu(navbar) {
     navbar.addEventListener('keydown', (event) => {
         if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') setOpen(false, { focus: true });
     });
-    // Matches the 900px breakpoint in navbar.css, where the menu button disappears.
-    window.matchMedia('(min-width: 901px)').addEventListener('change', (event) => {
+    // Matches the breakpoints in navbar.css, where the menu button disappears.
+    window.matchMedia(navbar.hasAttribute('data-navbar-guest') ? '(min-width: 901px)' : '(min-width: 1081px)').addEventListener('change', (event) => {
         if (event.matches) setOpen(false);
     });
 }
@@ -135,52 +133,43 @@ function initTheme() {
     apply(root.dataset.theme === 'dark');
 }
 
-// Notifications preview in the bell dropdown (Raghad's data and read state, shared with the Notifications page).
+// The bell: the latest notifications, from the server. While the page is open it asks for new ones every minute (FR-103).
 function initNotifications() {
     const toggle = document.querySelector('[data-notifications-toggle]');
     const popover = document.querySelector('[data-notifications-popover]');
     const preview = document.querySelector('[data-notification-preview]');
     if (!toggle || !popover || !preview) return;
 
-    const readStore = () => {
-        try { return JSON.parse(localStorage.getItem(notificationStorageKey) || '{}'); }
-        catch { return {}; }
-    };
-    // The navbar's one current role, from the server. Never the address bar or what another page remembered.
-    const currentRole = () => {
-        const role = toggle.dataset.notificationsRole;
-        return previewNotifications[role] ? role : 'student';
-    };
-    const renderPreview = () => {
-        const store = readStore();
-        const role = currentRole();
-        const roleState = store.roles?.[role] || { read: {}, dismissed: [] };
-        let liveItems = [];
-        try { liveItems = JSON.parse(toggle.dataset.liveNotifications || '[]'); } catch { liveItems = []; }
-        const items = [...liveItems, ...(previewNotifications[role] || [])].filter((item, index, all) => all.findIndex((candidate) => candidate.id === item.id) === index && !roleState.dismissed?.includes(item.id));
-        const unread = items.filter((item) => roleState.read?.[item.id] !== true).length;
-        toggle.setAttribute('aria-label', unread ? `Notifications, ${unread} unread` : 'Notifications');
-        toggle.classList.toggle('has-unread', unread > 0);
-        const viewAll = popover.querySelector('[data-notifications-view-all]');
-        const base = viewAll?.href.split('?')[0];
-        if (viewAll) viewAll.href = `${base}?showNotifications=1`;
+    let state = { unread: 0, items: [] };
+    try { state = JSON.parse(toggle.dataset.notifications); } catch { /* Nothing to show. */ }
+    const base = popover.querySelector('[data-notifications-view-all]')?.href;
+
+    const render = () => {
+        toggle.setAttribute('aria-label', state.unread ? `Notifications, ${state.unread} unread` : 'Notifications');
+        toggle.classList.toggle('has-unread', state.unread > 0);
         preview.replaceChildren();
-        items.slice(0, 3).forEach((item) => {
+        state.items.forEach((item) => {
             const link = document.createElement(base ? 'a' : 'div');
-            const isRead = roleState.read?.[item.id] === true;
-            link.className = `ms-notification-preview__item${isRead ? ' is-read' : ''}`;
+            link.className = `ms-notification-preview__item${item.unread ? '' : ' is-read'}`;
             if (base) link.href = `${base}?notification=${encodeURIComponent(item.id)}`;
             link.innerHTML = '<span class="ms-notification-preview__dot" aria-hidden="true"></span><span><strong></strong><small></small></span>';
             link.querySelector('strong').textContent = item.title;
             link.querySelector('small').textContent = item.time;
             preview.append(link);
         });
-        if (!items.length) preview.innerHTML = '<p class="ms-notification-preview__empty">You’re all caught up.</p>';
+        if (!state.items.length) preview.innerHTML = '<p class="ms-notification-preview__empty">You’re all caught up.</p>';
     };
 
-    popover.closest('[data-navbar-dropdown]')?.addEventListener('navbar:open', renderPreview);
-    window.addEventListener('storage', renderPreview);
-    window.addEventListener('notifications-state-change', renderPreview);
-    renderPreview();
-    if (new URLSearchParams(window.location.search).get('showNotifications') === '1') toggle.click();
+    const refresh = async () => {
+        if (!toggle.dataset.notificationsFeed || document.hidden) return;
+        try {
+            const response = await fetch(toggle.dataset.notificationsFeed, { headers: { Accept: 'application/json' } });
+            if (response.ok) { state = await response.json(); render(); }
+        } catch { /* Offline: keep what is shown and try again in a minute. */ }
+    };
+
+    render();
+    popover.closest('[data-navbar-dropdown]')?.addEventListener('navbar:open', refresh);
+    window.addEventListener('notifications-state-change', refresh);
+    window.setInterval(refresh, 60000);
 }

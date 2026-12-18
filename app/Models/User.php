@@ -13,10 +13,11 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 #[Fillable(['name', 'first_name', 'last_name', 'email', 'student_id', 'program', 'department', 'password', 'role', 'project_type', 'status', 'deactivated_at', 'preferences'])]
-#[Hidden(['password', 'remember_token'])]
+#[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
     protected $attributes = ['status' => 'active'];
@@ -36,6 +37,9 @@ class User extends Authenticatable implements MustVerifyEmail
             'deactivated_at' => 'datetime',
             'password' => 'hashed',
             'preferences' => 'array',
+            'two_factor_secret' => 'encrypted',
+            'two_factor_recovery_codes' => 'encrypted:array',
+            'two_factor_confirmed_at' => 'datetime',
         ];
     }
 
@@ -45,6 +49,26 @@ class User extends Authenticatable implements MustVerifyEmail
     public function username(): string
     {
         return Str::lower(Str::before((string) $this->email, '@'));
+    }
+
+    /**
+     * Academic work that must be kept (FR-07, FR-89). Someone with any of it can be deactivated or soft-deleted,
+     * never permanently deleted.
+     */
+    public function hasAcademicRecords(): bool
+    {
+        $tables = [
+            'projects' => ['professor_id', 'owner_id'], 'team_user' => ['user_id'], 'project_user' => ['user_id'], 'course_user' => ['user_id'],
+            'course_professor' => ['professor_id'], 'submission_reviews' => ['reviewer_id'], 'submission_versions' => ['submitter_id'],
+            'tasks' => ['assignee_id', 'created_by'], 'task_comments' => ['user_id'], 'ta_reviews' => ['ta_id'], 'project_messages' => ['user_id'],
+        ];
+        foreach ($tables as $table => $columns) {
+            if (DB::table($table)->whereAny($columns, '=', $this->id)->exists()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function roles(): BelongsToMany

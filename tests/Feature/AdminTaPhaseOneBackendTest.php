@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Jobs\SendAnnouncementDelivery;
 use App\Models\User;
-use App\Support\ZinaDemoData;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
 use Tests\TestCase;
@@ -12,11 +11,6 @@ use Tests\TestCase;
 class AdminTaPhaseOneBackendTest extends TestCase
 {
     use RefreshDatabase;
-
-    private function asRole(string $role): static
-    {
-        return $this->withSession([ZinaDemoData::SESSION_KEY => ['context' => ['role' => $role]]]);
-    }
 
     public function test_admin_can_store_a_valid_announcement(): void
     {
@@ -50,19 +44,10 @@ class AdminTaPhaseOneBackendTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors('schedule_time');
     }
 
-    public function test_ta_demo_state_is_validated_and_persists_in_session(): void
-    {
-        $snapshot = [['title' => 'Review ERD', 'team' => 'Team 3']];
-        $this->asRole('ta')->putJson(route('ta.demo-state.store', 'tasks'), ['snapshot' => $snapshot])
-            ->assertOk()->assertJson(['saved' => true]);
-        $this->asRole('ta')->getJson(route('ta.demo-state.show', 'tasks'))
-            ->assertOk()->assertJsonPath('snapshot.0.title', 'Review ERD');
-    }
-
     public function test_role_middleware_protects_phase_one_endpoints(): void
     {
         $student = User::factory()->create(['role' => 'Student']);
         $this->actingAs($student)->postJson(route('admin.announcements.store'), [])->assertForbidden();
-        $this->asRole('student')->putJson(route('ta.demo-state.store', 'tasks'), ['snapshot' => []])->assertForbidden();
+        $this->actingAs($student)->getJson(route('ta.api.tasks.index'))->assertForbidden();
     }
 }

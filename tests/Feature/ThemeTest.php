@@ -131,8 +131,8 @@ class ThemeTest extends TestCase
      * Dark-mode rules outside tokens.css that are meant to be there, each with the reason. Keep this short.
      */
     private const ALLOWED_DARK_RULES = [
-        // The logo PNG has dark lettering, so in dark mode it sits on a small white plate.
-        "resources/css/base.css: :root[data-theme='dark'] img[src*='milestone-logo']",
+        // The logo is an image with a light and a dark version; CSS shows the right one.
+        "resources/css/base.css: :root:not([data-theme='dark']) img.ms-logo-dark,\n:root[data-theme='dark'] img.ms-logo-light",
         // The toggle's own icons: moon in light mode, sun in dark mode.
         "resources/css/components/navbar.css: :root[data-theme='dark'] .ms-navbar__theme-dark",
         "resources/css/components/navbar.css: :root[data-theme='dark'] .ms-navbar__theme-light",

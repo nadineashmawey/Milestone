@@ -31,12 +31,6 @@ class PhaseTwoAdminBackendTest extends TestCase
         ApprovedEmailDomain::create(['domain' => 'miuegypt.edu.eg', 'is_active' => true, 'created_by' => $this->admin->id]);
     }
 
-    public function test_legacy_user_and_course_html_snapshots_are_disabled(): void
-    {
-        $this->actingAs($this->admin)->putJson(route('admin.demo-state.store', 'users'), ['snapshot' => [], 'audit' => []])->assertNotFound();
-        $this->actingAs($this->admin)->putJson(route('admin.demo-state.store', 'courses'), ['snapshot' => [], 'audit' => []])->assertNotFound();
-    }
-
     public function test_admin_creates_a_real_user_with_role_and_audit_record(): void
     {
         $this->actingAs($this->admin)->postJson(route('admin.api.users.store'), [

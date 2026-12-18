@@ -2,14 +2,16 @@
 
 use App\Http\Controllers\AcademicReportController;
 use App\Http\Controllers\AdminImportController;
-use App\Http\Controllers\AdminDemoStateController;
 use App\Http\Controllers\AdminAnnouncementController;
 use App\Http\Controllers\AdminAcademicController;
 use App\Http\Controllers\AdminDomainController;
 use App\Http\Controllers\AdminProjectBackendController;
 use App\Http\Controllers\AdminOverviewController;
+use App\Http\Controllers\AdminSupportController;
+use App\Http\Controllers\AdminSystemController;
 use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\DataRequestController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\Professor\ProjectController as ProfessorProjectController;
@@ -19,9 +21,10 @@ use App\Http\Controllers\ProfessorRiskRadarController;
 use App\Http\Controllers\ProfessorSubmissionController;
 use App\Http\Controllers\ProfessorTeamController;
 use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\ProjectLifecycleController;
 use App\Http\Controllers\TaAssignmentController;
-use App\Http\Controllers\TaDemoStateController;
 use App\Http\Controllers\TaWorkflowController;
+use App\Http\Controllers\TwoFactorController;
 use App\Http\Middleware\EnsureAcademicAccountIsActive;
 use Illuminate\Support\Facades\Route;
 
@@ -34,6 +37,10 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('guest')->group(function () {
     Route::get('/sign-in', [AuthController::class, 'showLogin'])->name('login');
     Route::post('/sign-in', [AuthController::class, 'login'])->middleware('throttle:20,1')->name('login.submit');
+
+    // NFR-11: the code step after the password, for accounts with two-factor authentication on.
+    Route::get('/sign-in/code', [TwoFactorController::class, 'challenge'])->name('two-factor.challenge');
+    Route::post('/sign-in/code', [TwoFactorController::class, 'answer'])->middleware('throttle:20,1')->name('two-factor.answer');
 
     Route::get('/sign-up', [AuthController::class, 'showRegister'])->name('register');
     Route::post('/sign-up', [AuthController::class, 'register'])->middleware('throttle:10,1')->name('register.submit');
@@ -63,6 +70,9 @@ Route::prefix('student')->name('student.')->middleware(['auth', 'role:student'])
     Route::get('/projects/create', [ProjectController::class, 'create'])->name('projects.create');
     Route::post('/projects', [ProjectController::class, 'store'])->name('projects.store');
     Route::get('/projects/{project}', [ProjectController::class, 'show'])->name('projects.show');
+    Route::get('/projects/{project}/my-records', [ProjectController::class, 'records'])->whereNumber('project')->name('projects.records');
+    Route::post('/projects/{project}/archive', [ProjectLifecycleController::class, 'archive'])->whereNumber('project')->name('projects.archive');
+    Route::post('/projects/{project}/restore', [ProjectLifecycleController::class, 'restore'])->whereNumber('project')->name('projects.restore');
 
     Route::prefix('tasks')->name('tasks.')->group(function () {
         Route::get('/', [ProjectController::class, 'tasks'])->name('index');
@@ -83,10 +93,16 @@ Route::prefix('professor')->name('professor.')->middleware(['auth', EnsureAcadem
     Route::prefix('projects')->name('projects.')->controller(ProfessorProjectController::class)->group(function () {
         Route::get('/', 'index')->name('index');
         Route::get('/create', 'create')->name('create');
-        Route::post('/', 'store')->middleware('throttle:20,1')->name('store');
+        Route::post('/', 'store')->middleware('throttle:30,1')->name('store');
         Route::get('/{project}', 'show')->whereNumber('project')->name('show');
         Route::get('/{project}/edit', 'edit')->whereNumber('project')->name('edit');
-        Route::put('/{project}', 'update')->whereNumber('project')->middleware('throttle:20,1')->name('update');
+        Route::put('/{project}', 'update')->whereNumber('project')->middleware('throttle:30,1')->name('update');
+    });
+    Route::prefix('projects/{project}')->name('projects.')->whereNumber('project')->middleware('throttle:20,1')->controller(ProjectLifecycleController::class)->group(function () {
+        Route::post('/complete', 'complete')->name('complete');
+        Route::post('/archive', 'archive')->name('archive');
+        Route::post('/restore', 'restore')->name('restore');
+        Route::post('/copy', 'copy')->name('copy');
     });
 
     Route::get('/submissions/{submission}', [ProfessorSubmissionController::class, 'show'])->name('submissions.show');
@@ -99,7 +115,7 @@ Route::prefix('professor')->name('professor.')->middleware(['auth', EnsureAcadem
 
     Route::middleware('auth')->group(function () {
         // Professor Teams (FR-39, FR-41 to FR-45), on the database. Every change asks for confirmation and is audited.
-        Route::prefix('teams')->name('teams.')->middleware('throttle:60,1')->controller(ProfessorTeamController::class)->group(function () {
+        Route::prefix('teams')->name('teams.')->middleware(['throttle:60,1', 'project.open'])->controller(ProfessorTeamController::class)->group(function () {
             Route::get('/', 'index')->name('index')->withoutMiddleware('throttle:60,1');
             Route::post('/projects/{project}/auto-place', 'autoPlace')->name('auto-place');
             Route::post('/projects/{project}/swap', 'swap')->name('swap');
@@ -111,12 +127,11 @@ Route::prefix('professor')->name('professor.')->middleware(['auth', EnsureAcadem
             Route::post('/{team}/merge', 'merge')->name('merge');
             Route::post('/{team}/split', 'split')->name('split');
         });
-        Route::post('/leave-requests/{leave}', [ProfessorTeamController::class, 'decideLeave'])->middleware('throttle:60,1')
+        Route::post('/leave-requests/{leave}', [ProfessorTeamController::class, 'decideLeave'])->middleware(['throttle:60,1', 'project.open'])
             ->name('teams.leave-request');
     });
 });
 
-/* Frontend-only prototypes: application and database logic follow in phase two. */
 Route::get('/admin/assets/css/{path}', function (string $path) {
     abort_if(str_contains($path, '..'), 404);
     $file = resource_path('css/'.$path);
@@ -135,17 +150,13 @@ Route::get('/admin/assets/js/{path}', function (string $path) {
 
 // ---- Admin ----
 Route::redirect('/admin', '/admin/dashboard');
-Route::prefix('admin')->name('admin.')->middleware('role:admin')->group(function () {
-    Route::view('/dashboard', 'admin.dashboard')->name('dashboard');
+Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin'])->group(function () {
+    Route::get('/dashboard', [AdminOverviewController::class, 'show'])->name('dashboard');
     Route::view('/users', 'admin.users')->name('users');
     Route::view('/courses', 'admin.courses')->name('courses');
     Route::view('/projects', 'admin.projects')->name('projects');
     Route::get('/announcements', [AdminAnnouncementController::class, 'index'])->name('announcements');
     Route::view('/audit', 'admin.audit')->name('audit');
-    Route::get('/demo-state/{resource}', [AdminDemoStateController::class, 'show'])
-        ->whereIn('resource', ['users', 'courses', 'projects'])->name('demo-state.show');
-    Route::put('/demo-state/{resource}', [AdminDemoStateController::class, 'store'])
-        ->whereIn('resource', ['users', 'courses', 'projects'])->name('demo-state.store');
 
     Route::middleware('auth')->group(function () {
         Route::post('/announcements', [AdminAnnouncementController::class, 'store'])->name('announcements.store');
@@ -164,7 +175,6 @@ Route::prefix('admin')->name('admin.')->middleware('role:admin')->group(function
         Route::delete('/api/domains/{domain}', [AdminDomainController::class, 'destroy'])->name('api.domains.destroy');
 
         Route::get('/api/academic', [AdminAcademicController::class, 'index'])->name('api.academic.index');
-        Route::get('/api/dashboard', [AdminOverviewController::class, 'dashboard'])->name('api.dashboard');
         Route::get('/api/audit', [AdminOverviewController::class, 'audit'])->name('api.audit');
         Route::post('/api/semesters', [AdminAcademicController::class, 'storeSemester'])->name('api.semesters.store');
         Route::patch('/api/semesters/{semester}', [AdminAcademicController::class, 'updateSemester'])->name('api.semesters.update');
@@ -175,13 +185,31 @@ Route::prefix('admin')->name('admin.')->middleware('role:admin')->group(function
 
         Route::get('/api/projects', [AdminProjectBackendController::class, 'index'])->name('api.projects.index');
         Route::post('/api/projects/{project}/transfer', [AdminProjectBackendController::class, 'transfer'])->name('api.projects.transfer');
-        Route::post('/api/projects/{project}/complete', [AdminProjectBackendController::class, 'complete'])->name('api.projects.complete');
         Route::post('/api/projects/{project}/archive', [AdminProjectBackendController::class, 'archive'])->name('api.projects.archive');
         Route::post('/api/projects/{project}/restore', [AdminProjectBackendController::class, 'restore'])->name('api.projects.restore');
         Route::delete('/api/projects/{project}', [AdminProjectBackendController::class, 'destroy'])->name('api.projects.destroy');
         Route::post('/api/projects/{project}/teaching-assistants', [AdminProjectBackendController::class, 'assignTa'])->name('api.projects.ta.assign');
-        Route::post('/api/projects/{project}/teaching-assistants/invite', [AdminProjectBackendController::class, 'inviteTa'])->name('api.projects.ta.invite');
         Route::delete('/api/projects/{project}/teaching-assistants/{ta}', [AdminProjectBackendController::class, 'revokeTa'])->name('api.projects.ta.revoke');
+
+        // FR-91: logged, read-only support sessions.
+        Route::get('/api/support-sessions', [AdminSupportController::class, 'index'])->name('api.support.index');
+        Route::post('/api/projects/{project}/support', [AdminSupportController::class, 'store'])->whereNumber('project')->middleware('throttle:20,1')->name('api.support.store');
+        Route::get('/support/{session}', [AdminSupportController::class, 'show'])->name('support.show');
+        Route::post('/support/{session}/end', [AdminSupportController::class, 'end'])->name('support.end');
+
+        // NFR-47: system health, recent errors and the problem reports people send.
+        Route::get('/system', [AdminSystemController::class, 'show'])->name('system');
+        Route::patch('/system/reports/{report}', [AdminSystemController::class, 'update'])->name('system.reports.update');
+
+        // NFR-43: corrections people asked for.
+        Route::get('/api/data-requests', [DataRequestController::class, 'index'])->name('api.data-requests.index');
+        Route::patch('/api/data-requests/{correction}', [DataRequestController::class, 'decide'])->name('api.data-requests.decide');
+
+        // NFR-11: two-factor authentication for the Admin's own account.
+        Route::get('/security', [TwoFactorController::class, 'settings'])->name('security');
+        Route::post('/security/two-factor', [TwoFactorController::class, 'begin'])->middleware('throttle:10,1')->name('security.begin');
+        Route::post('/security/two-factor/confirm', [TwoFactorController::class, 'confirm'])->middleware('throttle:10,1')->name('security.confirm');
+        Route::delete('/security/two-factor', [TwoFactorController::class, 'disable'])->middleware('throttle:10,1')->name('security.disable');
 
         Route::get('/imports', [AdminImportController::class, 'index'])->name('imports');
         Route::get('/imports/template/{type}', [AdminImportController::class, 'template'])
@@ -212,7 +240,7 @@ Route::get('/ta/assets/js/{path}', function (string $path) {
 
 // ---- TA ----
 Route::redirect('/ta', '/ta/dashboard');
-Route::prefix('ta')->name('ta.')->middleware('role:ta')->group(function () {
+Route::prefix('ta')->name('ta.')->middleware(['auth', 'role:ta'])->group(function () {
     // Real data for the TA's explicitly assigned projects (FR-77 to FR-83).
     Route::middleware('auth')->controller(\App\Http\Controllers\TaPagesController::class)->group(function () {
         Route::get('/dashboard', 'dashboard')->name('dashboard');
@@ -223,16 +251,12 @@ Route::prefix('ta')->name('ta.')->middleware('role:ta')->group(function () {
         Route::post('/issues/{issue}/comments', 'commentIssue')->middleware('throttle:30,1')->name('issues.comment');
         Route::get('/tasks', 'tasks')->name('tasks');
     });
-    Route::get('/invitations', [TaAssignmentController::class, 'index'])->middleware('auth')->name('assignments');
-    Route::get('/demo-state/{resource}', [TaDemoStateController::class, 'show'])
-        ->whereIn('resource', ['tasks', 'reviews', 'issues'])->name('demo-state.show');
-    Route::put('/demo-state/{resource}', [TaDemoStateController::class, 'store'])
-        ->whereIn('resource', ['tasks', 'reviews', 'issues'])->name('demo-state.store');
+    Route::redirect('/invitations', '/ta/assignments');
+    Route::get('/assignments', [TaAssignmentController::class, 'index'])->middleware('auth')->name('assignments');
 
     Route::prefix('api')->name('api.')->middleware('auth')->controller(TaWorkflowController::class)->group(function () {
         Route::get('/dashboard', 'dashboard')->name('dashboard');
         Route::get('/assignments', 'assignments')->name('assignments');
-        Route::post('/invitations/{invitation}/respond', 'respond')->name('invitations.respond');
         Route::get('/tasks', 'tasks')->name('tasks.index');
         Route::post('/tasks', 'storeTask')->name('tasks.store');
         Route::get('/reviews', 'reviews')->name('reviews.index');
@@ -248,6 +272,7 @@ require __DIR__.'/zina.php'; // Zina's signed-in prototype pages: dashboards, mi
 
 Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications');
 Route::middleware('auth')->group(function (): void {
+    Route::get('/notifications/feed', [NotificationController::class, 'feed'])->name('notifications.feed');
     Route::patch('/notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
     Route::patch('/notifications/stored/{id}/read', [NotificationController::class, 'readStored'])->name('notifications.stored.read');
     Route::delete('/notifications/stored/{id}', [NotificationController::class, 'dismissStored'])->name('notifications.stored.dismiss');
@@ -255,11 +280,14 @@ Route::middleware('auth')->group(function (): void {
     Route::delete('/notifications/{delivery}', [NotificationController::class, 'dismiss'])->name('notifications.dismiss');
 });
 
+// FR-95: ask for access to something you opened but can't see. The answer is the same whether or not it exists.
+Route::post('/access-requests', \App\Http\Controllers\AccessRequestController::class)->middleware(['auth', 'throttle:5,1'])->name('access-requests.store');
+
 require __DIR__.'/academic.php';
 
 // The team board, task pages, blockers and project chat (SRS 6.5, FR-74). Shared by students, professors and TAs;
 // App\Services\TaskBoard checks what each person may do.
-Route::middleware(['auth', \App\Http\Middleware\EnsureAcademicAccountIsActive::class])->controller(\App\Http\Controllers\WorkController::class)->group(function (): void {
+Route::middleware(['auth', \App\Http\Middleware\EnsureAcademicAccountIsActive::class, 'project.open'])->controller(\App\Http\Controllers\WorkController::class)->group(function (): void {
     Route::get('/projects/{project}/board', 'board')->name('work.board');
     Route::post('/projects/{project}/teams/{team}/tasks', 'store')->middleware('throttle:60,1')->name('work.tasks.store');
     Route::post('/projects/{project}/teams/{team}/blockers', 'report')->middleware('throttle:20,1')->name('work.blockers.store');

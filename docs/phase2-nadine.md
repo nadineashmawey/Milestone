@@ -16,7 +16,7 @@ Historical academic work is retained. A finalized grade cannot be edited or resu
 
 ## Local setup
 
-1. Start MySQL in XAMPP. The installed XAMPP server is MariaDB 10.4.32, which Laravel accesses using `DB_CONNECTION=mysql`.
+1. Start MySQL 8 (the SRS rules out MariaDB, NFR-38; XAMPP ships MariaDB, so install MySQL itself) and set `DB_CONNECTION=mysql`.
 2. Create `milestone` with `utf8mb4`. The local `.env` uses `127.0.0.1:3306`, database `milestone`, user `root`, and the requested empty password. `.env` is ignored by Git.
 3. Install Composer and npm dependencies if needed. Run `php artisan migrate` and `npm run build`.
 4. For fictional local accounts, run `php artisan db:seed`. To add a small, persistent Phase II demonstration team, run `php artisan db:seed --class=PhaseTwoDemoSeeder`. The latter is local-only and preserves existing records on repeat runs.
@@ -34,7 +34,7 @@ Local addresses:
 
 Demo professor: `professor@demo.milestone.test`. Demo team leader: `student@demo.milestone.test`. Demo password: `demo1234`. These are fictional local-only accounts, not university records.
 
-For full-size uploads, PHP needs `upload_max_filesize=25M` and enough `post_max_size` for the allowed batch of ten files; the start script uses `270M`. MariaDB needs `max_allowed_packet` of at least `64M`. This session sets the global value; add `max_allowed_packet=64M` to XAMPP's `[mysqld]` configuration before restarting MariaDB. `attachments.content` is a `LONGBLOB`; binary data is never published from the public filesystem. List pages select file metadata without loading binary contents.
+For full-size uploads, PHP needs `upload_max_filesize=25M` and enough `post_max_size` for the allowed batch of ten files; the start script uses `270M`. MySQL needs `max_allowed_packet` of at least `64M`. This session sets the global value; add `max_allowed_packet=64M` to the `[mysqld]` section of MySQL's configuration and restart it. `attachments.content` is a `LONGBLOB`; binary data is never published from the public filesystem. List pages select file metadata without loading binary contents.
 
 ## Free risk component
 
@@ -97,10 +97,10 @@ php vendor/bin/pint --dirty --test
 python -m unittest discover -s risk_service
 ```
 
-The MariaDB configuration runs only the workflow suite against the separate database `milestone_backend_test`, never the application database. Create it first, then run:
+The MySQL configuration runs only the workflow suite against the separate database `milestone_backend_test`, never the application database. Create it first, then run:
 
 ```powershell
-php vendor/phpunit/phpunit/phpunit --configuration phpunit.mariadb.xml
+php vendor/phpunit/phpunit/phpunit --configuration phpunit.mysql.xml
 ```
 
 ## Acceptance still requiring team work or supplied evidence

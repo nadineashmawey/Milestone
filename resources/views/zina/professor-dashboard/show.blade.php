@@ -149,4 +149,5 @@
             @endif
         @endif
     </div>
+    @if (in_array($state, ['populated', 'empty'], true))<x-tour />@endif
 @endsection

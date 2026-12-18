@@ -47,7 +47,6 @@
                 @error('password')<small class="field-error" id="password-error">{{ $message }}</small>@enderror
             </div>
             <div class="auth-row">
-                <label class="check-inline"><input type="checkbox" name="remember" value="1"> Remember me</label>
                 <a class="auth-link" href="{{ route('password.request') }}">Forgot password?</a>
             </div>
             <button class="ms-button" type="submit">Sign in</button>

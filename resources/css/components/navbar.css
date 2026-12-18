@@ -33,11 +33,8 @@ a.ms-navbar__link:hover { background: color-mix(in srgb, var(--color-light-blue)
 .ms-navbar__link.is-active svg { opacity: 1; }
 .ms-navbar__link.is-disabled, .ms-navbar__panel-link.is-disabled { color: var(--color-icon); cursor: not-allowed; }
 .ms-navbar__badge { display: inline-grid; place-items: center; min-width: 1.25rem; height: 1.25rem; padding: 0 6px; border-radius: var(--radius-pill); background: var(--color-violet); color: var(--color-night); font-size: var(--font-micro); font-weight: var(--weight-bold); }
-/* Tooltips: "Coming soon" on disabled items, and the label when only icons show. */
-.ms-navbar [data-tooltip]:hover::after,
-.ms-navbar--app.is-compact .ms-navbar__nav [data-label]:is(:hover, :focus-visible)::after { content: attr(data-tooltip); position: absolute; top: calc(100% + 4px); left: 50%; z-index: 3; padding: 3px 8px; border-radius: var(--radius-xs); background: var(--color-night); color: var(--color-white); font-size: var(--font-xs); font-weight: var(--weight-semibold); white-space: nowrap; transform: translateX(-50%); pointer-events: none; }
-.ms-navbar--app.is-compact .ms-navbar__nav [data-label]:is(:hover, :focus-visible)::after { content: attr(data-label); }
-.ms-navbar--app.is-compact .ms-navbar__nav .is-disabled:hover::after { content: attr(data-label) ' · ' attr(data-tooltip); }
+/* Tooltip: "Coming soon" on disabled items. */
+.ms-navbar [data-tooltip]:hover::after { content: attr(data-tooltip); position: absolute; top: calc(100% + 4px); left: 50%; z-index: 3; padding: 3px 8px; border-radius: var(--radius-xs); background: var(--color-night); color: var(--color-white); font-size: var(--font-xs); font-weight: var(--weight-semibold); white-space: nowrap; transform: translateX(-50%); pointer-events: none; }
 
 /* Right side */
 .ms-navbar__actions { display: flex; flex: none; align-items: center; gap: var(--space-1); margin-left: auto; }
@@ -57,7 +54,7 @@ a.ms-navbar__link:hover { background: color-mix(in srgb, var(--color-light-blue)
 .ms-navbar__avatar--2 { background: var(--color-review-bg); color: var(--color-review-text); }
 .ms-navbar__avatar--3 { background: var(--color-success-bg); color: var(--color-success-text); }
 .ms-navbar__avatar--4 { background: var(--color-danger-bg); color: var(--color-danger-text); }
-.ms-navbar__menu-button { display: none; border: var(--border-width) solid var(--color-border); }
+.ms-navbar__menu-button { display: none; border: var(--border-width) solid var(--color-control-border); color: var(--color-ink); }
 
 /* Dropdowns: notifications and account */
 .ms-navbar__dropdown { position: relative; display: inline-flex; }
@@ -110,21 +107,24 @@ a.ms-navbar__panel-link:hover { background: var(--color-page); }
 
 /* Dark mode needs nothing here: the navbar reads the tokens, which tokens.css switches for the whole page. */
 
-/* When the labels don't fit (navbar.js adds .is-compact; the 1180px query is the no-JavaScript fallback): icons only.
-   Labels stay for screen readers, and show as a tooltip on hover and focus. */
+/* When the labels don't fit (navbar.js adds .is-compact; the 1280px query is the no-JavaScript fallback): the icon sits
+   above a small label, so every item still says what it is. Below 1080px the menu button opens the full list instead. */
 .ms-navbar__nav { overflow-x: clip; }
 .ms-navbar--app.is-tight .ms-navbar__inner { gap: var(--space-3); }
 .ms-navbar--app.is-tight .ms-navbar__link { gap: 6px; padding: 0 var(--space-2); }
 .ms-navbar--app.is-tight .ms-navbar__actions > .ms-navbar__role { display: none; }
-.ms-navbar--app.is-compact .ms-navbar__nav .ms-navbar__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ms-navbar--app.is-compact .ms-navbar__nav .ms-navbar__link { flex-direction: column; justify-content: center; gap: 2px; min-height: 3.25rem; padding: 0 .4rem; font-size: var(--font-xs); }
 .ms-navbar--app.is-compact .ms-navbar__nav .ms-navbar__badge { position: absolute; top: 2px; right: 0; min-width: 1.1rem; height: 1.1rem; padding: 0 4px; font-size: var(--font-xs); }
-@media (max-width: 1180px) {
-    .ms-navbar--app .ms-navbar__nav .ms-navbar__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-    .ms-navbar--app .ms-navbar__nav a[data-label]:is(:hover, :focus-visible)::after { content: attr(data-label); position: absolute; top: calc(100% + 4px); left: 50%; z-index: 3; padding: 3px 8px; border-radius: var(--radius-xs); background: var(--color-night); color: var(--color-white); font-size: var(--font-xs); font-weight: var(--weight-semibold); white-space: nowrap; transform: translateX(-50%); pointer-events: none; }
-    .ms-navbar--app .ms-navbar__nav .ms-navbar__badge { position: absolute; top: 2px; right: 0; min-width: 1.1rem; height: 1.1rem; padding: 0 4px; font-size: var(--font-xs); }
-}
 @media (min-width: 901px) {
-    .ms-navbar__panel { display: none !important; }
+    .ms-navbar--guest .ms-navbar__panel { display: none !important; }
+}
+@media (min-width: 1081px) {
+    .ms-navbar--app .ms-navbar__panel { display: none !important; }
+}
+@media (max-width: 1080px) {
+    .ms-navbar--app .ms-navbar__nav { display: none; }
+    .ms-navbar--app .ms-navbar__actions { margin-left: auto; }
+    .ms-navbar--app .ms-navbar__menu-button { display: inline-grid; margin-left: var(--space-1); }
 }
 /* Under 900px: the menu button opens the full list with labels. */
 @media (max-width: 900px) {

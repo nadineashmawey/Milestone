@@ -36,21 +36,8 @@ class StudentDashboardController extends Controller
             'dashboard' => $data,
             'independent' => $independent,
             'joinHref' => $demo->link('student.projects.index'),
-            // Only independent accounts can create projects (ProjectController@create).
-            'createHref' => $independent ? $demo->link('student.projects.create') : null,
+            'createHref' => $demo->link('student.projects.create'), // FR-14: any student
         ]);
-    }
-
-    /**
-     * The student finished or skipped the welcome tour, so it doesn't open by itself again.
-     */
-    public function tourSeen(StudentProjects $projects): RedirectResponse
-    {
-        $student = $projects->viewer();
-        abort_if($student === null, 403);
-        $student->forceFill(['preferences' => [...($student->preferences ?? []), 'tour_seen' => true]])->save();
-
-        return redirect()->route('student.dashboard');
     }
 
     /**

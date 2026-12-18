@@ -202,9 +202,7 @@
                 </section>
             @endif
 
-            @if ($tour)
-                @include('zina.student-dashboard.tour')
-            @endif
+            <x-tour :show="$tour" />
         @endif
     </div>
 @endsection

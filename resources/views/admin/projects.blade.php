@@ -51,10 +51,6 @@
                                             Draft</button
                                         ><button data-value="completed">
                                             Completed</button
-                                        ><button data-value="transferneeded">
-                                            Transfer needed</button
-                                        ><button data-value="readonly">
-                                            Read only</button
                                         ><button data-value="archived">
                                             Archived
                                         </button><button data-value="softdeleted">
@@ -300,11 +296,7 @@
                 <div class="field">
                     <label for="transferProfessor">New professor</label>
                     <select class="control" id="transferProfessor">
-                        <option value="">Choose a professor</option>
-                        <option>Professor Omar Malik</option>
-                        <option>Professor Nabil Farouk</option>
-                        <option>Professor Mona Adel</option>
-                    </select>
+                        <option value="">Choose a professor</option></select>
                     <small
                         class="error"
                         id="transferProfessorError"
@@ -414,6 +406,6 @@
 @endpush
 
 @push('scripts')
-    <script>window.adminDemoStateUrl = @json(route('admin.demo-state.store', 'projects')); window.adminCsrf = @json(csrf_token()); window.adminProjectApi = {projects:@json(route('admin.api.projects.index')), users:@json(route('admin.api.users.index')), base:@json(url('/admin/api/projects'))};</script>
+    <script>window.adminCsrf = @json(csrf_token()); window.adminProjectApi = {projects:@json(route('admin.api.projects.index')), users:@json(route('admin.api.users.index')), base:@json(url('/admin/api/projects')), support:@json(route('admin.api.support.index'))};</script>
     <script src="{{ route('admin.assets.js', ['path' => 'pages/admin-projects.js']) }}"></script>
 @endpush

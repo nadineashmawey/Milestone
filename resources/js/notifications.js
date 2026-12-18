@@ -1,9 +1,6 @@
-import { notificationStorageKey as STORAGE_KEY } from './notification-data.js';
-
 const app = document.querySelector('[data-notifications-app]');
 
 if (app) {
-    const roleSelect = app.querySelector('#notification-role');
     const list = app.querySelector('[data-notification-list]');
     const detail = app.querySelector('[data-notification-detail]');
     const filterButtons = [...app.querySelectorAll('[data-filter]')];
@@ -17,36 +14,16 @@ if (app) {
         bell: '<svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>',
         shield: '<svg viewBox="0 0 24 24"><path d="M12 3 20 6v5c0 5-3.4 8.2-8 10-4.6-1.8-8-5-8-10V6Z"/><path d="m9 12 2 2 4-4"/></svg>',
     };
-    // The signed-in person's stored notifications and Admin announcements (DLN-6), newest first.
-    const mockNotifications = { student: [], ta: [], professor: [], admin: [] };
-
-    const roleNames = { student: 'Student', ta: 'Teaching Assistant', professor: 'Professor', admin: 'Admin' };
-    const liveAnnouncements = Array.isArray(window.liveAnnouncementNotifications) ? window.liveAnnouncementNotifications : [];
-    const storedNotifications = Array.isArray(window.storedNotifications) ? window.storedNotifications : [];
-    if (mockNotifications[roleSelect.value]) mockNotifications[roleSelect.value] = [...storedNotifications, ...liveAnnouncements];
-    Object.values(mockNotifications).forEach((items) => items.forEach((item) => { item.email = true; }));
-    let store = { activeRole: 'student', roles: {} };
+    // The signed-in person's stored notifications and Admin announcements (FR-75), newest first. The server keeps what is read.
+    const fromPage = (name) => (Array.isArray(window[name]) ? window[name] : []);
+    let notifications = [...fromPage('storedNotifications'), ...fromPage('liveAnnouncementNotifications')].sort((a, b) => b.at - a.at);
     let activeFilter = 'all';
-    const activeChannel = 'in-app'; // The list is always the in-app feed; the Email tab shows preferences instead.
     let activeNotificationId = null;
     let toastTimer;
 
-    try {
-        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-        if (saved && typeof saved === 'object') store = { ...store, ...saved, roles: saved.roles || {} };
-    } catch { /* Use the defaults if localStorage is unavailable or malformed. */ }
-    // Always the navbar's current role, never one remembered here or taken from the address.
-    store.activeRole = mockNotifications[roleSelect.value] ? roleSelect.value : 'student';
-
-    const roleState = (role = store.activeRole) => {
-        if (!store.roles[role]) store.roles[role] = { read: {}, dismissed: [] };
-        if (!store.roles[role].read) store.roles[role].read = {};
-        if (!Array.isArray(store.roles[role].dismissed)) store.roles[role].dismissed = [];
-        return store.roles[role];
-    };
-    const isRead = (item) => Object.hasOwn(roleState().read, item.id) ? roleState().read[item.id] : !item.unread;
-    const escapeHtml = (value) => { const node = document.createElement('span'); node.textContent = value; return node.innerHTML; };
-    const saveStore = () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); } catch { /* The page still works for this session without storage. */ } };
+    const find = (id) => notifications.find((item) => item.id === id);
+    const isRead = (item) => !item.unread;
+    const escapeHtml = (value) => { const node = document.createElement('span'); node.textContent = value; return node.innerHTML.replace(/"/g, '&quot;'); };
     const deliveryId = (id) => String(id).startsWith('announcement-') ? String(id).slice('announcement-'.length)
         : String(id).startsWith('stored-') ? `stored/${String(id).slice('stored-'.length)}` : null;
     const syncDelivery = async (id, action) => {
@@ -61,32 +38,28 @@ if (app) {
     const iconMarkup = (item) => `<span class="notification-icon notification-icon--${item.tone}" aria-hidden="true">${iconSvgs[item.icon] || iconSvgs.bell}</span>`;
 
     function updateCounts() {
-        const notifications = mockNotifications[store.activeRole];
-        const state = roleState();
-        const channelItems = notifications.filter((item) => activeChannel === 'in-app' || item.email === true);
-        const visibleItems = channelItems.filter((item) => !state.dismissed.includes(item.id));
-        const unread = visibleItems.filter((item) => !isRead(item)).length;
+        const unread = notifications.filter((item) => item.unread).length;
         app.querySelector('[data-unread-count]').textContent = `${unread} unread`;
-        app.querySelector('[data-filter-count="all"]').textContent = visibleItems.length;
+        app.querySelector('[data-filter-count="all"]').textContent = notifications.length;
         app.querySelector('[data-filter-count="unread"]').textContent = unread;
-        app.querySelector('[data-filter-count="read"]').textContent = visibleItems.length - unread;
+        app.querySelector('[data-filter-count="read"]').textContent = notifications.length - unread;
         app.querySelector('[data-mark-all]').disabled = unread === 0;
-        window.dispatchEvent(new Event('notifications-state-change'));
     }
 
     function renderList() {
-        const notifications = mockNotifications[store.activeRole].filter((item) => activeChannel === 'in-app' || item.email === true);
-        const state = roleState();
         list.replaceChildren();
-        const items = notifications.filter((item) => {
-            if (state.dismissed.includes(item.id)) return false;
-            if (activeFilter === 'unread') return !isRead(item);
-            if (activeFilter === 'read') return isRead(item);
-            return true;
-        });
+        const items = notifications.filter((item) => activeFilter === 'all' || (activeFilter === 'unread') === item.unread);
+        let day = null;
 
         items.forEach((item) => {
             const read = isRead(item);
+            if (item.day !== day) {
+                day = item.day;
+                const heading = document.createElement('h3');
+                heading.className = 'notification-day';
+                heading.textContent = day;
+                list.append(heading);
+            }
             const article = document.createElement('article');
             article.className = `notification-row${read ? ' is-read' : ' is-unread'}`;
             article.dataset.notificationId = item.id;
@@ -98,7 +71,7 @@ if (app) {
         const empty = app.querySelector('[data-notification-empty]');
         empty.hidden = items.length > 0;
         // Nothing left at all reads as "caught up"; an empty filter says so instead.
-        empty.textContent = notifications.some((item) => !state.dismissed.includes(item.id)) ? 'No notifications in this view.' : 'You’re all caught up.';
+        empty.textContent = notifications.length ? 'No notifications in this view.' : 'You’re all caught up.';
         updateCounts();
     }
 
@@ -110,33 +83,43 @@ if (app) {
         toastTimer = window.setTimeout(() => { toast.hidden = true; }, 2500);
     }
 
-    async function markRead(id) {
-        roleState().read[id] = true;
-        saveStore();
+    const changed = () => window.dispatchEvent(new Event('notifications-state-change'));
+
+    async function markRead(id, quiet = false) {
+        const item = find(id);
+        if (!item || isRead(item)) return;
+        try { await syncDelivery(id, 'read'); } catch (error) { showToast(error.message); return; }
+        item.unread = false;
         renderList();
-        const item = mockNotifications[store.activeRole].find((notification) => notification.id === id);
+        changed();
         const markButton = app.querySelector('[data-detail-mark-read]');
         if (activeNotificationId === id && markButton) {
             markButton.disabled = true;
             markButton.textContent = 'Read';
         }
-        if (item) showToast('Notification marked as read.');
-        try { await syncDelivery(id, 'read'); } catch (error) { showToast(error.message); }
+        if (!quiet) showToast('Notification marked as read.');
     }
 
     async function dismissNotification(id) {
-        const dismissed = roleState().dismissed;
-        if (!dismissed.includes(id)) dismissed.push(id);
-        saveStore();
+        try { await syncDelivery(id, 'dismiss'); } catch (error) { showToast(error.message); return; }
+        notifications = notifications.filter((item) => item.id !== id);
         if (activeNotificationId === id && detail.open) detail.close();
         activeNotificationId = null;
         renderList();
+        changed();
         showToast('Notification dismissed.');
-        try { await syncDelivery(id, 'dismiss'); } catch (error) { showToast(error.message); }
+    }
+
+    // A notification about something opens that thing; one without a link (an announcement) opens its full text.
+    async function openNotification(id) {
+        const item = find(id);
+        if (!item?.url) { openDetails(id); return; }
+        await markRead(id, true);
+        window.location.assign(item.url);
     }
 
     function openDetails(id) {
-        const item = mockNotifications[store.activeRole].find((notification) => notification.id === id);
+        const item = find(id);
         if (!item) return;
         activeNotificationId = id;
         app.querySelector('[data-detail-icon]').className = `notification-detail__icon notification-icon--${item.tone}`;
@@ -147,7 +130,7 @@ if (app) {
         app.querySelector('[data-detail-time]').textContent = item.time;
         const link = app.querySelector('[data-detail-link]');
         if (link) { link.hidden = !item.url; if (item.url) link.href = item.url; }
-        if (!isRead(item)) markRead(id);
+        markRead(id, true);
         const markButton = app.querySelector('[data-detail-mark-read]');
         markButton.disabled = isRead(item);
         markButton.textContent = isRead(item) ? 'Read' : 'Mark as read';
@@ -182,37 +165,22 @@ if (app) {
         });
     });
 
-    roleSelect.addEventListener('change', () => {
-        store.activeRole = roleSelect.value;
-        selectTab(channelButtons[0]);
-        activeFilter = 'all';
-        filterButtons.forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.filter === 'all')));
-        if (detail.open) detail.close();
-        activeNotificationId = null;
-        saveStore();
-        renderList();
-    });
-
     app.querySelector('[data-mark-all]').addEventListener('click', async () => {
-        mockNotifications[store.activeRole].forEach((item) => { roleState().read[item.id] = true; });
-        saveStore();
+        try {
+            const response = await fetch(window.notificationApi.readAll, { method: 'PATCH', headers: { 'X-CSRF-TOKEN': window.notificationApi.csrf, Accept: 'application/json' } });
+            if (!response.ok) throw new Error();
+        } catch { showToast('The notifications could not be marked as read. Try again.'); return; }
+        notifications.forEach((item) => { item.unread = false; });
         renderList();
-        if (detail.open && activeNotificationId) {
-            app.querySelector('[data-detail-mark-read]').disabled = true;
-            app.querySelector('[data-detail-mark-read]').textContent = 'Read';
-        }
+        changed();
         showToast('All notifications marked as read.');
-        if (window.notificationApi) {
-            try { await fetch(window.notificationApi.readAll, {method:'PATCH',headers:{'X-CSRF-TOKEN':window.notificationApi.csrf,Accept:'application/json'}}); }
-            catch { showToast('Some notification state could not be saved.'); }
-        }
     });
 
     list.addEventListener('click', (event) => {
         const openButton = event.target.closest('[data-open-notification]');
         const readButton = event.target.closest('[data-mark-read]');
         const dismissButton = event.target.closest('[data-dismiss-notification]');
-        if (openButton) openDetails(openButton.dataset.openNotification);
+        if (openButton) openNotification(openButton.dataset.openNotification);
         if (readButton && !readButton.disabled) markRead(readButton.dataset.markRead);
         if (dismissButton) dismissNotification(dismissButton.dataset.dismissNotification);
     });
@@ -226,8 +194,7 @@ if (app) {
     });
     detail.addEventListener('click', (event) => { if (event.target === detail) detail.close(); });
 
-    saveStore();
     renderList();
     const requestedId = new URLSearchParams(window.location.search).get('notification');
-    if (requestedId) openDetails(requestedId);
+    if (requestedId) openNotification(requestedId);
 }

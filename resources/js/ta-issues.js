@@ -18,7 +18,7 @@ if (app) {
     let nextId = 6;
     let toastTimer;
     const toast = app.querySelector('[data-issues-toast]');
-    const escapeHtml = (value) => { const node = document.createElement('span'); node.textContent = value; return node.innerHTML; };
+    const escapeHtml = (value) => { const node = document.createElement('span'); node.textContent = value; return node.innerHTML.replace(/"/g, '&quot;'); };
     const showToast = (message) => { toast.textContent = message; toast.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { toast.hidden = true; }, 3000); };
     const badge = (text, tone) => `<span class="ms-badge${tone && tone !== 'neutral' ? ` ms-badge--${tone}` : ''}">${escapeHtml(text)}</span>`;
     const selected = () => list.querySelector(`[data-issue-id="${activeId}"]`);
