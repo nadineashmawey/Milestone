@@ -81,3 +81,10 @@
 .work-list li { overflow-wrap: anywhere; }
 .work-check { display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; }
 .work-check input { width: 1.2rem; height: 1.2rem; }
+.work-actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+.work-tabs [aria-current] { background: var(--color-info-bg); color: var(--color-link); font-weight: var(--weight-semibold); }
+.work-table { margin-top: .8rem; overflow-x: auto; }
+.work-table:focus-visible { outline: 3px solid var(--color-link); outline-offset: 2px; }
+.work-table table { width: 100%; border-collapse: collapse; font-size: var(--font-small); text-align: left; font-variant-numeric: tabular-nums; }
+.work-table th { color: var(--color-muted); font-weight: var(--weight-semibold); white-space: nowrap; }
+.work-table th, .work-table td { padding: .65rem .8rem .65rem 0; border-bottom: 1px solid var(--color-border); vertical-align: top; }

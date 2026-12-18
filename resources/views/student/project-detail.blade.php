@@ -69,6 +69,8 @@
         </section>
     @endunless
 
+    @if ($team) @include('student.partials.github') @endif
+
     @if ($broadcasts->isNotEmpty())
         <section class="work-card"><h2>From your professor</h2>
             @foreach ($broadcasts as $message)<div class="work-message is-broadcast"><p class="work-meta"><strong>{{ $message->author?->name }}</strong> · {{ $message->created_at?->format('M j, g:i A') }}</p><p>{{ $message->body }}</p></div>@endforeach

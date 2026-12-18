@@ -35,4 +35,7 @@ return [
         ],
     ],
 
+    // Optional: a read-only token raises GitHub's hourly limit for commit counts (FR-101). It works without one.
+    'github' => ['token' => env('GITHUB_READ_TOKEN')],
+
 ];

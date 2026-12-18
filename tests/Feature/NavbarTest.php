@@ -19,9 +19,9 @@ class NavbarTest extends TestCase
     /** Labels only one role's menu has. */
     private const OWN = [
         'student' => ['My projects', 'Tasks', 'Milestones', 'Team'],
-        'professor' => ['Courses', 'My projects', 'Create project', 'Teams', 'Submissions', 'Risk Radar', 'Extensions'],
+        'professor' => ['Courses', 'My projects', 'Teams', 'Submissions', 'Extensions', 'Risk Radar', 'Reports'],
         'ta' => ['Reviews', 'Issues', 'Assignments'],
-        'admin' => ['Users', 'Imports', 'Courses & terms', 'Project records', 'Announcements', 'Audit log'],
+        'admin' => ['Users', 'Imports', 'Courses & terms', 'Project records', 'Announcements', 'Audit log', 'System'],
     ];
 
     protected function setUp(): void

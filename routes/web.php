@@ -85,7 +85,9 @@ Route::redirect('/student-tasks', '/student/tasks');
 
 // ---- Professor ----
 Route::prefix('professor')->name('professor.')->middleware(['auth', EnsureAcademicAccountIsActive::class, 'role:professor'])->group(function () {
-    Route::get('/reports/{report}.csv', [AcademicReportController::class, 'export'])->name('reports.export');
+    Route::get('/reports', [AcademicReportController::class, 'index'])->name('reports.index');
+    Route::get('/reports/{report}.csv', [AcademicReportController::class, 'export'])->middleware('throttle:30,1')->name('reports.export');
+    Route::get('/reports/{report}.pdf', [AcademicReportController::class, 'pdf'])->middleware('throttle:30,1')->name('reports.pdf');
     Route::get('/calendar-data', [AcademicReportController::class, 'calendar'])->name('calendar.data');
     Route::get('/courses/{course}/export', [ProfessorCourseController::class, 'export'])->name('courses.export');
     Route::get('/courses', [ProfessorCourseController::class, 'index'])->name('courses.index');
@@ -300,6 +302,24 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureAcademicAccountIsActive::c
     Route::post('/tasks/{task}/files', 'attach')->middleware('throttle:20,1')->name('work.tasks.files');
     Route::get('/task-files/{attachment}', 'file')->name('work.files.show');
     Route::post('/blockers/{blocker}', 'answer')->middleware('throttle:30,1')->name('work.blockers.answer');
+});
+
+// FR-101: optional GitHub commit counts.
+Route::middleware(['auth', 'role:student', 'project.open', 'throttle:20,1'])->prefix('teams/{team}/github')->name('work.github.')
+    ->controller(\App\Http\Controllers\GithubEvidenceController::class)->group(function (): void {
+        Route::post('/', 'connect')->name('connect');
+        Route::delete('/', 'disconnect')->name('disconnect');
+        Route::post('/share', 'share')->name('share');
+        Route::delete('/share', 'unshare')->name('unshare');
+    });
+
+// FR-73: the calendar, at each role's own address, and personal reminders.
+Route::middleware(['auth', \App\Http\Middleware\EnsureAcademicAccountIsActive::class])->controller(\App\Http\Controllers\CalendarController::class)->group(function (): void {
+    foreach (['student', 'professor', 'ta'] as $role) {
+        Route::get('/'.$role.'/calendar', 'index')->middleware('role:'.$role)->name($role.'.calendar.index');
+    }
+    Route::post('/calendar/reminders', 'store')->middleware(['role:student,professor,ta', 'throttle:30,1'])->name('calendar.reminders.store');
+    Route::delete('/calendar/reminders/{reminder}', 'destroy')->middleware('role:student,professor,ta')->name('calendar.reminders.destroy');
 });
 
 // The professor answers a TA's issue report (FR-81).

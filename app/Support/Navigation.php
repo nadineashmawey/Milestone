@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Project;
 use App\Models\Submission;
 use App\Services\TaWork;
 use Illuminate\Support\Facades\Route;
@@ -53,12 +54,44 @@ final class Navigation
             return [
                 'label' => $item['label'],
                 'icon' => $item['icon'],
-                'href' => $available ? route($item['route'], $item['params'] ?? []) : null,
+                'href' => $available ? self::itemHref($item) : null,
                 'available' => $available,
                 'active' => $available && request()->routeIs($item['active'] ?? $item['route']),
                 'badge' => $badge,
             ];
         }, config('navigation.roles.'.$role, []));
+    }
+
+    /** @param array{route: string, params?: array<string, mixed>} $item */
+    private static function itemHref(array $item): string
+    {
+        $params = $item['params'] ?? [];
+        if (($params['project'] ?? null) === 'current') {
+            $params['project'] = self::project($item['route']);
+        }
+
+        return in_array(null, $params, true) ? route('student.projects.index') : route($item['route'], $params);
+    }
+
+    /**
+     * The project the student's Milestones and Team links open: the one on screen, else their newest active one with a
+     * team. Milestones needs an academic project. A visitor gets the sample project.
+     */
+    private static function project(string $route): int|string|null
+    {
+        if (! $user = auth()->user()) {
+            return 'software-engineering-capstone';
+        }
+        $projects = once(fn () => Project::visibleToStudent($user)->where('status', 'active')
+            ->withCount(['teams as mine' => fn ($team) => $team->whereHas('members', fn ($member) => $member->where('users.id', $user->id))])
+            ->orderByDesc('mine')->orderBy('type')->orderBy('id')->get(['id', 'type', 'title']));
+        if (str_starts_with($route, 'student.milestones.')) {
+            $projects = $projects->where('type', 'academic');
+        }
+        $open = request()->route('project');
+        $open = $open instanceof Project ? $open->id : $open;
+
+        return ($projects->firstWhere('id', $open) ?? $projects->first())?->id;
     }
 
     /**
