@@ -89,12 +89,25 @@ class GithubEvidenceController extends Controller
             ? $project->status !== 'draft' && $team->members()->where('users.id', $user->id)->exists()
             : AcademicAccess::reads($user, $project)), 404);
         $repository = $commits->repository($team);
+        $groups = $repository ? $commits->byMilestone($team, $repository) : collect();
+        // One student's commits, chosen from the list of people.
+        $person = is_string($request->query('student')) ? $repository?->contributors->firstWhere('user_id', (int) $request->query('student')) : null;
+        if ($person) {
+            $groups = $groups->map(fn ($group) => $group->where('github_contributor_id', $person->id)->values())->filter->isNotEmpty();
+        }
+        $all = $groups->flatten(1);
 
         return view('github.show', [
+            'person' => $person,
+            'all' => $all,
+            'weeks' => $commits->weeks($all),
+            'deadlines' => $project->isIndependent() ? collect() : $commits->deadlines($team),
+            'missing' => $repository ? $team->members()->whereNotIn('users.id', $repository->contributors->pluck('user_id')->filter())->orderBy('name')->pluck('name') : collect(),
+            'updates' => $role === 'student' && ! $project->isFinished(),
             'team' => $team,
             'repository' => $repository,
             'milestones' => $project->isIndependent() ? collect() : $project->milestones()->get(),
-            'groups' => $repository ? $commits->byMilestone($team, $repository) : collect(),
+            'groups' => $groups,
             'back' => match ($role) {
                 'student' => [$project->title, route('student.projects.show', $project->id)],
                 'ta' => ['Reviews', route('ta.reviews')],

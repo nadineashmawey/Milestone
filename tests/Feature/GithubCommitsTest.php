@@ -230,4 +230,24 @@ class GithubCommitsTest extends TestCase
         $this->actingAs($owner)->get(route('teams.github', $team))->assertOk()->assertSee('All commits')->assertSee('Draw the map')->assertDontSee('After the last deadline');
         $this->actingAs(User::where('email', 'professor@demo.milestone.test')->firstOrFail())->get(route('teams.github', $team))->assertNotFound();
     }
+
+    public function test_the_page_sums_up_the_team_and_can_show_one_student(): void
+    {
+        $repository = $this->connect();
+        $mate = $this->team->members()->where('users.id', '!=', $this->aya->id)->firstOrFail();
+        $other = $repository->contributors()->create(['user_id' => $mate->id, 'username' => 'mate', 'commits' => 1]);
+        $aya = $repository->contributors()->where('username', 'aya-h')->firstOrFail();
+        $aya->update(['commits' => 2]);
+        foreach ([[$aya, 'a1', 'Draw the screens', '2026-09-20 10:00'], [$aya, 'a2', 'Write the plan', '2026-09-21 10:00'], [$other, 'b1', 'Build the database', '2026-10-05 10:00']] as [$person, $sha, $message, $date]) {
+            GithubCommit::create(['github_contributor_id' => $person->id, 'sha' => $sha, 'message' => $message, 'committed_at' => $date]);
+        }
+        $page = route('teams.github', $this->team);
+        $this->actingAs($this->aya)->get($page)->assertOk()->assertSee('Draw the screens')->assertSee('Build the database')
+            ->assertSee('Not sharing: ')->assertSee('Week of Oct 5: 1')->assertSee('Week of Sep 14: 1')->assertSee('Update now');
+        $this->get($page.'?student='.$mate->id)->assertOk()->assertSee('Build the database')->assertDontSee('Draw the screens')->assertSee('Show everyone');
+        foreach (['?student=999999', '?student[]=1', '?student='] as $odd) {
+            $this->get($page.$odd)->assertOk()->assertSee('Draw the screens')->assertDontSee('Show everyone');
+        }
+        $this->actingAs(User::where('email', 'professor@demo.milestone.test')->firstOrFail())->get($page)->assertOk()->assertSee('Draw the screens')->assertDontSee('Update now');
+    }
 }

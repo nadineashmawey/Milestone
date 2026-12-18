@@ -114,3 +114,40 @@
     .has-tabs .work-column:not(.is-shown) { display: none; }
 }
 .work-tabs--plain b { background: var(--color-lavender); color: var(--color-muted); }
+
+/* GitHub commits (resources/views/github). */
+.gh-source { display: flex; flex-wrap: wrap; gap: .3rem .9rem; font-size: var(--font-small); }
+.gh-source a { font-weight: var(--weight-semibold); overflow-wrap: anywhere; }
+.gh-layout { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: 1.25rem; align-items: start; }
+.gh-main, .gh-side { display: grid; gap: 1rem; min-width: 0; }
+.gh-filter { margin: 0; padding: .6rem .9rem; border-radius: var(--radius-control); background: var(--color-info-bg); color: var(--color-info-text); font-size: var(--font-small); }
+.gh-filter a { color: inherit; font-weight: var(--weight-strong); }
+.gh-group { scroll-margin-top: 6rem; }
+.gh-group > header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .2rem 1rem; margin-bottom: .6rem; }
+.gh-group > header h2 { margin: 0; font-size: var(--font-large); }
+.gh-group:target { border-color: var(--color-link); }
+.gh-day { margin: 1rem 0 .3rem; color: var(--color-muted); font-size: var(--font-caption); font-weight: var(--weight-semibold); }
+.gh-commits, .gh-people, .gh-weeks, .gh-notes { margin: 0; padding: 0; list-style: none; }
+.gh-commits li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .75rem; align-items: center; padding: .6rem 0; border-top: 1px solid var(--color-line); }
+.gh-commits a { display: block; color: var(--color-ink); font-size: var(--font-ui); font-weight: var(--weight-medium); line-height: var(--line-snug); text-decoration: none; overflow-wrap: anywhere; }
+.gh-commits a:hover, .gh-commits a:focus-visible { color: var(--color-link); text-decoration: underline; }
+.gh-commits code { padding: .15rem .45rem; border-radius: var(--radius-xs); background: var(--color-lavender); color: var(--color-ink-2); font-size: var(--font-xs); }
+.gh-avatar { display: grid; place-items: center; flex: none; width: 2rem; height: 2rem; border-radius: 50%; background: var(--color-info-bg); color: var(--color-info-text); font-size: var(--font-xs); font-weight: var(--weight-strong); }
+.gh-more { margin-top: .8rem; }
+.gh-more > summary { width: fit-content; padding: .3rem 0; color: var(--color-link); font-size: var(--font-small); font-weight: var(--weight-strong); cursor: pointer; }
+.gh-rest { margin-top: .8rem; }
+.gh-people { display: grid; gap: 1rem; }
+.gh-people li:not(.work-empty) { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .75rem; }
+.gh-people li > div { display: grid; gap: .3rem; overflow-wrap: anywhere; }
+.gh-people a { width: fit-content; font-weight: var(--weight-semibold); }
+.gh-people a[aria-current] { color: var(--color-ink); }
+.gh-bar { height: .4rem; border-radius: var(--radius-pill); background: var(--color-lavender); overflow: hidden; }
+.gh-bar i { display: block; height: 100%; border-radius: inherit; background: var(--color-primary); }
+.gh-missing { margin-top: 1rem; padding-top: .8rem; border-top: 1px solid var(--color-line); }
+.gh-weeks { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: .25rem; height: 6rem; border-bottom: 1px solid var(--color-border); }
+.gh-weeks li { display: flex; align-items: flex-end; }
+.gh-weeks i { width: 100%; border-radius: .25rem .25rem 0 0; background: var(--color-primary); }
+.gh-weeks-ends { display: flex; justify-content: space-between; margin: .4rem 0 0; color: var(--color-muted); font-size: var(--font-xs); }
+.gh-notes { display: grid; gap: .5rem; padding-left: 1.1rem; list-style: disc; color: var(--color-muted); font-size: var(--font-small); }
+@media (max-width: 60rem) { .gh-layout { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 40rem) { .gh-commits code { display: none; } }

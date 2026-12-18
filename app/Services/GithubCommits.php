@@ -69,6 +69,40 @@ class GithubCommits
     }
 
     /**
+     * When each milestone closes for this team, counting its own extensions, earliest first.
+     *
+     * @return Collection<int, \Carbon\CarbonInterface>
+     */
+    public function deadlines(Team $team): Collection
+    {
+        $extended = TeamDeadline::where('team_id', $team->id)->get()->pluck('due_at', 'milestone_id');
+
+        return $team->project->milestones()->get()->mapWithKeys(fn ($milestone) => [$milestone->id => $extended[$milestone->id] ?? $milestone->due_at])
+            ->filter()->sortBy(fn ($due) => $due->getTimestamp());
+    }
+
+    /**
+     * How many commits each week had, over the twelve weeks up to the latest one.
+     *
+     * @param  Collection<int, GithubCommit>  $commits
+     * @return list<array{start: \Carbon\CarbonInterface, count: int}>
+     */
+    public function weeks(Collection $commits): array
+    {
+        if ($commits->isEmpty()) {
+            return [];
+        }
+        $last = $commits->max('committed_at')->copy()->startOfWeek();
+        $counts = $commits->countBy(fn (GithubCommit $commit) => $commit->committed_at->copy()->startOfWeek()->toDateString());
+
+        return array_map(function (int $ago) use ($last, $counts) {
+            $start = $last->copy()->subWeeks($ago);
+
+            return ['start' => $start, 'count' => $counts[$start->toDateString()] ?? 0];
+        }, range(11, 0));
+    }
+
+    /**
      * Newest first. A commit belongs to the first milestone that was still open when it was made, counting the
      * team's own extensions. Key 0 holds what came after the last deadline, or everything when there are no milestones.
      *
@@ -76,9 +110,7 @@ class GithubCommits
      */
     public function byMilestone(Team $team, GithubRepository $repository): Collection
     {
-        $extended = TeamDeadline::where('team_id', $team->id)->get()->pluck('due_at', 'milestone_id');
-        $deadlines = $team->project->milestones()->get()->mapWithKeys(fn ($milestone) => [$milestone->id => $extended[$milestone->id] ?? $milestone->due_at])
-            ->filter()->sortBy(fn ($due) => $due->getTimestamp());
+        $deadlines = $this->deadlines($team);
 
         return GithubCommit::whereIn('github_contributor_id', $repository->contributors->modelKeys())->orderByDesc('committed_at')->orderByDesc('id')->get()
             ->each(fn (GithubCommit $commit) => $commit->setRelation('contributor', $repository->contributors->find($commit->github_contributor_id)))
