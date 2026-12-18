@@ -6,8 +6,67 @@ navbars.forEach((navbar) => {
     initMenu(navbar);
     initDropdowns(navbar);
     initRoleSwitch(navbar);
+    initProjectSwitch(navbar);
     if (navbar.hasAttribute('data-navbar-guest')) initScrolled(navbar);
 });
+
+initGlobalSearch();
+
+function initProjectSwitch(navbar) {
+    navbar.querySelectorAll('[data-project-switch]').forEach((select) => {
+        select.addEventListener('change', () => {
+            if (select.value) window.location.assign(select.value);
+        });
+    });
+}
+
+function initGlobalSearch() {
+    const dialog = document.querySelector('[data-global-search]');
+    if (!dialog) return;
+    const field = dialog.querySelector('[data-global-search-input]');
+    const results = dialog.querySelector('[data-global-search-results]');
+    const status = dialog.querySelector('[data-global-search-status]');
+    let timer;
+    let controller;
+
+    const escape = (value) => { const node = document.createElement('span'); node.textContent = value ?? ''; return node.innerHTML; };
+    const open = () => {
+        if (!dialog.open) dialog.showModal();
+        window.setTimeout(() => field.focus(), 0);
+    };
+    document.querySelectorAll('[data-global-search-open]').forEach((button) => button.addEventListener('click', open));
+    document.addEventListener('keydown', (event) => {
+        if ((event.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k')) {
+            event.preventDefault();
+            open();
+        }
+    });
+    dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
+    dialog.addEventListener('close', () => { controller?.abort(); });
+
+    field.addEventListener('input', () => {
+        window.clearTimeout(timer);
+        controller?.abort();
+        const query = field.value.trim();
+        results.replaceChildren();
+        if (query.length < 2) { status.textContent = 'Type at least two characters to search.'; return; }
+        status.textContent = 'Searching…';
+        timer = window.setTimeout(async () => {
+            controller = new AbortController();
+            try {
+                const response = await fetch(`${dialog.dataset.searchUrl}?q=${encodeURIComponent(query)}`, { headers: { Accept: 'application/json' }, signal: controller.signal });
+                if (!response.ok) throw new Error();
+                const items = (await response.json()).items || [];
+                status.textContent = items.length ? `${items.length} result${items.length === 1 ? '' : 's'}` : 'No matching projects, tasks, or people.';
+                results.innerHTML = items.map((item) => item.url
+                    ? `<a href="${escape(item.url)}" class="ms-global-search__result" role="option"><span class="ms-global-search__type">${escape(item.type)}</span><strong>${escape(item.title)}</strong><small>${escape(item.meta)}</small></a>`
+                    : `<div class="ms-global-search__result is-static" role="option" aria-disabled="true"><span class="ms-global-search__type">${escape(item.type)}</span><strong>${escape(item.title)}</strong><small>${escape(item.meta)}</small></div>`).join('');
+            } catch (error) {
+                if (error.name !== 'AbortError') status.textContent = 'Search could not be loaded. Try again.';
+            }
+        }, 250);
+    });
+}
 initTheme();
 initNotifications();
 

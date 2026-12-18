@@ -199,6 +199,33 @@ class AcademicWorkflowTest extends TestCase
         $this->assertDatabaseCount('submission_reviews', 0);
     }
 
+    public function test_a_second_user_cannot_overwrite_a_review_saved_from_the_same_revision(): void
+    {
+        $submission = $this->upload();
+        $ta = User::factory()->create(['role' => 'TA']);
+        $this->project->course->members()->attach($ta, ['role' => 'ta']);
+        $this->project->participants()->attach($ta, ['permission' => 'review']);
+        $staleProfessorReview = $this->review($submission, [
+            'action' => 'approve',
+            'grade' => null,
+            'feedback' => 'Professor decision prepared before the TA saved.',
+        ]);
+
+        $this->actingAs($ta)->post(route('ta.submissions.review', $submission), $this->review($submission, [
+            'action' => 'reviewed',
+            'grade' => null,
+            'feedback' => 'TA review saved first.',
+        ]))->assertSessionHasNoErrors();
+
+        $this->actingAs($this->professor)
+            ->post(route('professor.submissions.review', $submission), $staleProfessorReview)
+            ->assertSessionHasErrors('revision');
+
+        $this->assertDatabaseCount('submission_reviews', 1);
+        $this->assertSame('TA reviewed', $submission->fresh()->status);
+        $this->assertSame('TA review saved first.', $submission->reviews()->sole()->feedback);
+    }
+
     public function test_rubric_is_scaled_and_adjustments_need_member_evidence(): void
     {
         $criterion = $this->project->criteria()->create(['name' => 'Quality', 'max_points' => 100]);
@@ -262,6 +289,20 @@ class AcademicWorkflowTest extends TestCase
         $file = Attachment::firstOrFail();
         $this->assertSame(hash('sha256', $content), hash('sha256', $file->content));
         $this->assertGreaterThan(1048576, $file->size);
+    }
+
+    public function test_a_file_near_the_25_megabyte_limit_round_trips_without_truncation(): void
+    {
+        $content = str_repeat('x', 24 * 1024 * 1024);
+        $this->actingAs($this->student)->post(route('student.milestone-submissions.store'), [
+            'team_id' => $this->team->id,
+            'milestone_id' => $this->milestone->id,
+            'files' => [UploadedFile::fake()->createWithContent('near-limit.txt', $content)],
+        ])->assertSessionHasNoErrors();
+
+        $file = Attachment::firstOrFail();
+        $this->assertSame(24 * 1024 * 1024, $file->size);
+        $this->assertSame(hash('sha256', $content), hash('sha256', $file->content));
     }
 
     public function test_a_storage_failure_rolls_back_the_new_version_and_keeps_previous_work(): void

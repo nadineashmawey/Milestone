@@ -5,12 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\ApprovedEmailDomain;
 use App\Models\User;
 use App\Support\DashboardRoute;
+use App\Support\ZinaDemoData;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
-use App\Support\ZinaDemoData;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 
@@ -21,8 +21,16 @@ class AuthController extends Controller
 
     public const LOCK_SECONDS = 900;
 
-    public function showLogin() { return view('auth.login'); }
-    public function showRegister() { return view('auth.register'); }
+    public function showLogin()
+    {
+        return view('auth.login');
+    }
+
+    public function showRegister()
+    {
+        return view('auth.register');
+    }
+
     public function login(Request $request)
     {
         $credentials = $request->validate([
@@ -91,7 +99,7 @@ class AuthController extends Controller
 
         // FR-01: the domains the Admin approved, on Users and roles.
         $domains = ApprovedEmailDomain::where('is_active', true)->pluck('domain')->all() ?: config('demo.university_domains', ['miuegypt.edu.eg']);
-        if ($validated['account_type'] === 'miu' && ! in_array(strtolower(Str::afterLast($validated['email'], '@')), $domains, true)) {
+        if (! in_array(strtolower(Str::afterLast($validated['email'], '@')), $domains, true)) {
             return back()->withErrors(['email' => 'Use your university email ending in @'.implode(' or @', $domains).'.'])->withInput($request->except('password', 'password_confirmation'));
         }
 
@@ -129,6 +137,7 @@ class AuthController extends Controller
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+
         return redirect()->route('login');
     }
 }

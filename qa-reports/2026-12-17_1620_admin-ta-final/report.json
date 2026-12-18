@@ -1,0 +1,21 @@
+{
+  "project": "Milestone Admin and TA dashboards final regression",
+  "timestamp": "2026-12-17T16:20:00+02:00",
+  "verdict": "PASS WITH ISSUES",
+  "score": 94,
+  "scores": {"visual": 90, "ux": 96, "functionality": 99, "responsive": 60, "accessibility": 92, "performance": 94, "content": 96},
+  "counts": {"critical": 0, "high": 0, "medium": 0, "low": 1, "nitpick": 0},
+  "release_blockers": [],
+  "routes": ["/admin/dashboard", "/admin/users", "/admin/imports", "/admin/courses", "/admin/projects", "/admin/announcements", "/admin/audit", "/ta/dashboard", "/ta/invitations", "/ta/tasks", "/ta/reviews", "/ta/issues", "/notifications"],
+  "viewports": [
+    {"viewport":"1920x1080","status":"unverified"},{"viewport":"1440x900","status":"unverified"},{"viewport":"1366x768","status":"unverified"},{"viewport":"1024x768","status":"unverified"},{"viewport":"768x1024","status":"unverified"},{"viewport":"430x932","status":"unverified"},{"viewport":"390x844","status":"unverified"},{"viewport":"375x812","status":"unverified"},{"viewport":"360x800","status":"unverified"},{"viewport":"320x568","status":"unverified"}
+  ],
+  "bugs": [{
+    "id": "QA-001", "title": "Browser-dependent visual coverage unavailable", "severity": "LOW", "category": "QA coverage", "route": "all Admin and TA routes", "viewport": "required matrix", "description": "The browser access host is unavailable, so live viewport, console, network and keyboard verification cannot be claimed.", "steps": ["Reconnect browser automation", "Exercise all routes at the required viewport matrix"], "expected": "Screenshots, responsive evidence, keyboard checks, console and network capture.", "actual": "Backend, route, Blade, JavaScript and production build checks passed; browser checks remain unverified.", "evidence": "Computer-use inventory returned browser access host unavailable.", "console_network": "Unavailable.", "root_cause": "Environment connector unavailable.", "code_location": "Environment", "suggested_fix": "Reconnect the browser connector and run the visual matrix.", "status": "Blocked"
+  }],
+  "verification": {"full_suite":"202 tests, 200 passed, 2 skipped, 2388 assertions","vite_build":"passed","javascript_syntax":"passed","blade_cache":"passed","route_cache":"passed","diff_check":"passed"},
+  "blocked": ["Live browser responsive, keyboard, screen-reader, console and network verification"],
+  "fix_order": {"P0":[],"P1":[],"P2":[],"P3":["QA-001"]},
+  "regression": {"previous":"2026-12-17_1547_admin-dashboard-fixed","fixed_previous":[],"still_failing":["QA-001"],"new":[],"reopened":[]},
+  "changes": ["Unified remaining Admin and TA native confirmations into one styled accessible dialog.","Added Escape handling, focus containment and focus restoration to confirmations.","Replaced TA invitation alert failures with an inline error state.","Retained the shared enhanced dropdown treatment across Admin and TA pages."]
+}

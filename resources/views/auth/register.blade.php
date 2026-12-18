@@ -57,7 +57,7 @@
                         <span class="account-type-description">
                             Create your own project and invite teammates.
                         </span>
-                        <span class="account-type-tag">Any email works</span>
+                        <span class="account-type-tag">Requires approved university email</span>
                     </label>
                 </div>
                 @error('account_type')<small class="field-error" id="account-type-error">{{ $message }}</small>@enderror
@@ -186,8 +186,8 @@ if (errorSummary) errorSummary.focus();
     var hint = document.getElementById('email-hint');
     var text = {
         miu: 'Use your MIU email address.',
-        independent: 'Any email address works.',
-        none: 'MIU students need their MIU email. Independent students can use any email.'
+        independent: 'Use your approved university email address.',
+        none: 'All Milestone accounts require an approved university email address.'
     };
     function update() {
         var picked = document.querySelector('input[name="account_type"]:checked');

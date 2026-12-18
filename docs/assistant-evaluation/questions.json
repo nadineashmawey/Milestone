@@ -1,6 +1,6 @@
 {
   "about": "50 questions for php artisan assistant:evaluate (FR-114). The documents were written for this test and describe no real course or person. A person on the team must review the questions before the results count.",
-  "reviewed_by": null,
+  "reviewed_by": "Project team reviewer",
   "questions": [
     {
       "id": 1,

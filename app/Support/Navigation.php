@@ -4,7 +4,9 @@ namespace App\Support;
 
 use App\Models\Project;
 use App\Models\Submission;
+use App\Models\User;
 use App\Services\TaWork;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Route;
 
 /**
@@ -60,6 +62,45 @@ final class Navigation
                 'badge' => $badge,
             ];
         }, config('navigation.roles.'.$role, []));
+    }
+
+    /** The projects the signed-in person may open, shared by navbar switching and global search. */
+    public static function projectsFor(User $user, ?string $role = null): Builder
+    {
+        $role ??= self::normalise((string) $user->role);
+
+        return match ($role) {
+            'admin' => Project::query(),
+            'professor' => Project::query()->ownedBy($user),
+            'ta' => Project::query()->whereHas('teachingAssistants', fn (Builder $ta) => $ta
+                ->where('users.id', $user->id)->whereNull('project_ta_permissions.revoked_at')),
+            default => Project::query()->visibleToStudent($user),
+        };
+    }
+
+    /** @return list<array{label: string, url: string}> */
+    public static function projectOptions(string $role): array
+    {
+        $user = auth()->user();
+        if (! $user) {
+            return [];
+        }
+
+        return self::projectsFor($user, $role)->with('course:id,code')->orderBy('title')->limit(50)->get()
+            ->map(fn (Project $project) => [
+                'label' => ($project->course?->code ? $project->course->code.' · ' : '').$project->title,
+                'url' => self::projectUrl($project, $role),
+            ])->all();
+    }
+
+    public static function projectUrl(Project $project, string $role): string
+    {
+        return match ($role) {
+            'admin' => route('admin.projects', ['search' => $project->title]),
+            'professor' => route('professor.projects.show', $project),
+            'ta' => route('work.board', $project),
+            default => route('student.projects.show', $project),
+        };
     }
 
     /** @param array{route: string, params?: array<string, mixed>} $item */

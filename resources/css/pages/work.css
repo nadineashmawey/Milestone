@@ -94,8 +94,9 @@
 .has-tabs > .work-alerts { position: fixed; z-index: 30; right: 1.25rem; bottom: 1.25rem; width: min(26rem, calc(100vw - 2.5rem)); box-shadow: var(--shadow-card); border-radius: var(--radius-control); }
 .work-column-tabs { display: none; }
 .work-task[draggable='true'] { cursor: grab; }
+.work-task[draggable='true']:active { cursor: grabbing; }
 .work-task.is-dragged { opacity: .5; }
-.work-column.can-drop { outline: 2px dashed var(--color-link); outline-offset: 2px; }
+.work-column.can-drop { outline: 2px dashed var(--color-link); outline-offset: 2px; background: color-mix(in srgb, var(--color-info-bg) 55%, var(--color-surface)); }
 .work-status .work-road { margin-top: 0; }
 .work-next { margin: .8rem 0; }
 .work-task-body { display: grid; gap: 1.25rem; min-width: 0; }

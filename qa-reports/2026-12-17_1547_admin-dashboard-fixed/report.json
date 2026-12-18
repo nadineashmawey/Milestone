@@ -1,0 +1,55 @@
+{
+  "project": "Milestone Admin Dashboard regression",
+  "timestamp": "2026-12-17T15:47:00+02:00",
+  "verdict": "PASS WITH ISSUES",
+  "score": 92,
+  "scores": {"visual": 84, "ux": 90, "functionality": 98, "responsive": 50, "accessibility": 82, "performance": 92, "content": 90},
+  "counts": {"critical": 0, "high": 0, "medium": 0, "low": 1, "nitpick": 0},
+  "release_blockers": [],
+  "routes": ["/admin/dashboard", "/admin/users", "/admin/imports", "/admin/courses", "/admin/projects", "/admin/announcements", "/admin/audit", "/notifications"],
+  "viewports": [
+    {"viewport":"1920x1080","status":"unverified"},{"viewport":"1440x900","status":"unverified"},{"viewport":"1366x768","status":"unverified"},{"viewport":"1024x768","status":"unverified"},{"viewport":"768x1024","status":"unverified"},{"viewport":"430x932","status":"unverified"},{"viewport":"390x844","status":"unverified"},{"viewport":"375x812","status":"unverified"},{"viewport":"360x800","status":"unverified"},{"viewport":"320x568","status":"unverified"}
+  ],
+  "bugs": [{
+    "id": "ADMIN-005",
+    "title": "Responsive, keyboard, console and visual coverage remains blocked",
+    "severity": "LOW",
+    "category": "QA coverage",
+    "route": "all Admin routes",
+    "viewport": "required matrix",
+    "description": "The browser access host remains unavailable, so browser-dependent verification cannot be claimed.",
+    "steps": ["Reconnect browser automation", "Run every Admin workflow at the required viewport matrix"],
+    "expected": "Browser screenshots, keyboard evidence, console and network capture.",
+    "actual": "Automated HTTP, backend, build, syntax and source regression checks passed; browser checks remain unverified.",
+    "evidence": "Computer-use reported browser access host unavailable.",
+    "console_network": "Unavailable.",
+    "root_cause": "Environment connector unavailable.",
+    "code_location": "Environment",
+    "suggested_fix": "Reconnect browser access and complete the visual regression matrix.",
+    "status": "Blocked"
+  }],
+  "verification": {
+    "full_suite": "201 tests, 199 passed, 2 skipped, 2376 assertions",
+    "vite_build": "passed",
+    "javascript_syntax": "passed",
+    "migration": "applied successfully",
+    "legacy_html_snapshot_scan": "no active semester/course/catalog HTML snapshot fields found",
+    "notification_routes": "read, read-all and dismiss registered"
+  },
+  "blocked": ["Browser viewport, keyboard, screen-reader, console/network and Mailpit delivery checks"],
+  "fix_order": {"P0":[],"P1":[],"P2":[],"P3":["ADMIN-005"]},
+  "regression": {
+    "previous": "2026-12-17_1517_admin-dashboard",
+    "fixed_previous": ["ADMIN-001","ADMIN-002","ADMIN-003","ADMIN-004"],
+    "still_failing": ["ADMIN-005"],
+    "new": [],
+    "reopened": []
+  },
+  "changes": [
+    "Users now hydrate and mutate through AdminUserController APIs.",
+    "Semesters, catalog courses and semester offerings now hydrate and save through AdminAcademicController APIs.",
+    "Legacy user/course HTML snapshot writes are disabled.",
+    "Scheduled in-app announcements remain pending until their queued delivery time.",
+    "Notification read, read-all and dismiss state persists per recipient in the database."
+  ]
+}

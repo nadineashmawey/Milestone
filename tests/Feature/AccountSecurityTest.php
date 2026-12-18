@@ -111,4 +111,21 @@ class AccountSecurityTest extends TestCase
     {
         $this->get('/sign-in')->assertOk()->assertSee(route('password.request'), false);
     }
+
+    public function test_independent_registration_still_requires_an_approved_university_email(): void
+    {
+        $payload = [
+            'name' => 'Omar Khaled',
+            'email' => 'omar@gmail.com',
+            'account_type' => 'independent',
+            'password' => 'demo1234',
+            'password_confirmation' => 'demo1234',
+        ];
+
+        $this->from('/sign-up')->post('/sign-up', $payload)
+            ->assertRedirect('/sign-up')
+            ->assertSessionHasErrors('email');
+
+        $this->assertDatabaseMissing('users', ['email' => 'omar@gmail.com']);
+    }
 }

@@ -12,6 +12,7 @@ use App\Http\Controllers\AdminSystemController;
 use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DataRequestController;
+use App\Http\Controllers\GlobalSearchController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PasswordController;
 use App\Http\Controllers\Professor\ProjectController as ProfessorProjectController;
@@ -274,6 +275,7 @@ require __DIR__.'/zina.php'; // Zina's signed-in prototype pages: dashboards, mi
 
 Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications');
 Route::middleware('auth')->group(function (): void {
+    Route::get('/search', GlobalSearchController::class)->middleware('throttle:60,1')->name('global-search');
     Route::get('/notifications/feed', [NotificationController::class, 'feed'])->name('notifications.feed');
     Route::patch('/notifications/read-all', [NotificationController::class, 'readAll'])->name('notifications.read-all');
     Route::patch('/notifications/stored/{id}/read', [NotificationController::class, 'readStored'])->name('notifications.stored.read');

@@ -1,0 +1,180 @@
+{
+  "project": "Milestone Admin Dashboard",
+  "timestamp": "2026-12-17T15:17:00+02:00",
+  "commit": "01560b7",
+  "verdict": "FAIL",
+  "score": 76,
+  "scores": {
+    "visual": 82,
+    "ux": 79,
+    "functionality": 68,
+    "responsive": 50,
+    "accessibility": 78,
+    "performance": 91,
+    "content": 84
+  },
+  "counts": {"critical": 0, "high": 1, "medium": 3, "low": 1, "nitpick": 0},
+  "release_blockers": [
+    "Courses & Terms and Users still mix session HTML/demo state with database APIs, so administrators can see different data in different sections or sessions."
+  ],
+  "routes": [
+    "/admin/dashboard",
+    "/admin/users",
+    "/admin/imports",
+    "/admin/courses",
+    "/admin/projects",
+    "/admin/announcements",
+    "/admin/audit",
+    "/notifications"
+  ],
+  "viewports": [
+    {"viewport": "1920x1080", "status": "unverified"},
+    {"viewport": "1440x900", "status": "unverified"},
+    {"viewport": "1366x768", "status": "unverified"},
+    {"viewport": "1024x768", "status": "unverified"},
+    {"viewport": "768x1024", "status": "unverified"},
+    {"viewport": "430x932", "status": "unverified"},
+    {"viewport": "390x844", "status": "unverified"},
+    {"viewport": "375x812", "status": "unverified"},
+    {"viewport": "360x800", "status": "unverified"},
+    {"viewport": "320x568", "status": "unverified"}
+  ],
+  "bugs": [
+    {
+      "id": "ADMIN-001",
+      "title": "Admin data is split between session snapshots and the database",
+      "severity": "HIGH",
+      "category": "Functionality",
+      "route": "/admin/users, /admin/courses",
+      "viewport": "all",
+      "description": "The main Users and Courses & Terms interfaces persist rendered demo state in the Laravel session, while TA access, validation and Phase 2 APIs read database records. The same page can therefore show conflicting course, semester, TA and user information.",
+      "steps": [
+        "Create or edit a course/semester in Courses & Terms",
+        "Open Teaching assistant access on the same page",
+        "Compare the main course cards with API-backed course assignments",
+        "Open the application in a new administrator session"
+      ],
+      "expected": "Every Admin section reads and writes one database-backed source of truth.",
+      "actual": "Main course/user displays use per-session snapshots; adjacent Phase 2 sections use database APIs.",
+      "evidence": "resources/js/pages/admin-courses.js uses adminDemoStateUrl and stores semestersHtml/coursesHtml/catalogHtml; admin-ta-access.js calls admin.api.academic; admin-users.js uses session snapshots while admin-access-settings.js calls admin.api.users.",
+      "console_network": "No browser network capture available. Source inspection confirms separate endpoints and persistence stores.",
+      "root_cause": "Phase 1 session prototype was retained after Phase 2 database endpoints were introduced.",
+      "code_location": "resources/js/pages/admin-courses.js:87-95,231-235; app/Http/Controllers/AdminDemoStateController.php:40-45; resources/js/pages/admin-ta-access.js:20; resources/js/pages/admin-users.js:69-80",
+      "suggested_fix": "Replace session snapshot hydration and mutations with the typed AdminAcademicController and AdminUserController APIs. Render initial state from those same APIs and remove HTML snapshot persistence after migration.",
+      "status": "Open"
+    },
+    {
+      "id": "ADMIN-002",
+      "title": "Scheduled in-app announcements are visible immediately",
+      "severity": "MEDIUM",
+      "category": "Functionality",
+      "route": "/admin/announcements, /notifications",
+      "viewport": "all",
+      "description": "When delivery is scheduled, in-app delivery rows are still created as sent with delivered_at set to now. The notification page can show the announcement before its scheduled time.",
+      "steps": [
+        "Create an announcement",
+        "Choose In-app and Schedule",
+        "Select a future time",
+        "Open Notifications before that time"
+      ],
+      "expected": "The announcement remains pending and hidden until scheduled_for.",
+      "actual": "The in-app delivery is marked sent immediately.",
+      "evidence": "AdminAnnouncementController creates every in_app delivery with status sent and delivered_at now regardless of the scheduled flag.",
+      "console_network": "Not browser-tested; confirmed by controller branch inspection.",
+      "root_cause": "Only email jobs receive the scheduled delay.",
+      "code_location": "app/Http/Controllers/AdminAnnouncementController.php:41,52-60,69",
+      "suggested_fix": "Store scheduled in-app deliveries as pending and publish them through a scheduled job/command at scheduled_for.",
+      "status": "Open"
+    },
+    {
+      "id": "ADMIN-003",
+      "title": "Notification read and dismiss state is browser-local",
+      "severity": "MEDIUM",
+      "category": "Functionality",
+      "route": "/notifications",
+      "viewport": "all",
+      "description": "Database-backed announcements are loaded, but read and dismissed state is kept only in localStorage. The state does not follow the administrator to another browser and clearing storage makes dismissed items return.",
+      "steps": [
+        "Mark an announcement read or dismiss it",
+        "Open the account in another browser or clear site storage",
+        "Open Notifications"
+      ],
+      "expected": "Recipient read/dismiss state persists per account in the database.",
+      "actual": "State is stored in milestone.notifications.shared.v1 localStorage.",
+      "evidence": "notifications.js reads and writes read/dismissed maps only through localStorage.",
+      "console_network": "No API request exists for mark-read or dismiss actions.",
+      "root_cause": "Announcement deliveries have delivery status but no user-facing read/dismiss persistence workflow.",
+      "code_location": "resources/js/notifications.js:59-73,126-146",
+      "suggested_fix": "Add read_at/dismissed_at to announcement deliveries and authenticated endpoints for read, mark-all-read and dismiss.",
+      "status": "Open"
+    },
+    {
+      "id": "ADMIN-004",
+      "title": "Courses prototype stores rendered HTML instead of typed records",
+      "severity": "MEDIUM",
+      "category": "Architecture",
+      "route": "/admin/courses",
+      "viewport": "all",
+      "description": "The session endpoint accepts up to 100 KB each of rendered semester, course and catalog HTML and later inserts those strings with innerHTML.",
+      "steps": [
+        "Edit the academic structure",
+        "Inspect the PUT /admin/demo-state/courses payload",
+        "Refresh the page"
+      ],
+      "expected": "Structured, validated semester/course fields are persisted and views are rendered from models.",
+      "actual": "Rendered HTML is persisted and reinserted.",
+      "evidence": "AdminDemoStateController validates semestersHtml/coursesHtml/catalogHtml as strings; admin-courses.js restores them via innerHTML.",
+      "console_network": "CSRF and Admin middleware reduce exposure, but the data model remains untyped.",
+      "root_cause": "Legacy Phase 1 persistence design.",
+      "code_location": "app/Http/Controllers/AdminDemoStateController.php:40-45; resources/js/pages/admin-courses.js:87-95,231-235",
+      "suggested_fix": "Complete the migration to structured database CRUD, then remove the courses demo-state route.",
+      "status": "Open"
+    },
+    {
+      "id": "ADMIN-005",
+      "title": "Responsive, keyboard, console and visual coverage is blocked",
+      "severity": "LOW",
+      "category": "QA coverage",
+      "route": "all Admin routes",
+      "viewport": "required matrix",
+      "description": "The connected browser host was unavailable, so visual overflow, focus order, modal focus trapping, console errors and real network behavior could not be verified.",
+      "steps": ["Connect browser automation", "Repeat all Admin workflows at the required viewport matrix"],
+      "expected": "Screenshots and browser evidence for desktop, tablet and mobile sizes.",
+      "actual": "Repository, HTTP feature tests, build checks and static inspection only.",
+      "evidence": "Computer-use returned: browser access host is unavailable.",
+      "console_network": "Unavailable.",
+      "root_cause": "Environment browser connector unavailable.",
+      "code_location": "Environment",
+      "suggested_fix": "Reconnect browser access and run a visual/keyboard regression pass before release.",
+      "status": "Blocked"
+    }
+  ],
+  "verification": {
+    "framework": "Laravel with Blade, PHP, CSS and JavaScript",
+    "admin_routes": 47,
+    "full_suite": "198 tests, 196 passed, 2 skipped, 2363 assertions",
+    "vite_build": "passed",
+    "php_js_syntax": "covered by test/build checks",
+    "logs": "Only expected testing errors from ProblemReportTest were found; no verified Admin production exception.",
+    "email": "Mailpit/SMTP delivery not verified in this audit."
+  },
+  "blocked": [
+    "Browser screenshots and viewport rendering",
+    "Keyboard and screen-reader interaction",
+    "Browser console/network capture",
+    "Real Mailpit/SMTP delivery"
+  ],
+  "fix_order": {
+    "P0": [],
+    "P1": ["ADMIN-001"],
+    "P2": ["ADMIN-002", "ADMIN-003", "ADMIN-004"],
+    "P3": ["ADMIN-005"]
+  },
+  "regression": {
+    "previous": "2026-12-15_1629_admin-ta-full",
+    "fixed_previous": ["FULL-001", "FULL-002", "FULL-003", "FULL-005", "FULL-006", "FULL-007"],
+    "still_failing": ["FULL-004", "FULL-008"],
+    "new": ["ADMIN-001", "ADMIN-002", "ADMIN-003"],
+    "reopened": []
+  }
+}

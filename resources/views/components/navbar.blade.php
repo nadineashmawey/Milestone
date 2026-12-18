@@ -102,6 +102,9 @@
         $profileHref = Navigation::href('profile.edit');
         $switchable = ! $preview && Navigation::canSwitchRole();
         $navLabel = ($roleLabel === 'TA' ? 'TA' : $roleLabel).' navigation'.($preview ? ' (preview)' : '');
+        // A project-list page already is the switcher; repeating every title there would also pollute its search results.
+        $onProjectIndex = request()->routeIs('student.projects.index', 'professor.projects.index', 'admin.projects');
+        $projectOptions = ! $preview && ! $onProjectIndex ? Navigation::projectOptions($role) : [];
     @endphp
     <header {{ $attributes->class(['ms-navbar', 'ms-navbar--app', 'is-preview' => $preview]) }} data-navbar data-navbar-role="{{ $role }}">
         <div class="ms-navbar__inner">
@@ -120,6 +123,18 @@
             <div class="ms-navbar__actions">
                 <span class="ms-navbar__role ms-navbar__wide">{{ $roleLabel }}</span>
 
+                @if (count($projectOptions) > 1)
+                    <label class="ms-navbar__project-switch ms-navbar__wide">
+                        <span class="ms-sr">Switch project</span>
+                        <select data-project-switch title="Switch project">
+                            <option value="">Switch project…</option>
+                            @foreach ($projectOptions as $projectOption)
+                                <option value="{{ $projectOption['url'] }}">{{ $projectOption['label'] }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                @endif
+
                 @if ($switchable)
                     <form method="POST" action="{{ route('prototype.context') }}" class="ms-navbar__form ms-navbar__switch ms-navbar__wide" data-navbar-role-switch>
                         @csrf
@@ -133,6 +148,12 @@
                         <noscript><button type="submit" class="ms-button ms-button--small">Switch</button></noscript>
                     </form>
                 @endif
+
+                @auth
+                    <button type="button" class="ms-navbar__icon ms-navbar__wide" data-global-search-open title="Search projects, tasks, and people" aria-haspopup="dialog">
+                        @include('public.partials.icon', ['name' => 'search', 'size' => 19])<span class="ms-sr">Search</span>
+                    </button>
+                @endauth
 
                 <button type="button" class="ms-navbar__icon ms-navbar__wide" data-navbar-theme aria-pressed="false" title="Dark mode">
                     <span class="ms-navbar__theme-dark">@include('public.partials.icon', ['name' => 'moon', 'size' => 18])</span>
@@ -212,6 +233,20 @@
             </ul>
             <div class="ms-navbar__panel-tools">
                 <span class="ms-navbar__role">{{ $roleLabel }}</span>
+                @auth
+                    <button type="button" class="ms-navbar__tool" data-global-search-open>@include('public.partials.icon', ['name' => 'search', 'size' => 18]) Search</button>
+                @endauth
+                @if (count($projectOptions) > 1)
+                    <label class="ms-navbar__mobile-project">
+                        <span>Project</span>
+                        <select data-project-switch>
+                            <option value="">Choose a project</option>
+                            @foreach ($projectOptions as $projectOption)
+                                <option value="{{ $projectOption['url'] }}">{{ $projectOption['label'] }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                @endif
                 @if ($switchable)
                     <form method="POST" action="{{ route('prototype.context') }}" class="ms-navbar__form ms-navbar__switch" data-navbar-role-switch>
                         @csrf
@@ -233,5 +268,25 @@
                 <a class="ms-navbar__tool" href="{{ route('help') }}">@include('public.partials.icon', ['name' => 'help', 'size' => 18]) Help</a>
             </div>
         </div>
+
+        @auth
+            <dialog class="ms-global-search" data-global-search data-search-url="{{ route('global-search') }}" aria-labelledby="{{ $id }}-search-title">
+                <form method="dialog" class="ms-global-search__head">
+                    <div>
+                        <strong id="{{ $id }}-search-title">Search Milestone</strong>
+                        <small>Projects, tasks, and people you can access</small>
+                    </div>
+                    <button class="ms-navbar__icon" value="cancel" aria-label="Close search">@include('public.partials.icon', ['name' => 'x', 'size' => 19])</button>
+                </form>
+                <label class="ms-global-search__field">
+                    @include('public.partials.icon', ['name' => 'search', 'size' => 20])
+                    <span class="ms-sr">Search projects, tasks, and people</span>
+                    <input type="search" autocomplete="off" maxlength="80" placeholder="Search projects, tasks, and people…" data-global-search-input>
+                    <kbd>Esc</kbd>
+                </label>
+                <p class="ms-global-search__status" data-global-search-status>Type at least two characters to search.</p>
+                <div class="ms-global-search__results" data-global-search-results role="listbox" aria-label="Search results"></div>
+            </dialog>
+        @endauth
     </header>
 @endif

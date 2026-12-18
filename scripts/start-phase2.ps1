@@ -35,8 +35,8 @@ try {
     $env:RISK_API_TOKEN = $riskToken.Substring(15).Trim().Trim('"')
     Start-LocalService 'mailpit' $Mailpit @('--listen', '127.0.0.1:8025', '--smtp', '127.0.0.1:1025', '--disable-version-check') 8025
     Start-LocalService 'risk' $Python @('risk_service/server.py') 8765
-    Start-LocalService 'web' $Php @('-d', 'upload_max_filesize=25M', '-d', 'post_max_size=270M', 'artisan', 'serve', '--host=127.0.0.1', "--port=$Port") $Port
-    Start-LocalService 'queue' $Php @('artisan', 'queue:work', '--sleep=1', '--tries=5', '--timeout=120')
+    Start-LocalService 'web' $Php @('-d', 'memory_limit=512M', '-d', 'upload_max_filesize=25M', '-d', 'post_max_size=270M', 'artisan', 'serve', '--host=127.0.0.1', "--port=$Port") $Port
+    Start-LocalService 'queue' $Php @('-d', 'memory_limit=512M', 'artisan', 'queue:work', '--sleep=1', '--tries=5', '--timeout=120')
     Start-LocalService 'scheduler' $Php @('artisan', 'schedule:work')
 } finally {
     $env:RISK_API_TOKEN = $previousToken
