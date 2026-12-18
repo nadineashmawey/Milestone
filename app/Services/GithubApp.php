@@ -145,7 +145,7 @@ class GithubApp
     private function signature(): string
     {
         $encode = fn (string $data) => rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
-        $now = now()->getTimestamp();
+        $now = time(); // GitHub checks this against the real time, so not now(), which follows the demo clock
         $unsigned = $encode('{"alg":"RS256","typ":"JWT"}').'.'.$encode(json_encode(['iat' => $now - 60, 'exp' => $now + 540, 'iss' => config('services.github.client_id')]));
         $key = openssl_pkey_get_private((string) base64_decode((string) config('services.github.private_key')));
         if (! $key || ! openssl_sign($unsigned, $signature, $key, OPENSSL_ALGO_SHA256)) {

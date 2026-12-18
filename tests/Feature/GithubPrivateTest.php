@@ -126,6 +126,7 @@ class GithubPrivateTest extends TestCase
     public function test_milestone_proves_itself_to_github_with_a_short_signature(): void
     {
         $this->fakeGithub();
+        $this->travelTo('2026-10-13 09:00'); // the demo clock must not reach GitHub
         $this->assertSame('ghs_hour', app(GithubApp::class)->repositoryToken(77, 'team-one/secret'));
         Http::assertSent(function (Request $request) {
             [$head, $body, $signature] = explode('.', substr($request->header('Authorization')[0], 7));
@@ -133,7 +134,7 @@ class GithubPrivateTest extends TestCase
             $claims = json_decode($decode($body), true);
 
             return openssl_verify("$head.$body", $decode($signature), self::$keys[1], OPENSSL_ALGO_SHA256) === 1
-                && $claims['iss'] === 'Iv1.test' && $claims['exp'] - $claims['iat'] <= 600;
+                && $claims['iss'] === 'Iv1.test' && $claims['exp'] - $claims['iat'] <= 600 && abs($claims['iat'] + 60 - time()) < 30;
         });
     }
 
