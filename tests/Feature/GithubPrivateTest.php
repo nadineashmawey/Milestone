@@ -266,6 +266,8 @@ class GithubPrivateTest extends TestCase
             $this->get(route('admin.github.registered', ['code' => 'once', 'state' => $state[1]]))->assertRedirect(route('admin.system'))->assertSessionHasNoErrors();
             Http::assertSent(fn (Request $request) => $request->body() === '{}'); // GitHub refuses []
             $this->assertSame("APP_NAME=Milestone\r\nGITHUB_APP_SLUG=\"milestone-1234\"\r\nGITHUB_APP_CLIENT_ID=\"Iv1.new\"\r\nGITHUB_APP_CLIENT_SECRET=\"abc123\"\r\nGITHUB_APP_PRIVATE_KEY=\"".base64_encode("-----BEGIN\n")."\"\r\n", file_get_contents($folder.'/.env'));
+            config(['services.github.client_id' => 'Iv1.new']);
+            $this->get(route('admin.github'))->assertRedirect(route('admin.system'))->assertSessionHas('status');
             $this->assertThrows(fn () => EnvironmentFile::save(['GITHUB_APP_SLUG' => "x\nAPP_DEBUG=true"]));
         } finally {
             unlink($folder.'/.env');

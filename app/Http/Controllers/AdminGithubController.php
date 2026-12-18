@@ -24,9 +24,12 @@ class AdminGithubController extends Controller
     {
     }
 
-    public function show(Request $request): View
+    public function show(Request $request): View|RedirectResponse
     {
-        abort_unless(app()->isLocal() && ! $this->github->configured(), 404);
+        abort_unless(app()->isLocal(), 404);
+        if ($this->github->configured()) {
+            return redirect()->route('admin.system')->with('status', 'Milestone is already registered on GitHub. Team leaders can connect private repositories.');
+        }
         $request->session()->put('github.registration', $state = Str::random(40));
 
         return view('admin.github', ['state' => $state, 'manifest' => $this->github->registration($request->root(), route('admin.github.registered'))]);
