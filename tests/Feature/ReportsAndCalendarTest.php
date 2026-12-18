@@ -122,7 +122,7 @@ class ReportsAndCalendarTest extends TestCase
         $this->assertSame('team-one/capstone', $repository->name);
         $this->post(route('work.github.share', $this->team), ['username' => 'aya-h'])->assertSessionHasNoErrors();
 
-        Http::fake(['api.github.com/*' => Http::response([['commit' => ['author' => ['date' => '2026-10-01T10:00:00Z']]], ['commit' => ['author' => ['date' => '2026-09-30T10:00:00Z']]]])]);
+        Http::fake(['api.github.com/*' => Http::response([['sha' => 'b', 'commit' => ['message' => 'Second', 'author' => ['date' => '2026-10-01T10:00:00Z']]], ['sha' => 'a', 'commit' => ['message' => 'First', 'author' => ['date' => '2026-09-30T10:00:00Z']]]])]);
         (new RefreshGithubEvidence($repository->id))->handle();
         Http::assertSentCount(1);
         Http::assertSent(fn ($request) => str_contains($request->url(), 'author=aya-h') && $request->method() === 'GET');

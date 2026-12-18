@@ -87,6 +87,9 @@
 .ml-versions summary { padding: var(--space-4) 0 var(--space-2); font-weight: var(--weight-semibold); cursor: pointer; }
 .ml-versions ol { display: grid; gap: var(--space-3); }
 .ml-versions > ol > li { padding: var(--space-3) var(--space-4); border-radius: var(--radius-control); background: var(--color-page); }
+.ml-versions .ml-commits { display: grid; gap: var(--space-2); }
+.ml-commits li { display: grid; gap: 2px; overflow-wrap: anywhere; }
+.ml-commits-more { margin-top: var(--space-3); }
 .ml-version-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .ml-version-files { display: grid; gap: 2px; margin-top: var(--space-2); font-size: var(--font-caption); }
 .ml-version-files li { display: flex; align-items: center; gap: 6px; color: var(--as-ink-2); }

@@ -55,7 +55,7 @@ The Admin page **System** (`/admin/system`) shows the database, the last backup,
 | Every 15 minutes | `academic:refresh-risk` | Updates risk estimates |
 | Every 15 minutes | `assistant:sync` | Indexes changed course materials |
 | Hourly | `academic:remind` | Sends deadline reminders 3 days and 1 day before |
-| Hourly | `github:refresh` | Updates commit counts of teams that opted in |
+| Hourly | `github:refresh` | Reads the commits of teams that opted in (needs the queue worker; students can also press Update now) |
 | Daily at 02:00 | `db:backup` | Backs up the database |
 
 ## Backups

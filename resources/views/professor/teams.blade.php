@@ -90,7 +90,7 @@
                 </div>
 
                 <div class="workspace-team-footer">
-                    <span>{{ $team->members->count() }} of {{ $max }} seats</span>
+                    <span>{{ $team->members->count() }} of {{ $max }} seats · <a href="{{ route('teams.github', $team->id) }}">GitHub commits</a></span>
                     @if ($team->members->isNotEmpty())
                         <form method="post" action="{{ route('professor.teams.leader', $team->id) }}">@csrf
                             <label class="workspace-inline">Leader <select name="leader">@foreach ($team->members as $member)<option value="{{ $member->id }}" @selected($team->leader_id === $member->id)>{{ $member->name }}</option>@endforeach</select></label>

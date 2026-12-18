@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /** A student who agreed to have their commits counted, under the username they gave. */
 class GithubContributor extends Model
@@ -19,5 +20,20 @@ class GithubContributor extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * The commits themselves; the "commits" column is how many there are.
+     *
+     * @return HasMany<GithubCommit, $this>
+     */
+    public function history(): HasMany
+    {
+        return $this->hasMany(GithubCommit::class);
+    }
+
+    public function countLabel(): string
+    {
+        return $this->commits === null ? 'waiting for GitHub' : $this->commits.' '.str('commit')->plural($this->commits);
     }
 }

@@ -18,7 +18,8 @@
 <article class="academic-record"><h3>Version {{ $version->number }} <small>{{ $version->created_at->format('M j, Y H:i') }}</small>@if($due && $version->created_at->greaterThan($due)) <x-badge tone="warning">Late</x-badge>@endif</h3><p>{{ $version->note }}</p>
 @foreach($version->attachments as $file)<p><a href="{{ route('academic.files.show', $file) }}">{{ $file->name }}</a> · {{ number_format($file->size / 1024, 1) }} KB</p>@endforeach
 @foreach($version->links ?? [] as $link)<p><a href="{{ $link }}" rel="noopener noreferrer" target="_blank">{{ $link }}</a></p>@endforeach
-</article>@endforeach</x-card>
+</article>@endforeach
+@if(\App\Models\GithubRepository::where('team_id', $submission->team_id)->exists())<p><a href="{{ route('teams.github', $submission->team_id) }}#milestone-{{ $submission->milestone_id }}">GitHub commits for this milestone</a></p>@endif</x-card>
 <x-card><h2>Review history</h2>@forelse($submission->reviews->sortByDesc('id') as $review)<article class="academic-record"><strong>{{ $review->reviewer->name }} · {{ ucfirst($review->action) }}</strong><small> {{ $review->created_at->format('M j, Y H:i') }} · version {{ $review->version->number }}</small><p>{{ $review->feedback }}</p>@if($review->grade !== null)<p>Grade: {{ $review->grade }} / {{ $maximum }}</p>@endif</article>@empty<p>No reviews yet.</p>@endforelse</x-card></section>
 @if($ta)
 <x-card><h2>TA review</h2>

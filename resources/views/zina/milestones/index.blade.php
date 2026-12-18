@@ -247,6 +247,7 @@
                                         @foreach ($milestone['requirements'] as $requirement)<li>{{ $requirement }}</li>@endforeach
                                     </ul>
                                 @endif
+                                @if ($github)@include('zina.milestones.partials.commits')@endif
                             </article>
                         </li>
                     @endforeach

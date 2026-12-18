@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\DiscardMilestoneDraftRequest;
 use App\Http\Requests\StoreMilestoneDraftRequest;
 use App\Http\Requests\SubmitMilestoneRequest;
+use App\Services\GithubCommits;
 use App\Services\MilestoneSubmissions;
 use App\Services\StudentProjects;
 use App\Support\ZinaDemoData;
@@ -18,7 +19,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class StudentMilestoneController extends Controller
 {
-    public function __construct(private StudentProjects $projects, private MilestoneSubmissions $submissions, private ZinaDemoData $demo)
+    public function __construct(private StudentProjects $projects, private MilestoneSubmissions $submissions, private ZinaDemoData $demo, private GithubCommits $commits)
     {
     }
 
@@ -39,7 +40,11 @@ class StudentMilestoneController extends Controller
             return view('zina.not-on-a-team', ['page' => 'Milestones']);
         }
 
+        $team = $model->isIndependent() ? null : $this->projects->teamOf($model, $student);
+        $repository = $team ? $this->commits->repository($team) : null;
+
         return view('zina.milestones.index', [
+            'github' => $repository ? ['repository' => $repository, 'team' => $team->id, 'groups' => $this->commits->byMilestone($team, $repository)] : null,
             'state' => $state,
             'timeline' => $state === 'empty' ? [...$timeline, 'milestones' => []] : $timeline,
             'extensions' => MilestoneSubmissions::ALLOWED_EXTENSIONS,

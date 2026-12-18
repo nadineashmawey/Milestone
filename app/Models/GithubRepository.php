@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /** The public repository a team connected, and how its last read went (FR-101). */
 class GithubRepository extends Model
 {
-    protected $fillable = ['team_id', 'linked_by', 'name', 'synced_at', 'failed_at', 'failure'];
+    protected $fillable = ['team_id', 'linked_by', 'name', 'branch', 'synced_at', 'failed_at', 'failure'];
 
     protected function casts(): array
     {
@@ -26,6 +26,26 @@ class GithubRepository extends Model
     public function contributors(): HasMany
     {
         return $this->hasMany(GithubContributor::class);
+    }
+
+    public function url(): string
+    {
+        return 'https://github.com/'.$this->name;
+    }
+
+    public function branchLabel(): string
+    {
+        return $this->branch ? 'Branch '.$this->branch : 'Main branch';
+    }
+
+    public function readLabel(): string
+    {
+        return $this->synced_at ? 'Updated '.$this->synced_at->diffForHumans() : 'Not read yet';
+    }
+
+    public function staleTitle(): string
+    {
+        return $this->synced_at ? 'These numbers may be old' : 'GitHub couldn’t be read';
     }
 
     /** The last attempt failed, so the numbers shown are from before it. */

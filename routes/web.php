@@ -315,11 +315,13 @@ Route::middleware(['auth', EnsureAcademicAccountIsActive::class, 'project.open']
     Route::post('/blockers/{blocker}', 'answer')->middleware('throttle:30,1')->name('work.blockers.answer');
 });
 
-// FR-101: optional GitHub commit counts.
+// FR-101: optional GitHub commits.
+Route::get('/teams/{team}/github', [GithubEvidenceController::class, 'show'])->middleware(['auth', EnsureAcademicAccountIsActive::class])->name('teams.github');
 Route::middleware(['auth', 'role:student', 'project.open', 'throttle:20,1'])->prefix('teams/{team}/github')->name('work.github.')
     ->controller(GithubEvidenceController::class)->group(function (): void {
         Route::post('/', 'connect')->name('connect');
         Route::delete('/', 'disconnect')->name('disconnect');
+        Route::post('/refresh', 'refresh')->name('refresh');
         Route::post('/share', 'share')->name('share');
         Route::delete('/share', 'unshare')->name('unshare');
     });
