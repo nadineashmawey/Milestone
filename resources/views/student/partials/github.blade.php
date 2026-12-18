@@ -54,6 +54,8 @@
                         <button class="ms-button ms-button--primary" type="submit">Connect with GitHub</button>
                     </form>
                     <p class="work-note" style="margin-top:1rem">Or enter a public repository:</p>
+                @else
+                    <p class="work-note"><strong>Private repository?</strong> The Admin has to turn on GitHub sign-in first, on the System page. Public repositories work now:</p>
                 @endif
                 <form method="POST" action="{{ route('work.github.connect', $team->id) }}" class="work-form">@csrf
                     <div class="ms-field"><label class="ms-field__label" for="github-repository">Public repository</label>

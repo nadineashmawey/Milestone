@@ -228,7 +228,7 @@ class GithubPrivateTest extends TestCase
     {
         $this->actingAs($this->aya)->get($this->page)->assertSee('Connect with GitHub');
         config(['services.github.private_key' => null]);
-        $this->get($this->page)->assertOk()->assertDontSee('Connect with GitHub')->assertSee('Public repository');
+        $this->get($this->page)->assertOk()->assertDontSee('Connect with GitHub')->assertSee('Private repository?')->assertSee('Public repository');
         $this->post(route('work.github.signin', [$this->team, 'connect']))->assertNotFound();
     }
 
