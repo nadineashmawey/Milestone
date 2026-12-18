@@ -121,6 +121,7 @@ class Project extends Model
         $submissions = DB::table('submissions')->whereIn('team_id', $teams)->pluck('id');
         $versions = DB::table('submission_versions')->whereIn('submission_id', $submissions)->pluck('id');
         $tasks = DB::table('tasks')->whereIn('team_id', $teams)->pluck('id');
+        $deadlines = DB::table('team_deadlines')->whereIn('team_id', $teams)->pluck('id');
 
         DB::table('submission_reviews')->whereIn('submission_id', $submissions)->delete();
         DB::table('attachments')->where('project_id', $this->id)->orWhereIn('submission_version_id', $versions)->delete();
@@ -129,7 +130,8 @@ class Project extends Model
         DB::table('task_comments')->whereIn('task_id', $tasks)->delete();
         DB::table('tasks')->whereIn('id', $tasks)->update(['parent_id' => null]);
         DB::table('tasks')->whereIn('id', $tasks)->delete();
-        foreach (['team_user', 'team_deadlines', 'deadline_changes', 'risk_estimates', 'leave_requests', 'submission_drafts'] as $table) {
+        DB::table('deadline_changes')->whereIn('team_deadline_id', $deadlines)->delete();
+        foreach (['team_user', 'team_deadlines', 'risk_estimates', 'leave_requests', 'submission_drafts'] as $table) {
             DB::table($table)->whereIn('team_id', $teams)->delete();
         }
         DB::table('teams')->whereIn('id', $teams)->update(['leader_id' => null]);

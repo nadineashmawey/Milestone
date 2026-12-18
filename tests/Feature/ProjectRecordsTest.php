@@ -37,6 +37,8 @@ class ProjectRecordsTest extends TestCase
         $team->tasks()->first()?->comments()->create(['user_id' => $team->leader_id, 'body' => 'Done']);
         DB::table('blockers')->insert(['team_id' => $team->id, 'reported_by' => $team->leader_id, 'category' => 'technical', 'description' => str_repeat('x', 30), 'created_at' => now(), 'updated_at' => now()]);
         AssistantSource::create(['kind' => 'instructions', 'project_id' => $this->project->id, 'course_id' => $this->project->course_id, 'title' => 'Instructions', 'text' => 'x', 'revision' => 'r1', 'state' => 'ready', 'approved_at' => now()]);
+        $deadline = DB::table('team_deadlines')->insertGetId(['team_id' => $team->id, 'milestone_id' => $this->project->milestones()->firstOrFail()->id, 'due_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('deadline_changes')->insert(['team_deadline_id' => $deadline, 'actor_id' => $this->user('professor')->id, 'original_due_at' => now(), 'previous_due_at' => now(), 'new_due_at' => now(), 'reason' => 'Illness', 'email_reference' => 'Email']);
         $others = Project::whereKeyNot($this->project->id)->count();
         $audit = DB::table('audit_logs')->count();
 
@@ -46,9 +48,10 @@ class ProjectRecordsTest extends TestCase
         foreach (['teams', 'milestones', 'rubric_criteria', 'project_user', 'attachments', 'project_messages', 'assistant_sources'] as $table) {
             $this->assertSame(0, DB::table($table)->where('project_id', $this->project->id)->count(), $table);
         }
-        foreach (['tasks', 'submissions', 'blockers', 'team_user', 'leave_requests'] as $table) {
+        foreach (['tasks', 'submissions', 'blockers', 'team_user', 'leave_requests', 'team_deadlines'] as $table) {
             $this->assertSame(0, DB::table($table)->where('team_id', $team->id)->count(), $table);
         }
+        $this->assertFalse(DB::table('deadline_changes')->where('team_deadline_id', $deadline)->exists());
         $this->assertSame($others, Project::count());
         $this->assertSame($audit, DB::table('audit_logs')->count());
     }

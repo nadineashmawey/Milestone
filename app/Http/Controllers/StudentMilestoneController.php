@@ -12,6 +12,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
+use PDOException;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -56,7 +57,15 @@ class StudentMilestoneController extends Controller
         $files = collect($deliverables)->filter(fn ($deliverable) => $deliverable['kind'] === 'file')->keys()->mapWithKeys(fn ($field) => [$field => $request->file($field)])->all();
         $links = collect($deliverables)->filter(fn ($deliverable) => $deliverable['kind'] === 'link')->keys()->mapWithKeys(fn ($field) => [$field => (string) $request->validated($field)])->all();
 
-        $this->submissions->saveDraft($request->team, $request->milestone, $request->student, $files, $links);
+        try {
+            $this->submissions->saveDraft($request->team, $request->milestone, $request->student, $files, $links);
+        } catch (PDOException $exception) {
+            // A database that takes less than the 25 MB the page allows refuses the file and may drop the connection. Nothing is saved then.
+            Log::error('A milestone draft could not be stored.', ['milestone' => $request->milestone->id, 'code' => $exception->getCode()]);
+
+            return redirect()->to(route('student.milestones.index', $project).'#submit')->withInput($request->except(array_keys($files)))
+                ->withErrors(collect($files)->map(fn () => 'We couldn’t store this file, so nothing was saved. Try again, or use a smaller file.')->all() ?: ['draft' => 'Nothing was saved. Try again.']);
+        }
 
         return redirect()->to(route('student.milestones.index', $project).'#confirm');
     }

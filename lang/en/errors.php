@@ -6,6 +6,7 @@ $private = ['title' => 'We can’t open this page', 'text' => 'It may have moved
 return [
     '403' => $private,
     '404' => $private,
+    '413' => ['title' => 'That upload is too big', 'text' => 'Nothing was saved. Go back and choose smaller files, or upload them one at a time.'],
     '419' => ['title' => 'This page was open too long', 'text' => 'For your security the form expired. Go back, reload the page and try again.'],
     '429' => ['title' => 'Too many tries', 'text' => 'Wait a minute, then try again.'],
     '500' => ['title' => 'Something went wrong', 'text' => 'It’s our fault, and it has been recorded. Try again in a moment. Nothing you saved earlier is lost.'],

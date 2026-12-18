@@ -32,7 +32,7 @@ return new class extends Migration
             $table->timestamps();
             $table->index(['state', 'kind']);
         });
-        if (DB::getDriverName() === 'mysql') {
+        if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
             DB::statement('ALTER TABLE assistant_sources MODIFY content LONGBLOB NULL');
         }
     }

@@ -112,7 +112,7 @@ return new class extends Migration
             $table->binary('content');
             $table->timestamp('created_at')->useCurrent();
         });
-        if (DB::getDriverName() === 'mysql') {
+        if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
             DB::statement('ALTER TABLE attachments MODIFY content LONGBLOB NOT NULL');
         }
         Schema::create('submission_reviews', function (Blueprint $table) {

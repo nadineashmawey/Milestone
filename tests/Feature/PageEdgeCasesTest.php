@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\Project;
+use App\Models\SubmissionDraftFile;
 use App\Models\TeamRequest;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -175,6 +177,23 @@ class PageEdgeCasesTest extends TestCase
         $project->update(['formation_deadline' => '2026-10-13']);
         $page = fn () => $this->actingAs($this->aya())->get('/student/projects/'.$project->id.'/team')->assertOk();
         $page()->assertSee('8 hours left');
+    }
+
+    public function test_a_file_the_database_refuses_gives_a_clear_message_and_saves_nothing(): void
+    {
+        SubmissionDraftFile::creating(fn () => throw new QueryException('mysql', 'insert', [], new \PDOException('Got a packet bigger than max_allowed_packet bytes')));
+        $page = '/student/projects/software-engineering-capstone/milestones';
+        $this->actingAs($this->aya())->from($page)->followingRedirects()->post($page.'/m2/draft', [
+            'document' => UploadedFile::fake()->createWithContent('report.pdf', '%PDF-1.7'),
+            'presentation' => UploadedFile::fake()->createWithContent('slides.pptx', "PK\x03\x04"),
+            'checklist' => ['final' => '1', 'access' => '1', 'approved' => '1'],
+        ])->assertOk()->assertSee('We couldn’t store this file');
+        $this->assertDatabaseCount('submission_drafts', 0);
+    }
+
+    public function test_an_upload_over_the_server_limit_gets_its_own_page(): void
+    {
+        $this->view('errors.413')->assertSee('too big');
     }
 
     /** @return array<string, array{string, string, string|null}> */

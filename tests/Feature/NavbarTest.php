@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Project;
 use App\Models\Submission;
 use App\Models\User;
 use App\Support\Navigation;
@@ -253,7 +254,7 @@ class NavbarTest extends TestCase
         $pages = [
             'student@demo.milestone.test' => ['/student/dashboard', '/student/projects/software-engineering-capstone/milestones', '/student/projects/software-engineering-capstone/team', '/student/projects', '/student/projects/software-engineering-capstone', '/student/tasks', '/profile', '/notifications'],
             'independent@demo.milestone.test' => ['/student/projects/create'],
-            'professor@demo.milestone.test' => ['/professor/dashboard', '/professor/courses', '/professor/projects', '/professor/projects/1', '/professor/projects/create', '/professor/teams', '/professor/submissions', '/professor/risk-radar', '/professor/extensions'],
+            'professor@demo.milestone.test' => ['/professor/dashboard', '/professor/courses', '/professor/projects', '/professor/projects/'.Project::where('title', 'Software Engineering Capstone')->value('id'), '/professor/projects/create', '/professor/teams', '/professor/submissions', '/professor/risk-radar', '/professor/extensions'],
             'ta@demo.milestone.test' => ['/ta/dashboard', '/ta/reviews', '/ta/issues', '/ta/assignments', '/ta/tasks'],
             'admin@demo.milestone.test' => ['/admin/dashboard', '/admin/users', '/admin/imports', '/admin/courses', '/admin/projects', '/admin/announcements', '/admin/audit', '/admin/system', '/admin/security'],
         ];
