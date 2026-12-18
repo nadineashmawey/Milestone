@@ -124,7 +124,7 @@ NFR-01, 02, 04 and 06 are measured with 500 students, 20 professors, 50 projects
 
 | Date | Computer | NFR-01 | NFR-02 | NFR-04 |
 | --- | --- | --- | --- | --- |
-| Not measured yet | | | | |
+| 2026-12-18 | Development computer, SQLite, 2 rounds (not MySQL) | 1.57 s | 1.85 s | 20 of 20 in 8.4 s |
 
 ## Security updates
 

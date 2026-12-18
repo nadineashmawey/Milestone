@@ -24,7 +24,7 @@
         <div class="as-panel-head">
             <div>
                 <h2 id="st-members-title">Members</h2>
-                <p>Up to {{ $team['capacity'] }} people. The creator leads the project.</p>
+                <p>Up to {{ $team['capacity'] }} people. One of them leads the project.</p>
             </div>
             <x-badge tone="info">{{ $team['member_count'] }} / {{ $team['capacity'] }}</x-badge>
         </div>
@@ -34,7 +34,7 @@
                     @include('zina.partials.avatar', ['name' => $member['name'], 'index' => $member['avatar']])
                     <div>
                         <strong>{{ $member['name'] }}@if ($member['is_viewer'])<span class="st-you"> (you)</span>@endif</strong>
-                        <small>{{ $member['is_leader'] ? 'Created the project' : 'Member' }}</small>
+                        <small>{{ $member['is_leader'] ? 'Leads the project' : 'Member' }}</small>
                     </div>
                     @if ($member['is_leader'])
                         <x-badge tone="warning">★ Leader</x-badge>
@@ -52,7 +52,27 @@
                 </li>
             @endforeach
         </ul>
-        <p class="as-note st-transfer">@include('public.partials.icon', ['name' => 'lock', 'size' => 14]) {{ $team['is_leader'] ? 'To leave, transfer leadership to another member first.' : 'Only the leader can remove members.' }}</p>
+        <details class="st-transfer" @if ($errors->hasAny(['member', 'confirmed'])) open @endif>
+            <summary>{{ $team['is_leader'] ? 'Transfer leadership or leave' : 'Leave this project' }}</summary>
+            @if ($team['is_leader'])
+                @if ($team['member_count'] > 1)
+                    <form method="POST" action="{{ route('student.team.transfer-leadership', $project['id']) }}" class="as-form">
+                        @csrf
+                        <x-select id="st-new-leader" name="member" label="New leader" placeholder="Choose a member" required :options="collect($team['members'])->reject(fn ($member) => $member['is_leader'])->pluck('name', 'id')->all()" :selected="old('member')" />
+                        <label class="as-check"><input type="checkbox" name="confirmed" value="1" required> <span>I understand that I stop being the leader. After that I can leave the project.</span></label>
+                        <x-button type="submit" variant="secondary">Transfer leadership</x-button>
+                    </form>
+                @else
+                    <p class="as-note">You’re the only member. Invite someone first, then you can transfer leadership and leave.</p>
+                @endif
+            @else
+                <form method="POST" action="{{ route('student.team.leave-project', $project['id']) }}" class="as-form">
+                    @csrf
+                    <label class="as-check"><input type="checkbox" name="confirmed" value="1" required> <span>I want to leave {{ $project['title'] }}. I lose access, my open tasks lose their assignee, and my finished work stays credited to me.</span></label>
+                    <x-button type="submit" variant="danger">Leave project</x-button>
+                </form>
+            @endif
+        </details>
     </section>
 
     <section class="as-panel" aria-labelledby="st-invite-title">

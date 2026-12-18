@@ -1,176 +1,188 @@
 # SRS check
 
-The merged `zina/phase1` branch checked against every requirement in the SRS, on Dec 17 2026 and updated Dec 18 after building the missing backend for Jana's, Habiba's and Raghad's pages. "Done" means the rule is
-enforced on the server and covered by a test, or is visible in the code; "Partial" says what is missing; "Missing"
-means there is no working backend. Owners are the people whose pages the requirement lives on.
+The `zina/phase1` branch checked against the SRS of Dec 14 2026 (FR-01 to FR-115 and NFR-01 to NFR-62), on Dec 18 2026.
 
-Automated tests: `php artisan test` (294 passing, 2 skipped). They run on SQLite; nothing was measured on MySQL yet.
+- **Done**: built and enforced on the server, or visible in the code.
+- **Partial**: the row says what is missing.
+- **Not tested**: built, but not tried in the conditions the SRS asks for.
+
+Automated tests run with `php artisan test`, on SQLite.
+
+## Still to do
+
+1. Run the tests, the speed check and one restore test on MySQL 8.
+2. Update the packages that `composer audit` and `npm audit` list.
+3. Supply reviewed training data for the risk model.
+4. Install Ollama and Chroma, review the 50 questions, and run the evaluation.
+5. Decide whether sign-up should keep accepting any email for “independent” accounts (FR-01).
+6. Try the app in Firefox, Safari and on a real phone.
 
 ## Accounts and access
 
-| ID | Status | Where, or what is missing | Owner |
-| --- | --- | --- | --- |
-| ACC-1 | Done | Self-registration with a confirmation email; an unconfirmed account can't sign in (`AccountSecurityTest`). Staff come from the Admin. | Jana, Habiba |
-| ACC-2 | Done | Admin users page and staff CSV import assign roles. | Habiba |
-| ACC-3 | Done | Same message for an unknown email and a wrong password. | Jana |
-| ACC-4 | Done | `SESSION_LIFETIME=30`; passwords at least 8 characters, hashed. | Jana |
-| ACC-5 | Done | `/forgot-password` and `/reset-password`; sign out. Admin-created accounts set their first password this way. | Jana |
-| ACC-6 | Done | One `role` per user; the Admin replaces it, never adds a second. | Habiba |
-| ACC-7 | Done | Deactivation keeps history. Permanent deletion is turned off until DEC-01 (`AdminUserController::destroy`). | Habiba |
-| ACC-8 | Done | Role middleware on every route group, `ProjectPolicy`, `AcademicAccess`; TAs can view but never edit a project. | All |
-| ACC-9 | Partial | Students get a skippable first-visit tour. Professors, TAs and Admins get none. | Zina |
-| ACC-10 | Done | Profile: email, student ID and role read-only. Help has an FAQ and a problem report form. | Zina |
-| ACC-11 | Done | Home page. | Zina |
-| ACC-12 | Done | No limit on projects per student; DEC-04 is still open. | — |
+| ID | Status | Where, or what is missing |
+| --- | --- | --- |
+| FR-01 | Partial | Sign-up with a confirmed email from a domain the Admin allows. It also has an “independent” choice that accepts any email, which the SRS doesn't mention. The team should keep it or remove it. |
+| FR-02 | Done | Admin Users page and the staff CSV import. |
+| FR-03 to FR-06 | Done | One message for every failed sign-in, 30-minute sessions, hashed passwords of 8 characters or more, password reset, one role per account. |
+| FR-07 | Done | Deactivation keeps records. Permanent deletion needs a soft-deleted account with no academic records and its own confirmation. |
+| FR-08 | Done | Role and membership checks on every route; tests open other people's addresses directly. |
+| FR-09 | Done | A first-visit tour that can be skipped, for every role. |
+| FR-10, FR-11 | Done | Profile, Help with FAQ and problem report, and the home page. |
+| FR-12 | Done | The Admin sets a course allowance from 0 to 3, checked when a project is created. |
 
 ## Projects
 
-| ID | Status | Where, or what is missing | Owner |
-| --- | --- | --- | --- |
-| PRJ-1 | Done | Type badge on project cards, dashboards, Milestones and Team. | All |
-| PRJ-2 | Done | Create an independent project, become its leader, invite up to 10. | Jana, Zina |
-| PRJ-3 | Done | No way to change a project's type. | — |
-| PRJ-4 | Done | Create Project wizard. | Nadine |
-| PRJ-5 | Partial | Drafts are saved and hidden from students; there is no autosave while typing. | Nadine |
-| PRJ-6 | Partial | Publishing notifies students and TAs and puts milestones in the calendar data. There's no task board to open (see Tasks). | Nadine, Jana |
-| PRJ-7 | Done | Edits to a published project need confirmation and notify students. | Nadine |
-| PRJ-8 | Done | Only drafts can be deleted; others are archived (Admin projects). | Habiba |
-| PRJ-9 | Done | The project overview reads the team, board counts, next milestone, open tasks and broadcasts from the database. | Jana (built by Zina) |
-| PRJ-10 | Done | My Projects lists every academic and independent project from the database, with search and Academic, Independent and Completed filters. | Jana (built by Zina) |
-| PRJ-11 | Missing (Could) | Copy a previous semester's project. | Nadine |
-| PRJ-12 | Missing | Academic projects don't become read-only 30 days after the semester ends. | Habiba, Nadine |
-| PRJ-13 | Missing (Could) | Leader-proposed academic projects. | — |
+| ID | Status | Where, or what is missing |
+| --- | --- | --- |
+| FR-13 to FR-15 | Done | Type badges, independent projects with up to 10 members, and no way to change the type. |
+| FR-16, FR-17 | Done | The Create Project wizard, with a draft that saves while typing. |
+| FR-18, FR-19 | Done | Publishing notifies people and opens the board and calendar. Published projects can be edited, with confirmation and a notice to students. |
+| FR-20, FR-24 | Done | Completing, archiving and confirmed deletion, with a one-year retention period that starts when the professor marks the project Completed. |
+| FR-21, FR-22 | Done | Project Overview, and My Projects with search, filters and archived projects. |
+| FR-23 | Done | A professor can copy a past project's structure. |
+| FR-25 | Not needed | Leader-proposed projects are excluded from the first release. |
 
 ## Professor supervision
 
-| ID | Status | Where, or what is missing | Owner |
-| --- | --- | --- | --- |
-| PROF-1 | Done | Professor Dashboard: figures, needs attention, project cards, deadlines, activity, quick actions, next step. | Zina |
-| PROF-2 | Done | Milestones with deliverable types; date order and semester checked. | Nadine |
-| PROF-3 | Done | Decided by Zina on Dec 17: the Admin imports the accounts that can sign in to Milestone (CSV), and the professor picks which of the course's students are on each project when creating or editing it. The code already works this way. | Nadine, Habiba |
-| PROF-4 | Done | Team size, formation deadline, Auto or Manual. | Nadine |
-| PROF-5 | Partial | Comment-only or full review, at most 2 TAs a project. TA invitations don't expire after 7 days yet (DEC-05). | Nadine, Habiba |
-| PROF-6 | Done | Risk Radar and the dashboard's at-risk teams with reasons. | Nadine, Zina |
-| PROF-7 | Partial | CSV reports for submissions, extensions and risk. No contribution-per-student report, no PDF. | Nadine |
-| PROF-8 | Done | Publishing, deadline changes, removals, TA access and grades are audit-logged. | All |
-| PROF-9 | Done | The professor broadcasts to one project or to all their projects in the course; students and TAs are notified and see it in chat. | Habiba, Nadine (built by Zina) |
+| ID | Status | Where, or what is missing |
+| --- | --- | --- |
+| FR-26, FR-27 | Done | Dashboard, and milestones with a description, deliverable types and date checks. |
+| FR-28 | Done | The professor picks students from the Admin's imported accounts or adds them by email. Unknown emails go to the Admin. |
+| FR-29, FR-30 | Done | Team rules, and TA access for each project as Comment-only or Full review. |
+| FR-31, FR-32 | Done | Project health, and reports as CSV and PDF. The PDF prints Western letters only, so use the CSV for Arabic names. |
+| FR-33, FR-34 | Done | Audit log for sensitive actions, and broadcasts to a project or course. |
 
 ## Teams and membership
 
-| ID | Status | Where, or what is missing | Owner |
-| --- | --- | --- | --- |
-| TEAM-1 | Done | Send, accept, decline, withdraw; at most 5 pending. | Zina |
-| TEAM-2 | Done | Requests close at the formation deadline. | Zina |
-| TEAM-3 | Done | At the deadline teams lock and pending requests are cancelled (`teams:lock`, every 15 minutes). | Zina |
-| TEAM-4 | Done | Auto mode places students without a team at random, then forms new teams that reach the minimum; the professor hears who is left. Manual mode only tells the professor. | Zina |
-| TEAM-5 | Done | Professor Teams assigns or replaces the leader; there is no vote. | Jana (built by Zina) |
-| TEAM-6 | Partial | Only the leader submits, and can't remove members in academic projects. Tasks and the board are not built (see Tasks). | Zina, Jana |
-| TEAM-7 | Done | New teams are named Team N. | Zina |
-| TEAM-8 | Done | Students send a leave request; the professor approves (optionally into another team) or rejects it. | Zina, Jana |
-| TEAM-9 | Done | Remove or move with confirmation. Open tasks go to the teammate with the lightest workload, finished work stays credited, the team is notified. | Jana (built by Zina) |
-| TEAM-10 | Done | Locks, removals, moves, merges and splits warn when a team drops below the minimum, without blocking. | Zina, Jana |
-| TEAM-11 | Done | Move, swap, change leader, rename, merge or split, each confirmed and audit-logged. A team that already submitted work can't be merged away. | Jana (built by Zina) |
-| TEAM-12 | Done | Invite by email or username with expiry, join code and link, join requests, remove members. Leadership transfer isn't built. | Zina |
-| TEAM-13 | Done | Invitation statuses with clear messages for expired and cancelled ones. | Zina |
-| TEAM-14 | Missing | Dropping a course isn't handled like a removal. | Habiba, Jana |
+| ID | Status | Where, or what is missing |
+| --- | --- | --- |
+| FR-35 to FR-38 | Done | Requests (5 pending at most), the lock at the deadline, and Auto and Manual placement. |
+| FR-39 to FR-45 | Done | Leaders, team names, leave requests, removing, moving, merging and splitting, with warnings below the minimum size. |
+| FR-46, FR-47 | Done | Invitations that expire after 7 days, join code, join requests, removing members, handing over leadership, and leaving. |
+| FR-48 | Done | Someone removed from a project can still read their own records until the retention period ends. |
 
 ## Tasks and blockers
 
-| ID | Status | Where, or what is missing | Owner |
-| --- | --- | --- | --- |
-| TSK-1 to TSK-9 | Done | Tasks live in the database: official tasks from the professor or a full-review TA, sub-tasks from the leader, own tasks in independent projects; title, description, assignee, due date, priority and files; four columns with Changes requested, Blocked and Overdue flags; only reviewers mark official work done; status history; overdue reminders with no penalty (`tasks:overdue`); comments with @mentions; My Tasks and the Team Board. | Jana (built by Zina) |
-| TSK-10 | Done | Students report Technical, Academic, Team, Resources or Other blockers (20 to 2,000 characters). TAs and the professor, or the independent leader, acknowledge, answer, resolve or reopen them. | Jana, Habiba (built by Zina) |
+| ID | Status | Where, or what is missing |
+| --- | --- | --- |
+| FR-49 to FR-57 | Done | Official tasks, sub-tasks, four columns, flags, history, overdue notices, comments, mentions, My Tasks and Team Board. |
+| FR-58 | Done | Blockers in five categories, which staff or the independent leader acknowledge, answer and resolve. |
 
 ## Submissions, review and grades
 
-| ID | Status | Where, or what is missing | Owner |
-| --- | --- | --- | --- |
-| SUB-1 | Done | Only the academic team leader submits. | Zina, Nadine |
-| SUB-2 | Done | Resubmit before the deadline; every version kept with submitter and time; success only after storage is checked. | Zina, Nadine |
-| SUB-3 | Done | After the deadline a team without a submission can hand in once, marked Late with no penalty. Changing a version after the deadline waits on DEC-02. | Zina, Nadine |
-| SUB-4 | Done | The six statuses. | Nadine |
-| SUB-5 | Done | Review queue sorted by deadline with filters; professor and TAs notified. | Nadine |
-| SUB-6 | Done | Professor review, drafts, rubric, final grade. | Nadine |
-| SUB-7 | Done | The TA review page shows every version and writes feedback through `/ta/submissions/{id}/review`, with no grade fields. | Habiba, Nadine (built by Zina) |
-| SUB-8 | Done | The professor's decision is final. | Nadine |
-| SUB-9 | Done | Team grade, optional individual adjustment with reason, locked once released. | Nadine, Zina |
-| SUB-10 | Done | Grade disputes are by email, outside the app. | — |
-| SUB-11 | Done | The team is notified of feedback and status changes. | Nadine |
+| ID | Status | Where, or what is missing |
+| --- | --- | --- |
+| FR-59 to FR-61 | Done | Only the academic leader submits. Every version is kept. Submissions close at the deadline unless the professor enters an extension. |
+| FR-62 to FR-66 | Done | Six statuses, the review queue, drafts, TA feedback without grades, and the professor's final decision. |
+| FR-67 to FR-69 | Done | Team grade with one decimal place and optional adjustments, locked once released. Disputes are by email. |
 
 ## Deadlines, communication and files
 
-| ID | Status | Where, or what is missing | Owner |
-| --- | --- | --- | --- |
-| DLN-1 | Done | Whole-team extensions entered by the professor. | Nadine |
-| DLN-2 | Done | Original dates kept; extended date shown everywhere; team notified. | Nadine, Zina |
-| DLN-3 | Done | Reminders 3 days and 1 day before, which the professor can turn off. | Nadine |
-| DLN-4 | Partial | Calendar data and a downloadable calendar file exist. There's no calendar page in the app, and no personal reminders. | Zina, Nadine |
-| DLN-5 | Done | Each team has a project chat shared with its TAs and professor, plus professor broadcasts. Task comments are on each task. There are no private messages. | Jana (built by Zina) |
-| DLN-6 | Done | The Notifications page lists the stored notifications and Admin announcements, links to each item, and saves read and dismiss. | Raghad (built by Zina) |
-| DLN-7 | Done | 25 MB, many types, every version kept, the draft is kept after a failed upload. | Zina, Nadine |
+| ID | Status | Where, or what is missing |
+| --- | --- | --- |
+| FR-70 to FR-72 | Done | Whole-team extensions that keep the original date, and reminders 3 days and 1 day before. |
+| FR-73 | Done | A calendar page for students, professors and TAs, with personal reminders. |
+| FR-74, FR-75 | Done | Project chat, task comments, broadcasts, and notifications in the app and by email with preferences. |
+| FR-76 | Done | The listed file types up to 25 MB each, stored in the database. |
 
 ## Teaching assistants
 
-| ID | Status | Where, or what is missing | Owner |
-| --- | --- | --- | --- |
-| TA-1 | Done | The TA dashboard shows assigned projects, teams, the review queue, blockers, issues, notifications and an empty state, all from the database. | Habiba (built by Zina) |
-| TA-2 | Done | TAs see only projects they're assigned to, also by direct URL. | Habiba, Nadine |
-| TA-3 | Done | The TA dashboard lists deadlines in the next 7 days and missed ones from the last 14, with extensions applied. | Habiba (built by Zina) |
-| TA-4 | Done | TAs write in the project chat of their assigned teams. | Jana (built by Zina) |
-| TA-5 | Done | The Issues page saves reports with project, team, description and date; the professor sets the status on Professor Teams and the TA sees it. | Habiba (built by Zina) |
-| TA-6 | Done | Comment-only or full review checked on every action; removing access is immediate. | Habiba, Nadine |
-| TA-7 | Done | A full-review TA creates official tasks on a team's board, which students see. The Tasks page lists open work, review first. | Habiba, Jana (built by Zina) |
+| ID | Status | Where, or what is missing |
+| --- | --- | --- |
+| FR-77 to FR-82 | Done | Dashboard, assigned projects only, deadlines, chat, issues, and the two permission levels. |
+| FR-83 | Done | A full-review TA can create official tasks. |
 
 ## Risk and contribution
 
-| ID | Status | Where, or what is missing | Owner |
-| --- | --- | --- | --- |
-| RSK-1 | Partial | Logistic regression with reasons and fixed bands. No reviewed training data was supplied, so it reports "unavailable" until a model is approved. | Nadine |
-| RSK-2 | Done | Alerts go only to the project's people. | Nadine |
-| RSK-3 | Done | Completed tasks, uploads and comments, never a grade. GitHub evidence (Should) isn't built. | Nadine |
-| RSK-4 | Missing (Could) | — | — |
+| ID | Status | Where, or what is missing |
+| --- | --- | --- |
+| FR-84, FR-102 | Partial | The calculation, bands, reasons and local service are built. No reviewed training data was supplied, so there is no approved model and Risk Radar shows no estimate. |
+| FR-85, FR-86 | Done | Alerts go only to the project's people. Evidence is listed by kind and never added into a score. |
+| FR-87 | Not built | “Could, if time allows”: dependency tracking, meeting-to-tasks, smart assignment. |
 
 ## Administration and dashboards
 
-| ID | Status | Where, or what is missing | Owner |
-| --- | --- | --- | --- |
-| ADM-1 | Done | Student and staff CSV import with preview and conflicts; imported students go on their course roster. | Habiba |
-| ADM-2 | Done | Deactivation and project records; deletion follows PRJ-8 and DEC-01. | Habiba |
-| ADM-3 | Done | Semesters, courses, offerings, ownership transfer. | Habiba |
-| ADM-4 | Missing | The Admin's project views aren't audit-logged. | Habiba |
-| DSH-1 | Done | Student Dashboard. | Zina |
-| DSH-2 | Done | One role-based navbar; restricted pages show the access-denied page. | Zina |
-| DSH-3 | Partial | Done on Zina's and Nadine's pages; pages on sample data have no real loading or error states. | All |
-| DSH-4 | Done | Generic access-denied page with a link to report a problem. | Zina |
-
-## Non-functional requirements
-
-| ID | Status | Notes |
+| ID | Status | Where, or what is missing |
 | --- | --- | --- |
-| NFR-19, SR-1 | Done | bcrypt, at least 8 characters. |
-| NFR-20 | Done | Five wrong passwords for one email pause sign-in for five minutes. |
-| NFR-21 | Missing (Should) | Two-factor sign-in for Admins. |
-| NFR-22, DR-3 | Done | Audit log entries can't be edited or deleted. |
-| NFR-23 | Partial | HTTP-only cookies, regenerated at sign-in. Set `SESSION_SECURE_COOKIE=true` on the hosted server. |
-| NFR-24, IR-8 | Hosting | HTTPS is the host's job; local development uses HTTP. |
-| NFR-26, SR-3 | Done | Blade escaping, query bindings, CSRF on every form, server validation. |
-| NFR-27 | Done | Sign-in, sign-up, password reset and uploads are rate-limited. |
-| NFR-30 | Done | Submissions, reviews, extensions, team changes and the lock run in transactions. |
-| NFR-31, NFR-32 | Hosting | Backups and restore tests need the hosted server. |
-| NFR-35 | Done | Notifications are queued and retried; run `php artisan queue:work`. |
-| NFR-41 | Done | Profile's reduce-motion setting and the system setting. |
-| NFR-42 | Done | Help is in the navbar on every page. |
-| NFR-43 | Partial | Student Dashboard, Milestones, Team, Profile and the access-denied page fit 360 px. Other pages weren't checked. |
-| NFR-48, IR-3 | Not tested | The app targets MySQL 8 or MariaDB; all tests ran on SQLite. |
-| NFR-59 | Done | `teams:lock`, `academic:remind`, `academic:refresh-risk` are scheduled; run `php artisan schedule:work`. |
-| NFR-60, NFR-61 | Missing (Should, Could) | Text isn't in language files yet, so there's no Arabic. |
-| NFR-62 | Done | The Profile's date and time format; times in the app's time zone. |
+| FR-88 to FR-90 | Done | CSV imports with preview and conflicts, record management, semesters, courses and ownership transfer. |
+| FR-91 | Done | The Admin opens a project for support with a reason, and it is logged. |
+| FR-92 to FR-95 | Done | Student Dashboard, navigation by role, page states, and an access page where people can request access or report a problem. |
 
-Performance targets (NFR-1, NFR-11 to NFR-18) haven't been measured; section 7.9 says the team agrees the measurement
-setup first.
+## Interfaces
 
-## Decisions still open
+| ID | Status | Where, or what is missing |
+| --- | --- | --- |
+| FR-96, FR-100 | Done | Responsive pages, CSV import, and CSV and PDF export. |
+| FR-97, FR-98 | Not tested | Built for MySQL 8, with LONGBLOB columns for files. All tests ran on SQLite, so a run on MySQL is still needed, including a 25 MB file. |
+| FR-99 | Not tested | `.env.example` points to Mailpit. Messages were checked in tests, not in a real inbox. |
+| FR-101 | Partial | Optional commit counts are built and tested with a stand-in, not against GitHub. Students type their own GitHub username, so it isn't proof of identity. |
+| FR-103 | Partial | Notifications are polled every minute. HTTPS has to be set up on the demonstration computer (see `docs/operations.md`). |
 
-DEC-01 (permanent deletion), DEC-02 (resubmission after the deadline), DEC-03 (who sees other teams' risk and
-contribution), DEC-04 (several projects in one course), DEC-05 (TA invitation context), DEC-07 (risk weights), DEC-08
-(MariaDB), DEC-09 (Replay), DEC-10 (retention). PROF-3 is decided: the Admin imports accounts, the professor picks each project's students.
+## Student course assistant
+
+| ID | Status | Where, or what is missing |
+| --- | --- | --- |
+| FR-104 to FR-113 | Partial | Built, with permission checks, references, no stored conversations and clear states. It is off by default and was tested with stand-ins, because Ollama and Chroma weren't installed. |
+| FR-114, FR-115 | Not tested | 50 questions are in `docs/assistant-evaluation`. A person has to review them, then run the evaluation with the real models. |
+
+## Performance
+
+| ID | Status | Where, or what is missing |
+| --- | --- | --- |
+| NFR-01, NFR-02, NFR-04 | Partial | Dec 18, SQLite, 20 people at once: 95% of searches within 1.57 s (limit 2 s), file lists within 1.85 s (limit 3 s), 20 submissions of 1 MB in 8.4 s (limit 60 s). Not measured on MySQL. |
+| NFR-03, NFR-05 | Not tested | Risk calculation time, and slowdown at peak load. |
+| NFR-06 | Done | `AcceptanceSeeder` and `php artisan acceptance:measure`. |
+| NFR-07, NFR-08 | Done | Cached course list and Admin figures, and database indexes. |
+
+## Security
+
+| ID | Status | Where, or what is missing |
+| --- | --- | --- |
+| NFR-09 to NFR-12 | Done | Hashed passwords, a 15-minute lockout after five failures, optional two-factor sign-in for Admins, and the audit log. |
+| NFR-13, NFR-14 | Set-up | Cookies are HTTP-only. Set `SESSION_SECURE_COOKIE=true` and use HTTPS. |
+| NFR-15 to NFR-17 | Done | Authorized access, escaping, query bindings, server validation, and rate limits. |
+| NFR-18 | Partial | On Dec 18 `composer audit` listed 12 PHP packages and `npm audit` listed 2 (Vite and ws) with known vulnerabilities. They need updating. |
+
+## Reliability
+
+| ID | Status | Where, or what is missing |
+| --- | --- | --- |
+| NFR-19 | Not tested | Depends on the demonstration itself. |
+| NFR-20, NFR-23 to NFR-25 | Done | Transactions, drafts kept after a failure, plain error pages, and queued retries. |
+| NFR-21 | Partial | Daily backups, keeping 7 daily and 4 weekly copies, are built. They need the scheduler running and MySQL. |
+| NFR-22 | Not done | A person has to do one restore test before submission. The steps are in `docs/operations.md`. |
+
+## Usability
+
+| ID | Status | Where, or what is missing |
+| --- | --- | --- |
+| NFR-26, NFR-28 to NFR-33 | Done | Shared components, labels beside colours, confirmations, short paths, reduced motion, Help on every page, and layouts that fit 360 px. |
+| NFR-27 | Partial | Labels, contrast tokens and keyboard use were checked on the main pages. There was no full WCAG 2.1 AA audit or screen reader test. |
+
+## Maintainability
+
+| ID | Status | Where, or what is missing |
+| --- | --- | --- |
+| NFR-34 to NFR-36 | Done | MVC, shared styles, and settings in `.env`. |
+| NFR-37 | Partial | Automated tests cover every listed flow. The phase 2 Testing Document is a separate deliverable. |
+| NFR-38 | Partial | Laravel 13 and PHP 8.5 are used. MySQL 8 is not tested yet. |
+| NFR-39 | Not tested | Only a Chromium browser was used. Firefox, Safari and real phones remain. |
+| NFR-40 | Partial | Technical notes are in `docs`. The System Design Document is a separate deliverable. |
+
+## Privacy, operations and language
+
+| ID | Status | Where, or what is missing |
+| --- | --- | --- |
+| NFR-41 | For the team | Check the university's rules on student data. |
+| NFR-42 to NFR-45 | Done | People can see their stored data and ask for corrections. Credits are in `docs/credits.md`. Risk and contribution never become grades. |
+| NFR-46 to NFR-49 | Done | 90-day logs, the Admin System page, deployment steps, and a monitored scheduler. |
+| NFR-50 | Partial | Only the tour, assistant and error pages keep their text in language files. |
+| NFR-51 | Not built | “Could”: right-to-left layout. |
+| NFR-52, NFR-53 | Done | The date format people choose, and neutral wording. |
+
+## Retention and data security
+
+| ID | Status | Where, or what is missing |
+| --- | --- | --- |
+| NFR-54 to NFR-60 | Done | Retention, history, a read-only audit log, import rules, and protection against injection and forged requests. |
+| NFR-61, NFR-62 | Done | Uploads are checked and stored in the database, downloads need permission, and sessions last 30 minutes. |

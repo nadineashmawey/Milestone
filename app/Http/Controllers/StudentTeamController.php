@@ -47,6 +47,10 @@ class StudentTeamController extends Controller
     {
         $message = $this->teams->apply($request->project, $request->student, $request->action(), $item, $request->validated());
 
+        if ($request->action() === 'leave-project') {
+            return redirect()->route('student.projects.index')->with('status', $message);
+        }
+
         return redirect()->route('student.team.show', $project)->with('team_status', $message);
     }
 

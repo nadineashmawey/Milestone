@@ -29,7 +29,9 @@
 .st-join { align-items: start !important; }
 .st-join-message { margin-top: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-control); background: var(--color-page); color: var(--as-ink-2); font-size: var(--font-small); }
 .st-remove { color: var(--color-danger-text); }
-.st-transfer { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-3); }
+.st-transfer { margin-top: var(--space-3); }
+.st-transfer > summary { padding-block: var(--space-3); cursor: pointer; font-weight: 600; }
+.st-transfer > form { display: grid; gap: var(--space-3); justify-items: start; padding-top: var(--space-2); }
 
 /* Forms */
 .st-send { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: var(--space-3); margin-top: var(--space-5); }

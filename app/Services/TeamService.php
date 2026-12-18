@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AuditLog;
 use App\Models\JoinRequest;
 use App\Models\LeaveRequest;
 use App\Models\Project;
@@ -321,7 +322,8 @@ final class TeamService
             $leader = $team->leader;
 
             return match ($action) {
-                'invite', 'cancel-invitation', 'approve-join', 'decline-join', 'remove-member' => $leader?->is($viewer) ? null : 'Only the project leader, '.($leader?->name ?? 'the creator').', can manage members and invitations.',
+                'invite', 'cancel-invitation', 'approve-join', 'decline-join', 'remove-member', 'transfer-leadership' => $leader?->is($viewer) ? null : 'Only the project leader, '.($leader?->name ?? 'the creator').', can manage members and invitations.',
+                'leave-project' => $leader?->is($viewer) ? 'Transfer leadership to another member before you leave.' : null,
                 default => 'That action is only for academic teams.',
             };
         }
@@ -423,6 +425,11 @@ final class TeamService
                 }
 
                 return null;
+
+            case 'transfer-leadership':
+                $member = $team?->members()->where('users.id', (int) ($input['member'] ?? 0))->first();
+
+                return $member && $member->id !== $team->leader_id ? null : ['member', 'Choose another member of the project.'];
 
             case 'remove-member':
                 $member = $team?->members()->where('users.id', (int) $item)->first();
@@ -526,6 +533,24 @@ final class TeamService
                     $this->notify($request->user, $approved ? $viewer->name.' approved your request. You joined '.$project->title.'.' : $viewer->name.' declined your request to join '.$project->title.'.', $project, $approved ? null : route('student.dashboard'));
 
                     return $request->user->name.($approved ? ' joined the project.' : '’s request was declined.');
+
+                case 'transfer-leadership':
+                    $member = $team->members()->where('users.id', (int) $input['member'])->firstOrFail();
+                    $team->update(['leader_id' => $member->id]);
+                    $project->update(['owner_id' => $member->id]); // the project follows its leader, also if the creator leaves
+                    AuditLog::record($viewer, 'project.leadership_transferred', $project, ['from' => $viewer->id, 'to' => $member->id]);
+                    $this->activity->record($viewer, 'project.leader_changed', $project, $member, ['text' => 'made '.$member->name.' the project leader']);
+                    $this->notify($member, $viewer->name.' made you the leader of '.$project->title.'.', $project);
+
+                    return $member->name.' leads the project now.';
+
+                case 'leave-project':
+                    $team->members()->detach($viewer->id);
+                    Task::where('team_id', $team->id)->where('assignee_id', $viewer->id)->where('status', '!=', 'done')->update(['assignee_id' => null]);
+                    $this->activity->record($viewer, 'project.member_left', $project, $viewer, ['text' => 'left the project']);
+                    $this->notify($team->leader, $viewer->name.' left '.$project->title.'. Their open tasks have no assignee now.', $project);
+
+                    return 'You left '.$project->title.'. Your finished work stays credited to you.';
 
                 case 'remove-member':
                     $member = $team->members()->where('users.id', (int) $item)->firstOrFail();

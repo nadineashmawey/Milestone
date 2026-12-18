@@ -300,6 +300,23 @@ class StudentTeamTest extends TestCase
         $this->actingAs($salma)->get(self::INDEPENDENT)->assertNotFound();
     }
 
+    public function test_a_leader_transfers_leadership_and_then_leaves(): void
+    {
+        $malek = $this->user('malek');
+        $this->as('aya')->post(self::INDEPENDENT.'/leave-project', ['confirmed' => 1])->assertForbidden();
+        $this->from(self::INDEPENDENT)->post(self::INDEPENDENT.'/leadership', ['member' => $this->user('aya')->id, 'confirmed' => 1])->assertSessionHasErrors('member');
+        $this->from(self::INDEPENDENT)->post(self::INDEPENDENT.'/leadership', ['member' => $malek->id])->assertSessionHasErrors('confirmed');
+        $this->post(self::INDEPENDENT.'/leadership', ['member' => $malek->id, 'confirmed' => 1])->assertSessionHasNoErrors();
+        $this->assertSame($malek->id, $this->campus()->teams()->first()->leader_id);
+        $this->assertSame($malek->id, $this->campus()->owner_id);
+
+        // The old leader is a member like any other now.
+        $this->post(self::INDEPENDENT.'/leadership', ['member' => $malek->id, 'confirmed' => 1])->assertForbidden();
+        $this->post(self::INDEPENDENT.'/leave-project', ['confirmed' => 1])->assertRedirect();
+        $this->get(route('student.projects.index'))->assertOk()->assertSee('Your finished work stays credited to you.');
+        $this->get(self::INDEPENDENT)->assertNotFound();
+    }
+
     public function test_members_see_a_restriction_and_the_server_refuses_leader_actions(): void
     {
         $this->as('malek')->get(self::INDEPENDENT)

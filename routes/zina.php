@@ -43,6 +43,8 @@ Route::prefix('/student/projects/{project}/team')->name('student.team.')->middle
         Route::post('/invitations/{item}/cancel', 'act')->name('cancel-invitation');
         Route::post('/join-requests/{item}/approve', 'act')->name('approve-join');
         Route::post('/join-requests/{item}/decline', 'act')->name('decline-join');
+        Route::post('/leadership', 'act')->name('transfer-leadership');
+        Route::post('/leave-project', 'act')->name('leave-project');
         Route::post('/members/{item}/remove', 'act')->name('remove-member');
     });
 

@@ -20,6 +20,8 @@
                 <a class="ms-button ms-button--primary projects-create" href="{{ route('student.projects.create') }}"><span aria-hidden="true">＋</span> New independent project</a>
             </header>
 
+            @if (session('status'))<x-alert tone="success" :title="session('status')" />@endif
+
 
             @if ($total)
                 <form method="get" action="{{ route('student.projects.index') }}" class="projects-filter" role="search">

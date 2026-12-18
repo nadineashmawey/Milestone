@@ -58,6 +58,8 @@ class TeamActionRequest extends FormRequest
             'send' => ['student' => ['required', Rule::in(array_map('strval', $this->teams()->classmates(
                 $this->project, $this->student, app(StudentProjects::class)->teamOf($this->project, $this->student),
             )->pluck('id')->all()))]],
+            'transfer-leadership' => ['member' => ['required', 'integer'], 'confirmed' => ['accepted']],
+            'leave-project' => ['confirmed' => ['accepted']],
             'leave' => ['reason' => ['required', 'string', 'min:10', 'max:500']],
             'invite' => ['identifier' => ['required', 'string', 'max:150', 'regex:/^([^@\s]+@[^@\s]+\.[^@\s]+|[a-z0-9._-]{3,30})$/i']],
             'accept' => ['confirmed' => ['nullable', 'boolean']],
