@@ -14,6 +14,7 @@
         @if (session('success'))
             <x-alert tone="success" :title="session('success')" />
         @endif
+        @if (session('unknown_students'))<x-alert tone="info" title="Some students aren’t on the course roster"><p>{{ session('unknown_students') }}. The Admin was told and can import them. Add them to the project after that.</p></x-alert>@endif
         @error('status')<x-alert tone="error" :title="$message" />@enderror
 
         <header class="as-head">

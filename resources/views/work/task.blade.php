@@ -11,6 +11,18 @@
     $staff = in_array($role, ['professor', 'reviewer', 'ta'], true);
     $steps = array_keys(\App\Models\Task::STATUSES);
     $at = array_search($task->status, $steps, true);
+    $reviewer = $academic ? ($task->official ? 'the professor or a full-review TA' : 'the team leader') : 'the team leader';
+    $yours = $task->assignee_id !== null && $task->assignee_id === auth()->id();
+    $who = $task->assignee?->name ?? 'The assignee';
+    $nextStep = match (true) {
+        $task->status === 'done' => 'Nothing. This task is done.',
+        $task->status === 'in_review' => in_array('done', $moves, true) ? 'Review it, then mark it done or request changes.' : 'Wait for '.$reviewer.' to review it.',
+        $task->assignee_id === null => 'Someone needs to be assigned before work starts.',
+        (bool) $task->blocked => 'Solve the blocker, then carry on.',
+        (bool) $task->changes_requested => ($yours ? 'Make the requested changes' : $who.' makes the requested changes').', then '.($yours ? 'send' : 'sends').' it for review again.',
+        $task->status === 'to_do' => $yours ? 'Start work when you’re ready.' : $who.' starts work.',
+        default => $yours ? 'Finish the work, add your files, then send it for review.' : $who.' finishes the work and sends it for review.',
+    };
     $example = strtok((string) $team->members->first()?->name, ' ') ?: 'Aya';
 @endphp
 
@@ -18,10 +30,13 @@
 <main id="main" class="work-page"><div class="work-container work-task-page">
     <a class="work-back" href="{{ route('work.board', ['project' => $project->id, 'team' => $team->id]) }}">← {{ $team->name }} board</a>
 
+    @if (session('status'))<x-alert tone="success" :title="session('status')" />@endif
+    @if ($errors->any())<x-alert tone="error" :title="$errors->first()" />@endif
+
+    <div data-task class="work-task-body">
     <header class="work-heading">
         <div>
             <div class="work-flags">
-                <x-badge :tone="['to_do' => 'neutral', 'in_progress' => 'info', 'in_review' => 'review', 'done' => 'success'][$task->status]">{{ $task->statusLabel() }}</x-badge>
                 @if ($task->official)<x-badge tone="info">Official task</x-badge>@endif
                 @if ($task->changes_requested)<x-badge tone="warning">Changes requested</x-badge>@endif
                 @if ($task->blocked && $task->status !== 'done')<x-badge tone="danger">Blocked</x-badge>@endif
@@ -32,28 +47,22 @@
         </div>
     </header>
 
-    @if (session('status'))<x-alert tone="success" :title="session('status')" />@endif
-    @if ($errors->any())<x-alert tone="error" :title="$errors->first()" />@endif
-
     <div class="work-task-grid">
         <div class="work-task-main">
-            <section class="work-card">
-                <h2>Description</h2>
-                <p class="work-text">{{ $task->description ?: 'No description.' }}</p>
-                @if ($task->parent)<p class="work-meta">Sub-task of <a href="{{ route('work.tasks.show', $task->parent->id) }}">{{ $task->parent->title }}</a></p>@endif
+            <section class="work-card work-status">
+                <h2>Status</h2>
                 <ol class="work-road" aria-label="Progress">
                     @foreach (\App\Models\Task::STATUSES as $key => $label)
                         <li class="{{ $loop->index < $at ? 'is-done' : ($loop->index === $at ? 'is-current' : '') }}" @if($loop->index === $at) aria-current="step" @endif>{{ $label }}</li>
                     @endforeach
                 </ol>
+                <p class="work-next"><strong>Next step:</strong> {{ $nextStep }}</p>
                 @if ($moves)
                     <div class="work-moves">
                         @foreach (array_diff($moves, ['changes']) as $to)
                             <form method="post" action="{{ route('work.tasks.status', $task->id) }}">@csrf<input type="hidden" name="status" value="{{ $to }}"><button class="ms-button {{ in_array($to, ['done', 'in_review'], true) ? 'ms-button--primary' : '' }}" type="submit">{{ ['to_do' => 'Back to To do', 'in_progress' => $task->status === 'to_do' ? 'Start work' : ($task->status === 'done' ? 'Reopen' : 'Back to In progress'), 'in_review' => 'Send for review', 'done' => 'Mark done'][$to] }}</button></form>
                         @endforeach
                     </div>
-                @elseif ($task->status === 'in_review' && $academic && $task->official)
-                    <p class="work-note">Waiting for the professor or a full-review TA.</p>
                 @endif
                 @if (in_array('changes', $moves, true))
                     <form id="review" method="post" action="{{ route('work.tasks.status', $task->id) }}" class="work-form">@csrf
@@ -62,6 +71,12 @@
                         <button class="ms-button" type="submit">Request changes</button>
                     </form>
                 @endif
+            </section>
+
+            <section class="work-card">
+                <h2>Description</h2>
+                <p class="work-text">{{ $task->description ?: 'No description.' }}</p>
+                @if ($task->parent)<p class="work-meta">Sub-task of <a href="{{ route('work.tasks.show', $task->parent->id) }}">{{ $task->parent->title }}</a></p>@endif
             </section>
 
             @if ($task->subtasks->isNotEmpty())
@@ -78,8 +93,10 @@
                 @endforelse
                 @if ($canAttach)
                     <form method="post" action="{{ route('work.tasks.files', $task->id) }}" enctype="multipart/form-data" class="work-form">@csrf
-                        <label class="ms-field__label" for="task-file">Add a file</label>
-                        <input id="task-file" type="file" name="file" required accept=".{{ implode(',.', $fileTypes) }}">
+                        <label class="ms-drop" data-drop for="task-file">
+                            <input id="task-file" type="file" name="file" required accept=".{{ implode(',.', $fileTypes) }}">
+                            <strong>Add a file</strong><span data-drop-name>Drop it here or click to choose</span>
+                        </label>
                         <small class="ms-field__help">PDF, DOCX, XLSX, PPTX, TXT, CSV, PNG, JPG or ZIP, up to 25 MB. Put code in a ZIP file.</small>
                         <button class="ms-button" type="submit">Upload</button>
                     </form>
@@ -135,6 +152,7 @@
                 </ol>
             </section>
         </aside>
+    </div>
     </div>
 </div></main>
 @endsection

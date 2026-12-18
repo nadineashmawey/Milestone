@@ -32,8 +32,6 @@ class StoreProjectRequest extends FormRequest
 
     public const FORMATION = ['Students choose', 'Professor assigns', 'Random'];
 
-    public const LATE_POLICIES = ['Allow with a Late flag', 'Block after deadline'];
-
     public const PERMISSIONS = ['Comment only', 'Full review'];
 
     public function authorize(): bool
@@ -87,13 +85,13 @@ class StoreProjectRequest extends FormRequest
 
             'milestones' => [$this->publishing() ? 'required' : 'nullable', 'array', $this->publishing() ? 'min:1' : 'min:0', 'max:12'],
             'milestones.*.name' => [$required, 'nullable', 'string', 'max:120'],
+            'milestones.*.description' => ['nullable', 'string', 'max:1000'],
             'milestones.*.deadline' => [$required, 'nullable', 'date'],
             'milestones.*.deliverable_types' => [$this->publishing() ? 'required' : 'nullable', 'array', $this->publishing() ? 'min:1' : 'min:0'],
             'milestones.*.deliverable_types.*' => [Rule::in(array_keys(Milestone::DELIVERABLE_TYPES))],
             'milestones.*.weight' => [$required, 'nullable', 'integer', 'min:1', 'max:100'],
 
             'grade' => [$required, 'nullable', 'integer', 'min:1', 'max:1000'],
-            'late_policy' => ['nullable', Rule::in(self::LATE_POLICIES)],
             'criteria' => ['array', 'max:20'],
             'criteria.*.name' => ['required', 'string', 'max:120'],
             'criteria.*.points' => ['required', 'integer', 'min:1', 'max:1000'],
@@ -105,6 +103,7 @@ class StoreProjectRequest extends FormRequest
             'formation' => ['nullable', Rule::in(self::FORMATION)],
             'team_deadline' => [$required, 'nullable', 'date'],
             'leftover' => [$required, 'nullable', Rule::in(array_keys(self::LEFTOVER))],
+            'student_emails' => ['nullable', 'string', 'max:10000'],
             'students' => ['nullable', 'array'],
             'students.*' => ['integer', 'distinct', Rule::exists('course_user', 'user_id')->where('course_id', $this->input('course'))->where('role', 'student')],
             'tas' => ['nullable', 'array', 'max:2'], // PROF-5: at most two TAs a project
@@ -177,6 +176,7 @@ class StoreProjectRequest extends FormRequest
             'team_deadline' => 'team-choosing deadline',
             'leftover' => 'what happens when the deadline passes',
             'milestones.*.name' => 'milestone name',
+            'milestones.*.description' => 'milestone description',
             'milestones.*.deadline' => 'milestone deadline',
             'milestones.*.deliverable_types' => 'deliverable type',
             'milestones.*.weight' => 'milestone weight',

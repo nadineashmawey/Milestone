@@ -11,17 +11,21 @@ use App\Models\User;
 use App\Services\CourseAccess;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class AdminAcademicController extends Controller
 {
+    private const LIST = 'admin.academic';
+
     public function index(): JsonResponse
     {
-        return response()->json([
-            'semesters' => Semester::with(['offerings.course' => fn ($query) => $query->withCount('projects'), 'offerings.professors', 'offerings.teachingAssistants'])->latest('starts_on')->get(),
-            'courses' => Course::with('eligibleProfessors')->orderBy('code')->get(),
-        ]);
+        // NFR-07: kept for a minute and cleared by every change made here.
+        return response()->json(Cache::remember(self::LIST, 60, fn () => [
+            'semesters' => Semester::with(['offerings.course' => fn ($query) => $query->withCount('projects'), 'offerings.professors', 'offerings.teachingAssistants'])->latest('starts_on')->get()->toArray(),
+            'courses' => Course::with('eligibleProfessors')->orderBy('code')->get()->toArray(),
+        ]));
     }
 
     public function storeSemester(Request $request): JsonResponse
@@ -34,6 +38,7 @@ class AdminAcademicController extends Controller
 
             return $semester;
         });
+        Cache::forget(self::LIST);
 
         return response()->json($semester, 201);
     }
@@ -47,6 +52,7 @@ class AdminAcademicController extends Controller
             $semester->update($data);
             AuditLog::record($request->user(), 'semester.updated', $semester, ['before' => $before, 'after' => $semester->fresh()->toArray()]);
         });
+        Cache::forget(self::LIST);
 
         return response()->json($semester->fresh());
     }
@@ -74,6 +80,7 @@ class AdminAcademicController extends Controller
 
             return $course;
         });
+        Cache::forget(self::LIST);
 
         return response()->json($course->load('eligibleProfessors'), 201);
     }
@@ -96,6 +103,7 @@ class AdminAcademicController extends Controller
             app(CourseAccess::class)->setProfessors($course, $professors);
             AuditLog::record($request->user(), 'course.updated', $course, ['professor_ids' => $professors]);
         });
+        Cache::forget(self::LIST);
 
         return response()->json($course->fresh()->load('eligibleProfessors'));
     }
@@ -128,6 +136,7 @@ class AdminAcademicController extends Controller
 
             return $offering;
         });
+        Cache::forget(self::LIST);
 
         return response()->json($offering->load(['course', 'semester', 'professors', 'teachingAssistants']), 201);
     }
@@ -144,6 +153,7 @@ class AdminAcademicController extends Controller
                 'ta_id' => $ta->id, 'reason' => 'Course removal revoked related project access',
             ]);
         });
+        Cache::forget(self::LIST);
 
         return response()->json(['revoked' => true]);
     }

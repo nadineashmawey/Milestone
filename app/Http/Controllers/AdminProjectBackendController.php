@@ -63,7 +63,7 @@ class AdminProjectBackendController extends Controller
         if ($record->trashed()) {
             $record->restore();
         }
-        $record->update(['status' => $record->completed_at ? 'completed' : 'active', 'archived_at' => null]);
+        $record->update(['status' => $record->completed_at ? 'completed' : ($record->published_at ? 'active' : 'draft'), 'archived_at' => null]);
         AuditLog::record($request->user(), 'project.restored', $record);
 
         return response()->json($record);

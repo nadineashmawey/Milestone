@@ -137,7 +137,7 @@
                                             @php($receipt = session('submission_receipt'))
                                             <div id="receipt" tabindex="-1">
                                                 <x-alert tone="success" title="Version {{ $receipt['number'] }} received">
-                                                    <p>Submitted by {{ $receipt['submitter'] }} on {{ $receipt['when'] }} and sent to {{ $reviewers }} for review. Every earlier version is kept.@if ($receipt['late']) It’s marked Late, with no automatic penalty.@endif</p>
+                                                    <p>Submitted by {{ $receipt['submitter'] }} on {{ $receipt['when'] }} and sent to {{ $reviewers }} for review. Every earlier version is kept.</p>
                                                 </x-alert>
                                             </div>
                                         @endif
@@ -175,12 +175,7 @@
                                                         <li><span class="ml-deliverable-icon is-ready" aria-hidden="true">@include('public.partials.icon', ['name' => 'link', 'size' => 18])</span><span><strong>{{ $link['label'] }}</strong><small class="ml-break">{{ $link['url'] }}</small></span><x-badge tone="success">Ready</x-badge></li>
                                                     @endforeach
                                                 </ul>
-                                                @if ($milestone['countdown']['overdue'])
-                                                    <x-alert tone="warning" title="The deadline has passed.">
-                                                        <p>You can still submit once. It will be marked Late, with no automatic penalty, and can’t be changed afterwards.</p>
-                                                    </x-alert>
-                                                @endif
-                                                <p class="as-note">Submitting sends version {{ $next }} to {{ $reviewers }}.@unless ($milestone['countdown']['overdue']) You can still resubmit until the deadline.@endunless Your files are already stored; submitting checks them and records the version.</p>
+                                                <p class="as-note">Submitting sends version {{ $next }} to {{ $reviewers }}. You can still resubmit until the deadline. Your files are already stored; submitting checks them and records the version.</p>
                                                 <form method="POST" action="{{ route('student.milestones.submit', [$project['id'], $milestone['key']]) }}" class="ml-confirm-form">
                                                     @csrf
                                                     @if ($simulateFailures)

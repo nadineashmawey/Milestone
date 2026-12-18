@@ -53,7 +53,6 @@ class CreateProjectTest extends TestCase
                 ['name' => 'Final Demo', 'deadline' => '2026-11-08', 'deliverable' => 'GitHub link', 'weight' => 45],
             ],
             'grade' => 50,
-            'late_policy' => 'Allow with a Late flag',
             'criteria' => [['name' => 'Technical quality', 'points' => 30], ['name' => 'Presentation', 'points' => 20]],
             'resubmit' => '1',
             'team_min' => 2,

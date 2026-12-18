@@ -71,6 +71,7 @@
 .ml-checklist-readonly svg { flex: none; color: var(--color-muted); }
 .ml-form { max-width: 38rem; }
 .ml-required { margin-left: 4px; color: var(--color-muted); font-size: var(--font-xs); font-weight: var(--weight-regular); }
+.ml-form .ms-field__label::after { content: none; } /* these labels already say Required */
 .ml-file-input { width: 100%; padding: var(--space-3); border: 1.5px dashed var(--color-light-blue); border-radius: var(--radius-control); background: color-mix(in srgb, var(--color-light-blue) 4%, transparent); color: var(--as-ink-2); font-size: var(--font-small); cursor: pointer; }
 .ml-file-input[aria-invalid='true'] { border-color: var(--color-danger-text); background: color-mix(in srgb, var(--color-danger-bg) 30%, transparent); }
 .ml-file-input::file-selector-button { margin-right: var(--space-3); padding: var(--space-2) var(--space-3); border: var(--border-width) solid var(--color-primary); border-radius: var(--radius-sm); background: var(--color-surface); color: var(--color-link); font: inherit; font-weight: var(--weight-semibold); cursor: pointer; }

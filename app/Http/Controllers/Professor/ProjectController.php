@@ -19,6 +19,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -94,6 +95,8 @@ class ProjectController extends Controller
     {
         $professor = $this->professor();
 
+        $wasPublished = ! $project->isDraft();
+
         DB::transaction(function () use ($request, $project, $professor) {
             $project = Project::whereKey($project->id)->lockForUpdate()->firstOrFail();
             $project->teams()->orderBy('id')->lockForUpdate()->get();
@@ -131,7 +134,7 @@ class ProjectController extends Controller
             }
         });
 
-        return $this->redirectTo($project->refresh());
+        return $this->redirectTo($project->refresh(), $wasPublished ? 'Changes saved.' : null);
     }
 
     /** @return array<string, mixed> */
@@ -235,7 +238,8 @@ class ProjectController extends Controller
     private function saveChildren(Project $project, StoreProjectRequest $request): void
     {
         $data = $request->validated();
-        $project->participants()->sync(collect($data['students'] ?? [])->mapWithKeys(fn ($id) => [$id => ['permission' => 'student']])->union(collect($data['tas'] ?? [])->mapWithKeys(fn ($id) => [$id => ['permission' => ($data['permission'] ?? '') === 'Full review' ? 'review' : 'comment']]))->all());
+        $students = collect($data['students'] ?? [])->merge($this->studentsByEmail($project, $request))->unique();
+        $project->participants()->sync($students->mapWithKeys(fn ($id) => [$id => ['permission' => 'student']])->union(collect($data['tas'] ?? [])->mapWithKeys(fn ($id) => [$id => ['permission' => ($data['permission'] ?? '') === 'Full review' ? 'review' : 'comment']]))->all());
         app(CourseAccess::class)->copyProjectTas($project, $request->user());
         if ($request->hasFile('brief')) {
             $file = $request->file('brief');
@@ -252,6 +256,7 @@ class ProjectController extends Controller
             }
             $project->milestones()->updateOrCreate(['position' => $position], [
                 'name' => $milestone['name'] ?: 'Milestone '.($position + 1),
+                'description' => $milestone['description'] ?? null,
                 'due_at' => $dueAt,
                 'deliverable_types' => $milestone['deliverable_types'] ?? [],
                 'weight' => $milestone['weight'] ?? null,
@@ -266,6 +271,32 @@ class ProjectController extends Controller
             $project->criteria()->updateOrCreate(['position' => $position], ['name' => $criterion['name'], 'max_points' => $criterion['points'], 'position' => $position]);
         }
         $project->criteria()->where('position', '>=', count($data['criteria'] ?? []))->delete();
+    }
+
+    /**
+     * FR-28: students the professor typed by email. Only people Admin imported into the course can join; the Admin
+     * hears about every other address, because only an Admin can add accounts.
+     *
+     * @return Collection<int, int>
+     */
+    private function studentsByEmail(Project $project, StoreProjectRequest $request): Collection
+    {
+        $emails = collect(preg_split('/[\s,;]+/', mb_strtolower((string) $request->validated('student_emails')), -1, PREG_SPLIT_NO_EMPTY))->unique();
+        if ($emails->isEmpty() || $request->expectsJson() || ! $project->course_id) {
+            return collect();
+        }
+        $found = $project->course()->firstOrFail()->members()->wherePivot('role', 'student')->whereIn('email', $emails)->pluck('users.id', 'email')
+            ->mapWithKeys(fn ($id, $email) => [mb_strtolower($email) => $id]);
+        $unknown = $emails->diff($found->keys())->values();
+        if ($unknown->isNotEmpty()) {
+            $shown = $unknown->take(20)->map(fn ($email) => Str::limit($email, 100))->implode(', ').($unknown->count() > 20 ? ' and '.($unknown->count() - 20).' more' : '');
+            Notification::send(User::where('role', 'Admin')->where('status', 'active')->get(), new AcademicUpdate(
+                $request->user()->name.' asked for students who aren’t on the '.$project->course->code.' roster: '.$shown.'.', route('admin.imports')));
+            AuditLog::record($request->user(), 'project.unknown_students', $project, ['count' => $unknown->count()]);
+            session()->flash('unknown_students', $shown);
+        }
+
+        return $found->values();
     }
 
     private function afterSave(Project $project, User $professor, StoreProjectRequest $request): void
@@ -296,7 +327,7 @@ class ProjectController extends Controller
     }
 
     /** The page after saving; the wizard's autosave (FR-17) asks for JSON and stays where it is. */
-    private function redirectTo(Project $project): RedirectResponse|JsonResponse
+    private function redirectTo(Project $project, ?string $message = null): RedirectResponse|JsonResponse
     {
         if (! $project->isDraft()) {
             rescue(fn () => Artisan::call('assistant:sync')); // so the assistant never quotes an old deadline
@@ -306,7 +337,7 @@ class ProjectController extends Controller
         }
 
         return redirect()->route('professor.projects.show', $project)
-            ->with('success', $project->isDraft() ? 'Draft saved. Nothing was published and no one was invited.' : 'Project published.');
+            ->with('success', $message ?? ($project->isDraft() ? 'Draft saved. Nothing was published and no one was invited.' : 'Project published.'));
     }
 
     private function professor(): User

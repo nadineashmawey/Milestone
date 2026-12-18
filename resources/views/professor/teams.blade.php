@@ -35,7 +35,10 @@
         <section class="workspace-card"><h2>No published projects</h2><p>Publish an academic project to manage its teams here.</p></section>
     @else
     @php($others = fn ($team) => collect($teams)->pluck('model')->reject(fn ($t) => $t->id === $team->id))
-    <section class="workspace-team-grid" aria-label="Project teams">
+    <nav class="work-tabs" aria-label="On this page">
+        <a href="#teams">Teams <b>{{ count($teams) }}</b></a><a href="#unassigned">Unassigned <b>{{ $unassigned->count() }}</b></a><a href="#leaves">Leave requests <b>{{ $leaves->count() }}</b></a><a href="#ta-issues">TA issues <b>{{ $taIssues->where('status', '!=', 'resolved')->count() }}</b></a>
+    </nav>
+    <section class="workspace-team-grid" id="teams" aria-label="Project teams">
         @foreach ($teams as $row)
             @php($team = $row['model'])
             <article class="workspace-card">
@@ -57,7 +60,7 @@
                                 <form method="post" action="{{ route('professor.teams.members.move', [$team->id, $member->id]) }}" class="work-form">@csrf
                                     <label class="ms-field__label" for="move-{{ $team->id }}-{{ $member->id }}">Move to</label>
                                     <select id="move-{{ $team->id }}-{{ $member->id }}" name="team_id" class="ms-input" required>@foreach ($others($team) as $other)<option value="{{ $other->id }}">{{ $other->name }}</option>@endforeach</select>
-                                    <label class="workspace-inline"><input type="checkbox" name="confirm" value="1" required> Confirm. Open tasks go to the teammate with the lightest workload.</label>
+                                    <label class="workspace-inline"><input type="checkbox" name="confirm" value="1" required> Confirm moving {{ $member->name }}. Open tasks go to the teammate with the lightest workload.</label>
                                     <button class="ms-button" type="submit" @disabled($others($team)->isEmpty())>Move</button>
                                 </form>
                                 <form method="post" action="{{ route('professor.teams.members.remove', [$team->id, $member->id]) }}" class="work-form">@csrf
@@ -109,7 +112,7 @@
         @endforeach
     </section>
 
-    <section class="workspace-section workspace-card">
+    <section class="workspace-section workspace-card" id="unassigned">
         <div class="workspace-section-head"><div><h2>Unassigned students</h2><p>{{ $project->leftover_mode === 'manual' ? 'Manual mode: you place these students.' : 'Auto mode places these students at the deadline. You can place them now.' }}</p></div>
             <span class="workspace-badge workspace-badge--{{ $unassigned->isEmpty() ? 'success' : 'warning' }}">{{ $unassigned->count() }} {{ str('student')->plural($unassigned->count()) }}</span></div>
         @forelse ($unassigned as $student)
@@ -143,7 +146,7 @@
         </section>
     @endif
 
-    <section class="workspace-section workspace-card">
+    <section class="workspace-section workspace-card" id="leaves">
         <div class="workspace-section-head"><div><h2>Leave requests</h2><p>Students stay on their team until you approve.</p></div><span class="workspace-badge workspace-badge--warning">{{ $leaves->count() }} pending</span></div>
         @forelse ($leaves as $leave)
             <div class="workspace-leave">

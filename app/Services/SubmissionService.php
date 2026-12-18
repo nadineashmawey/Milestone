@@ -31,10 +31,10 @@ class SubmissionService
             if (! empty($data['links']) && ! array_intersect($types, ['link', 'github'])) {
                 throw ValidationException::withMessages(['links' => 'This milestone requires an uploaded file.']);
             }
-            // SUB-3: a first submission after the deadline is accepted and marked Late; changing one waits on DEC-02.
+            // FR-61: submissions close at the deadline, unless the professor gave the team an extension.
             $due = app(DeadlineService::class)->effective($team, $milestone);
-            if (now()->greaterThan($due) && Submission::lateSubmissionClosed($team->id, $milestone->id)) {
-                throw ValidationException::withMessages(['milestone_id' => 'The deadline has passed, so the submitted version can’t be changed. Ask your professor about an extension by email.']);
+            if (now()->greaterThan($due)) {
+                throw ValidationException::withMessages(['milestone_id' => 'The deadline has passed, so submissions are closed. Ask your professor about an extension by email.']);
             }
             $submission = Submission::firstOrCreate(['team_id' => $team->id, 'milestone_id' => $milestone->id]);
             if ($submission->finalized_at) {

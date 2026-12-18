@@ -109,11 +109,12 @@ class ProfessorProjectsTest extends TestCase
         $this->actingAs($other)->get(route('professor.projects.show', $capstone))->assertForbidden();
     }
 
-    public function test_my_projects_is_in_the_professor_navbar_next_to_create_project(): void
+    public function test_my_projects_is_in_the_professor_navbar_and_create_project_is_a_button(): void
     {
         $html = $this->actingAs($this->lee)->get(route('professor.projects.index'))->getContent();
 
         $this->assertMatchesRegularExpression('#aria-current="page"[^>]*>.*?<span class="ms-navbar__label">My projects</span>#s', $html);
-        $this->assertStringContainsString('<span class="ms-navbar__label">Create project</span>', $html);
+        $this->assertStringNotContainsString('<span class="ms-navbar__label">Create project</span>', $html);
+        $this->assertStringContainsString('href="'.route('professor.projects.create').'"', $html);
     }
 }

@@ -43,7 +43,7 @@ return [
                 'Created by' => 'The professor, inside a course and semester',
                 'Team leader' => 'Assigned by the professor or TA (no voting)',
                 'Team size' => 'Minimum and maximum set by the professor',
-                'Submissions' => 'Leader submits each milestone; late work is flagged, not penalised',
+                'Submissions' => 'Leader submits each milestone before its deadline; only the professor can extend it',
                 'Grades' => 'Professor only, per team, locked once finalised',
                 'After the course' => 'Read-only once the professor completes it, and kept for one year',
             ],

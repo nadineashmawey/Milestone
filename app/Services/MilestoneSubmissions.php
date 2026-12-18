@@ -108,11 +108,10 @@ final class MilestoneSubmissions
             return self::code($milestone).' isn’t open for submissions.';
         }
 
-        // SUB-3: after the deadline a team that hasn't submitted can still hand in once, marked Late. Changing a version
-        // after the deadline waits on DEC-02, so it stays closed.
+        // FR-61 and FR-70: submissions close at the deadline. Only an extension from the professor reopens them.
         $due = $this->projects->due($milestone, $team);
-        if ($due && $this->demo->now()->greaterThan($due) && Submission::lateSubmissionClosed($team->id, $milestone->id)) {
-            return 'The deadline for '.self::code($milestone).' has passed, so your submitted version can’t be changed. Email '.($project->professor?->name ?? 'your professor').' if you need an extension.';
+        if ($due && $this->demo->now()->greaterThan($due)) {
+            return 'The deadline for '.self::code($milestone).' has passed, so submissions are closed. Email '.($project->professor?->name ?? 'your professor').' if you need an extension.';
         }
 
         $status = $team->submissions()->where('milestone_id', $milestone->id)->value('status');

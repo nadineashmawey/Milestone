@@ -65,7 +65,7 @@ class ProjectSeeder extends Seeder
                 'formation_deadline' => $data['formation'],
                 'leftover_mode' => $data['leftover'],
                 'status' => 'active',
-                'settings' => ['color' => 'Royal blue', 'formation' => 'Students choose', 'late_policy' => 'Allow with a Late flag', 'resubmit' => true, 'reminders' => true, 'ta_permission' => 'Full review'],
+                'settings' => ['color' => 'Royal blue', 'formation' => 'Students choose', 'late_policy' => 'Block after deadline', 'resubmit' => true, 'reminders' => true, 'ta_permission' => 'Full review'],
                 'published_at' => '2026-09-01 09:00:00',
             ]);
 

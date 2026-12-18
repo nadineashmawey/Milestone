@@ -3,9 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreProblemReportRequest;
+use App\Mail\ProblemReportReceived;
 use App\Models\ProblemReport;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -27,11 +28,8 @@ class ProblemReportController extends Controller
             return redirect()->to($helpReportUrl)->withInput()->with('report_failed', true);
         }
 
-        // TODO: email the reporter a confirmation once mail is in scope. The SRS keeps email simulated in this phase.
-        Log::info('Problem report received; confirmation email simulated.', [
-            'reference' => $report->reference,
-            'category' => $report->category,
-        ]);
+        // The report is saved already, so a mail problem must not turn it into an error (NFR-25).
+        rescue(fn () => Mail::to($report->email)->queue(new ProblemReportReceived($report->reference)));
 
         return redirect()->to($helpReportUrl)->with('report_sent', [
             'reference' => $report->reference,

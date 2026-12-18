@@ -14,7 +14,7 @@
     $field = fn (string $name, mixed $default = null) => old($name, $default);
     $goals = old('goals', $project ? ($project->goals ?: ['']) : ['Apply an iterative software engineering process', 'Document technical decisions and evaluate the final product']);
     $milestones = old('milestones', $project
-        ? $project->milestones->map(fn ($m) => ['name' => $m->name, 'deadline' => $m->due_at?->format('Y-m-d'), 'deliverable' => $choiceFor($m->deliverable_types ?? []), 'weight' => $m->weight])->all()
+        ? $project->milestones->map(fn ($m) => ['name' => $m->name, 'description' => $m->description, 'deadline' => $m->due_at?->format('Y-m-d'), 'deliverable' => $choiceFor($m->deliverable_types ?? []), 'weight' => $m->weight])->all()
         : [['name' => 'Proposal', 'deadline' => '2026-10-11', 'deliverable' => 'PDF report', 'weight' => 20], ['name' => 'Design Document', 'deadline' => '2026-10-18', 'deliverable' => 'Mixed', 'weight' => 35], ['name' => 'Final Demo', 'deadline' => '2026-11-08', 'deliverable' => 'Demo video link', 'weight' => 45]]);
     $criteria = old('criteria', $project
         ? $project->criteria->map(fn ($c) => ['name' => $c->name, 'points' => $c->max_points])->all()
@@ -89,6 +89,7 @@
                             <label>Deliverable<select class="ms-input" name="milestones[{{ $i }}][deliverable]" {!! $invalid("milestones.$i.deliverable_types") !!}>@foreach(array_keys(StoreProjectRequest::DELIVERABLE_CHOICES) as $option)<option @selected($option === ($milestone['deliverable'] ?? 'PDF report'))>{{ $option }}</option>@endforeach</select>@error("milestones.$i.deliverable_types")<small class="cp-field-error" id="milestones-{{ $i }}-deliverable_types-error">{{ $message }}</small>@enderror</label>
                             <label>Weight %<input class="ms-input" type="number" name="milestones[{{ $i }}][weight]" value="{{ $milestone['weight'] ?? '' }}" min="1" max="100" required data-weight-input {!! $invalid("milestones.$i.weight") !!}>@error("milestones.$i.weight")<small class="cp-field-error" id="milestones-{{ $i }}-weight-error">{{ $message }}</small>@enderror</label>
                             <button type="button" class="cp-remove" data-remove aria-label="Remove milestone"><x-project-icon name="trash"/></button>
+                            <label class="cp-milestone-about">What to hand in (optional)<input class="ms-input" name="milestones[{{ $i }}][description]" value="{{ $milestone['description'] ?? '' }}" maxlength="1000" {!! $invalid("milestones.$i.description") !!}>@error("milestones.$i.description")<small class="cp-field-error" id="milestones-{{ $i }}-description-error">{{ $message }}</small>@enderror</label>
                         </div>
                         @endforeach
                     </div><x-button variant="secondary" data-add="milestone">＋ Add milestone</x-button>
@@ -123,6 +124,7 @@
                     @foreach($rosterCourse->members->where('pivot.role', 'ta') as $ta)
                     <label class="cp-choice"><input type="checkbox" name="tas[]" value="{{ $ta->id }}" @checked(in_array($ta->id, old('tas', $project?->participants->whereIn('pivot.permission', ['comment', 'review'])->pluck('id')->all() ?? [])))><span>TA: {{ $ta->name }}</span></label>
                     @endforeach</details>@endforeach
+                    <label class="cp-full">Add students by email (optional)<textarea class="ms-input" name="student_emails" rows="3" maxlength="10000" placeholder="One email per line">{{ old('student_emails') }}</textarea><small class="ms-muted">Students on the course roster are added when you save or publish. Any other address is sent to the Admin, who can import it.</small></label>
                     <fieldset><legend>Review permission</legend><label class="cp-choice"><input type="radio" name="permission" value="Comment only" @checked($permission === 'Comment only')><span><strong>Comment only</strong><small>Can review submissions and leave visible feedback</small></span></label><label class="cp-choice"><input type="radio" name="permission" value="Full review" @checked($permission === 'Full review')><span><strong>Full review</strong><small>Can record review outcomes and feedback; cannot enter or finalize grades</small></span></label></fieldset>
                     @break
                 @case(5)

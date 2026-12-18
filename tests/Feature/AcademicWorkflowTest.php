@@ -132,11 +132,9 @@ class AcademicWorkflowTest extends TestCase
             'team_id' => $this->team->id, 'milestone_id' => $this->milestone->id, 'links' => ['https://example.com/report'],
         ]);
 
-        // SUB-3: one late submission is accepted; changing it after the deadline is not (DEC-02).
-        $late()->assertSessionHasNoErrors();
-        $this->assertDatabaseCount('submission_versions', 1);
+        // FR-61: nothing is accepted after the deadline, not even a first version.
         $late()->assertSessionHasErrors('milestone_id');
-        $this->assertDatabaseCount('submission_versions', 1);
+        $this->assertDatabaseCount('submission_versions', 0);
 
         $this->extend()->assertSessionHasNoErrors();
         $this->upload();

@@ -279,7 +279,7 @@ class StudentMilestonesTest extends TestCase
         $this->capstone()->milestones[1]->update(['due_at' => '2026-10-12 17:00:00']);
 
         $this->asLeader()->get(self::PAGE)
-            ->assertSee('The deadline for M2 has passed, so your submitted version can’t be changed.')
+            ->assertSee('The deadline for M2 has passed, so submissions are closed.')
             ->assertSee('day overdue')
             ->assertDontSee('enctype="multipart/form-data"', false);
         $this->post(self::DRAFT, $this->validDraft())->assertForbidden();
@@ -371,7 +371,7 @@ class StudentMilestonesTest extends TestCase
         $this->asMember()->get(self::PAGE)->assertSee('Well done')->assertDontSee('Led the redesign.');
     }
 
-    public function test_a_team_that_missed_the_deadline_can_still_submit_once_marked_late(): void
+    public function test_a_team_that_missed_the_deadline_cannot_submit(): void
     {
         $submission = $this->m2Submission();
         $versions = $submission->versions()->pluck('id');
@@ -381,13 +381,9 @@ class StudentMilestonesTest extends TestCase
         \Illuminate\Support\Facades\DB::table('submissions')->where('id', $submission->id)->delete();
         $this->capstone()->milestones[1]->update(['due_at' => '2026-10-12 17:00:00']);
 
-        $this->asLeader()->post(self::DRAFT, $this->validDraft())->assertSessionHasNoErrors();
-        $this->get(self::PAGE)->assertSee('The deadline has passed.')->assertSee('It will be marked Late');
-        $this->post(self::SUBMIT)->assertRedirect(self::PAGE.'#receipt');
-
-        $this->get(self::PAGE)->assertSee('It’s marked Late, with no automatic penalty.');
-        $this->assertSame(1, $this->m2Submission()->versions()->count());
-
-        $this->post(self::DRAFT, $this->validDraft())->assertForbidden();
+        $this->asLeader()->post(self::DRAFT, $this->validDraft())->assertForbidden();
+        $this->post(self::SUBMIT)->assertForbidden();
+        $this->get(self::PAGE)->assertSee('has passed, so submissions are closed');
+        $this->assertDatabaseMissing('submissions', ['id' => $submission->id]);
     }
 }

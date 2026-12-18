@@ -11,6 +11,7 @@ use App\Models\Project;
 use App\Models\Semester;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\View\View;
 
 class AdminOverviewController extends Controller
@@ -19,7 +20,7 @@ class AdminOverviewController extends Controller
     public function show(): View
     {
         $semester = Semester::where('status', 'active')->withCount('offerings')->orderByDesc('starts_on')->first();
-        $users = User::query()->toBase()->whereNull('deleted_at')->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status');
+        $users = Cache::remember('admin.figures.accounts', 60, fn () => User::query()->toBase()->whereNull('deleted_at')->selectRaw('status, count(*) as total')->groupBy('status')->pluck('total', 'status')->all()); // NFR-07
         $queue = collect([
             ['label' => 'data correction', 'count' => DataRequest::where('status', 'open')->count(), 'hint' => 'Details people asked you to correct', 'href' => route('admin.users', ['tab' => 'requests'])],
             ['label' => 'roster conflict', 'count' => CsvImportRow::where('result', 'conflict')->whereNull('resolved_at')->count(), 'hint' => 'Imported rows that clash with an account', 'href' => route('admin.users', ['tab' => 'requests'])],

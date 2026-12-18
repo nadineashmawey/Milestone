@@ -75,6 +75,7 @@
 .as-stat-icon--review { background: var(--color-review-bg); color: var(--color-review-text); }
 .as-stat-icon--danger { background: var(--color-danger-bg); color: var(--color-danger-text); }
 .as-stat-icon--success { background: var(--color-success-bg); color: var(--color-success-text); }
+.as-stat > div { display: flex; flex-direction: column-reverse; }
 .as-stat dt { color: var(--color-muted); font-size: var(--font-small); font-weight: var(--weight-semibold); }
 .as-stat dd { font-size: var(--font-heading); font-weight: var(--weight-bold); line-height: 1.15; letter-spacing: -.02em; }
 .as-stat small { display: block; color: var(--as-faint); font-size: var(--font-caption); font-weight: var(--weight-regular); letter-spacing: 0; }

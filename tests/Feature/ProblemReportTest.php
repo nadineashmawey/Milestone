@@ -2,11 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Mail\ProblemReportReceived;
 use App\Models\ProblemReport;
 use App\Models\User;
 use Database\Seeders\ProblemReportSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -64,14 +65,15 @@ class ProblemReportTest extends TestCase
         $this->assertSame($user->id, ProblemReport::first()->user_id);
     }
 
-    public function test_the_confirmation_email_is_logged_not_sent(): void
+    public function test_the_reporter_gets_a_confirmation_email(): void
     {
-        Log::spy();
+        Mail::fake();
 
         $this->post('/help/reports', $this->validReport());
 
-        Log::shouldHaveReceived('info')->withArgs(fn (string $message, array $context) => str_contains($message, 'email simulated')
-            && $context['reference'] === ProblemReport::first()->reference)->once();
+        $report = ProblemReport::first();
+        Mail::assertQueued(ProblemReportReceived::class, fn ($mail) => $mail->hasTo($report->email) && $mail->reference === $report->reference);
+        (new ProblemReportReceived($report->reference))->assertSeeInHtml($report->reference);
     }
 
     /**

@@ -3,7 +3,7 @@
 @section('title', $team->name.' board · '.$project->title)
 
 @push('styles')
-    @vite('resources/css/pages/work.css')
+    @vite(['resources/css/pages/work.css', 'resources/js/pages/board.js'])
 @endpush
 
 @php
@@ -14,15 +14,17 @@
 @endphp
 
 @section('page')
-<main id="main" class="work-page"><div class="work-container">
+<main id="main" class="work-page"><div class="work-container" data-board>
     <a class="work-back" href="{{ $staff ? ($role === 'professor' ? route('professor.projects.show', $project->id) : route('ta.dashboard')) : route('student.projects.show', $project->id) }}">← {{ $project->title }}</a>
 
     <header class="work-heading">
         <div>
             <p class="work-eyebrow">{{ $academic ? ($project->course?->code.' · ') : 'Independent project · ' }}{{ $team->name }} · {{ $roleLabel }}</p>
             <h1>Team board</h1>
+            <div id="work-summary" data-live>
             <p>{{ $summary['done'] }} of {{ $summary['total'] }} tasks done · {{ $summary['blocked'] }} blocked · {{ $summary['overdue'] }} overdue · {{ $summary['unassigned'] }} unassigned</p>
             <div class="work-progress" role="img" aria-label="{{ $summary['percent'] }}% of tasks done"><span style="width: {{ $summary['percent'] }}%"></span></div>
+            </div>
         </div>
         @if ($teams->count() > 1)
             <form method="get" action="{{ route('work.board', $project->id) }}" class="work-team-pick">
@@ -42,8 +44,10 @@
         @if (! $staff)<a href="{{ route('student.tasks.index') }}">My tasks</a>@endif
     </nav>
 
-    @if (session('status'))<x-alert tone="success" :title="session('status')" />@endif
-    @if ($errors->any())<x-alert tone="error" :title="$errors->first()" />@endif
+    <div id="work-alerts" class="work-alerts" data-live role="status">
+        @if (session('status'))<x-alert tone="success" :title="session('status')" />@endif
+        @if ($errors->any())<x-alert tone="error" :title="$errors->first()" />@endif
+    </div>
 
     <section id="board" class="work-section" aria-labelledby="board-title">
         <div class="work-section-head">
@@ -77,13 +81,22 @@
             </details>
         @endif
 
+        <div id="work-columns" data-live>
+        @if ($summary['total'] === 0)
+            <x-empty-state title="No tasks yet.">
+                <p>{{ $creation['official'] || $creation['own'] || $creation['any_assignee'] ? 'Add the first one above. It starts in To do.' : ($academic ? 'The professor adds the official tasks. You’ll get a notification when the first one is here.' : 'The team leader adds the first one.') }}</p>
+            </x-empty-state>
+        @else
+        <div class="work-column-tabs" role="group" aria-label="Column to show">
+            @foreach ($columns as $status => $column)<button type="button" data-column-tab="{{ $status }}" aria-pressed="false">{{ $column['label'] }} <b>{{ $column['tasks']->count() }}</b></button>@endforeach
+        </div>
         <div class="work-columns">
             @foreach ($columns as $status => $column)
-                <section class="work-column" aria-labelledby="col-{{ $status }}">
+                <section class="work-column" data-column="{{ $status }}" aria-labelledby="col-{{ $status }}">
                     <h3 id="col-{{ $status }}">{{ $column['label'] }} <span>{{ $column['tasks']->count() }}</span></h3>
                     @forelse ($column['tasks'] as $task)
                         @php($moves = $board->moves($user, $role, $task))
-                        <article class="work-task @if($task->isOverdue($now)) is-overdue @endif">
+                        <article class="work-task @if($task->isOverdue($now)) is-overdue @endif" data-task-card="{{ $task->id }}" draggable="{{ array_diff($moves, ['changes']) ? 'true' : 'false' }}">
                             <div class="work-flags">
                                 @if ($task->official)<x-badge tone="info">Official</x-badge>@endif
                                 @if ($task->parent)<x-badge>Sub-task</x-badge>@endif
@@ -91,7 +104,7 @@
                                 @if ($task->blocked && $task->status !== 'done')<x-badge tone="danger">Blocked</x-badge>@endif
                                 @if ($task->isOverdue($now))<x-badge tone="danger">Overdue</x-badge>@endif
                             </div>
-                            <h4><a href="{{ route('work.tasks.show', $task->id) }}">{{ $task->title }}</a></h4>
+                            <h4><a href="{{ route('work.tasks.show', $task->id) }}" data-task-link="{{ $task->id }}">{{ $task->title }}</a></h4>
                             @if ($task->parent)<p class="work-sub">Under “{{ $task->parent->title }}”</p>@endif
                             <p class="work-meta">{{ $task->assignee?->name ?? 'Unassigned' }} · {{ \App\Models\Task::PRIORITIES[$task->priority] ?? 'Medium' }}@if($task->due_at) · Due {{ $task->due_at->format('M j, g:i A') }}@endif</p>
                             <p class="work-meta">{{ $task->comments_count }} {{ str('comment')->plural($task->comments_count) }} · {{ $task->attachments_count }} {{ str('file')->plural($task->attachments_count) }}@if($task->subtasks_count) · {{ $task->subtasks_count }} sub-{{ str('task')->plural($task->subtasks_count) }}@endif</p>
@@ -99,7 +112,7 @@
                                 <div class="work-moves">
                                     @foreach ($moves as $to)
                                         @if ($to === 'changes')
-                                            <a class="ms-button" href="{{ route('work.tasks.show', $task->id) }}#review">Request changes</a>
+                                            <a class="ms-button" href="{{ route('work.tasks.show', $task->id) }}#review" data-task-link="{{ $task->id }}">Request changes</a>
                                         @else
                                             <form method="post" action="{{ route('work.tasks.status', $task->id) }}">@csrf<input type="hidden" name="status" value="{{ $to }}"><button class="ms-button {{ $to === 'done' ? 'ms-button--primary' : '' }}" type="submit">{{ ['to_do' => '← To do', 'in_progress' => $task->status === 'to_do' ? 'Start →' : ($task->status === 'done' ? 'Reopen' : '← In progress'), 'in_review' => 'Send for review →', 'done' => 'Mark done ✓'][$to] }}</button></form>
                                         @endif
@@ -112,6 +125,8 @@
                     @endforelse
                 </section>
             @endforeach
+        </div>
+        @endif
         </div>
     </section>
 
@@ -130,6 +145,7 @@
                 </form>
             </details>
         @endif
+        <div id="work-blockers" class="work-section" data-live>
         @forelse ($blockers as $blocker)
             <article class="work-card work-blocker">
                 <div class="work-flags"><x-badge :tone="['open' => 'danger', 'acknowledged' => 'warning', 'resolved' => 'success'][$blocker->status]">{{ \App\Models\Blocker::STATUSES[$blocker->status] }}</x-badge><x-badge>{{ \App\Models\Blocker::CATEGORIES[$blocker->category] ?? $blocker->category }}</x-badge>@if($blocker->task)<x-badge tone="info">{{ $blocker->task->title }}</x-badge>@endif</div>
@@ -153,13 +169,14 @@
                 @endif
             </article>
         @empty
-            <p class="work-empty">No blockers reported.</p>
+            <p class="work-empty">No blockers reported. {{ $canReport ? 'If something stops your work, report it above.' : '' }}</p>
         @endforelse
+        </div>
     </section>
 
     <section id="chat" class="work-section" aria-labelledby="chat-title">
         <div class="work-section-head"><div><h2 id="chat-title">Project chat</h2><p>{{ $academic ? 'Visible to '.$team->name.', its TAs and the professor. There are no private messages.' : 'Visible to everyone on the project.' }}</p></div></div>
-        <div class="work-card work-chat" aria-live="polite">
+        <div id="work-chat" class="work-card work-chat" data-live aria-live="polite" tabindex="0" role="log" aria-label="Messages">
             @forelse ($messages as $message)
                 <div class="work-message @if($message->broadcast) is-broadcast @endif @if($message->user_id === $user->id) is-mine @endif">
                     <p class="work-meta"><strong>{{ $message->author?->name }}</strong>@if($message->broadcast) · Broadcast @endif · {{ $message->created_at?->format('M j, g:i A') }}</p>
@@ -185,5 +202,11 @@
             </details>
         @endif
     </section>
+
+    <dialog class="work-panel" data-task-panel aria-label="Task">
+        <div class="work-panel-head"><a data-task-panel-page href="{{ route('work.board', $project->id) }}">Open the full page</a><button type="button" class="ms-button ms-button--small" data-task-panel-close>Close</button></div>
+        <div class="work-alerts" data-task-panel-alerts role="status"></div>
+        <div data-task-panel-body></div>
+    </dialog>
 </div></main>
 @endsection
