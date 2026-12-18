@@ -7,6 +7,7 @@
     const date=value=>String(value||'').slice(0,10);
     const format=value=>new Date(`${date(value)}T00:00:00`).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
     function message(text,error=false){const toast=$('#semesterToast');$('strong',toast).textContent=error?'Not saved':'Saved';$('p',toast).textContent=text;toast.hidden=false;}
+    let selectedCourseApplied = false;
     async function load(){
         try{
             const [academic,userPage]=await Promise.all([request(api.academic),request(api.users)]);const users=userPage.data||[];
@@ -21,6 +22,13 @@
             $('#courseProfessor').innerHTML=professors.map(user=>`<option value="${esc(user.name)}" data-id="${user.id}">${esc(user.name)}</option>`).join('');
             $('#courseTas').innerHTML=tas.map(user=>`<option value="${esc(user.name)}" data-id="${user.id}">${esc(user.name)}</option>`).join('');
             window.bindDynamicContent?.();window.updateSemesterOptions?.();window.updateSummary?.();window.updateCatalogAssignmentCounts?.();window.filterSemesters?.();
+            const selectedCourse = new URLSearchParams(location.search).get('course');
+            if (selectedCourse && !selectedCourseApplied) {
+                selectedCourseApplied = true;
+                document.querySelector('[data-course-tab="courses"]').click();
+                $('#catalogSearch').value = selectedCourse;
+                $('#catalogSearch').dispatchEvent(new Event('input'));
+            }
         }catch(error){message(error.message,true);['#semestersPanel','#semesterToolbar','#catalogPanel','#coursesPanel'].forEach(id=>$(id).hidden=true);$('#academicErrorState').hidden=false;}
     }
     $('#semesterForm').addEventListener('submit',async event=>{event.preventDefault();event.stopImmediatePropagation();const card=window.getActiveSemesterCard?.();const id=card?.dataset.semesterId;const payload={name:$('#semesterName').value.trim(),starts_on:$('#semesterStart').value,ends_on:$('#semesterEnd').value,status:$('#semesterStatus').value};try{await request(id?`${api.semesterBase}/${id}`:api.semesterBase,{method:id?'PATCH':'POST',body:JSON.stringify(payload)});await load();window.closeSemesterDrawer?.();message(`${payload.name} was saved.`);}catch(error){message(error.message,true);}},true);

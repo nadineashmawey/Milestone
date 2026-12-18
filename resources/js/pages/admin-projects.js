@@ -343,6 +343,12 @@ supportForm.onsubmit = async (event) => {
 render();
 loadBackendProjects();
 const projectPageParams = new URLSearchParams(location.search);
+if (projectPageParams.has("search")) {
+    const search = document.querySelector("#projectRecordSearch");
+    search.value = projectPageParams.get("search");
+    recordSearch = search.value.trim().toLowerCase();
+    render();
+}
 if (projectPageParams.get("retention") === "expiring") { retentionFilterValue = "expiring"; retentionFilter.value = "expiring"; render(); }
 if (projectPageParams.get("state") === "empty") {
     document.querySelector("#projectRecordsCard").hidden = true;

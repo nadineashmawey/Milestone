@@ -18,9 +18,7 @@ final class ProfessorProjects
 {
     public const STATUS_TONES = ['draft' => 'neutral', 'active' => 'success', 'completed' => 'info', 'archived' => 'neutral'];
 
-    public function __construct(private ZinaDemoData $demo)
-    {
-    }
+    public function __construct(private ZinaDemoData $demo) {}
 
     public function state(Request $request): string
     {
@@ -106,7 +104,7 @@ final class ProfessorProjects
             ...$this->row($project),
             'description' => $project->description,
             'goals' => $project->goals ?? [],
-            'semester' => $project->course?->semester,
+            'semester' => $project->settings['semester'] ?? $project->course?->semester,
             'milestones' => $project->milestones->map(fn (Milestone $milestone) => [
                 'number' => 'M'.($milestone->position + 1),
                 'name' => $milestone->name,

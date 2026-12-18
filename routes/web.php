@@ -1,17 +1,22 @@
 <?php
 
 use App\Http\Controllers\AcademicReportController;
-use App\Http\Controllers\AdminImportController;
-use App\Http\Controllers\AdminAnnouncementController;
+use App\Http\Controllers\AccessRequestController;
 use App\Http\Controllers\AdminAcademicController;
+use App\Http\Controllers\AdminAnnouncementController;
 use App\Http\Controllers\AdminDomainController;
-use App\Http\Controllers\AdminProjectBackendController;
+use App\Http\Controllers\AdminImportController;
 use App\Http\Controllers\AdminOverviewController;
+use App\Http\Controllers\AdminProjectBackendController;
 use App\Http\Controllers\AdminSupportController;
 use App\Http\Controllers\AdminSystemController;
 use App\Http\Controllers\AdminUserController;
+use App\Http\Controllers\AssistantController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CalendarController;
+use App\Http\Controllers\CourseMaterialController;
 use App\Http\Controllers\DataRequestController;
+use App\Http\Controllers\GithubEvidenceController;
 use App\Http\Controllers\GlobalSearchController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PasswordController;
@@ -24,8 +29,10 @@ use App\Http\Controllers\ProfessorTeamController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ProjectLifecycleController;
 use App\Http\Controllers\TaAssignmentController;
+use App\Http\Controllers\TaPagesController;
 use App\Http\Controllers\TaWorkflowController;
 use App\Http\Controllers\TwoFactorController;
+use App\Http\Controllers\WorkController;
 use App\Http\Middleware\EnsureAcademicAccountIsActive;
 use Illuminate\Support\Facades\Route;
 
@@ -120,6 +127,7 @@ Route::prefix('professor')->name('professor.')->middleware(['auth', EnsureAcadem
         // Professor Teams (FR-39, FR-41 to FR-45), on the database. Every change asks for confirmation and is audited.
         Route::prefix('teams')->name('teams.')->middleware(['throttle:60,1', 'project.open'])->controller(ProfessorTeamController::class)->group(function () {
             Route::get('/', 'index')->name('index')->withoutMiddleware('throttle:60,1');
+            Route::post('/projects/{project}/teams', 'createTeam')->name('create');
             Route::post('/projects/{project}/auto-place', 'autoPlace')->name('auto-place');
             Route::post('/projects/{project}/swap', 'swap')->name('swap');
             Route::post('/projects/{project}/members', 'place')->name('members.add');
@@ -219,6 +227,7 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin'])->grou
             ->whereIn('type', ['students', 'staff'])
             ->name('imports.template');
         Route::post('/imports/preview', [AdminImportController::class, 'preview'])->name('imports.preview');
+        Route::post('/imports/reset', [AdminImportController::class, 'reset'])->name('imports.reset');
         Route::post('/imports/confirm', [AdminImportController::class, 'confirm'])->name('imports.confirm');
         Route::get('/imports/conflicts', [AdminImportController::class, 'conflicts'])->name('imports.conflicts');
         Route::patch('/imports/conflicts/{row}', [AdminImportController::class, 'resolveConflict'])->name('imports.conflicts.resolve');
@@ -245,7 +254,7 @@ Route::get('/ta/assets/js/{path}', function (string $path) {
 Route::redirect('/ta', '/ta/dashboard');
 Route::prefix('ta')->name('ta.')->middleware(['auth', 'role:ta'])->group(function () {
     // Real data for the TA's explicitly assigned projects (FR-77 to FR-83).
-    Route::middleware('auth')->controller(\App\Http\Controllers\TaPagesController::class)->group(function () {
+    Route::middleware('auth')->controller(TaPagesController::class)->group(function () {
         Route::get('/dashboard', 'dashboard')->name('dashboard');
         Route::get('/reviews', 'reviews')->name('reviews');
         Route::get('/submissions/{submission}', 'submission')->name('submissions.show');
@@ -285,13 +294,13 @@ Route::middleware('auth')->group(function (): void {
 });
 
 // FR-95: ask for access to something you opened but can't see. The answer is the same whether or not it exists.
-Route::post('/access-requests', \App\Http\Controllers\AccessRequestController::class)->middleware(['auth', 'throttle:5,1'])->name('access-requests.store');
+Route::post('/access-requests', AccessRequestController::class)->middleware(['auth', 'throttle:5,1'])->name('access-requests.store');
 
 require __DIR__.'/academic.php';
 
 // The team board, task pages, blockers and project chat (SRS 6.5, FR-74). Shared by students, professors and TAs;
 // App\Services\TaskBoard checks what each person may do.
-Route::middleware(['auth', \App\Http\Middleware\EnsureAcademicAccountIsActive::class, 'project.open'])->controller(\App\Http\Controllers\WorkController::class)->group(function (): void {
+Route::middleware(['auth', EnsureAcademicAccountIsActive::class, 'project.open'])->controller(WorkController::class)->group(function (): void {
     Route::get('/projects/{project}/board', 'board')->name('work.board');
     Route::post('/projects/{project}/teams/{team}/tasks', 'store')->middleware('throttle:60,1')->name('work.tasks.store');
     Route::post('/projects/{project}/teams/{team}/blockers', 'report')->middleware('throttle:20,1')->name('work.blockers.store');
@@ -308,7 +317,7 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureAcademicAccountIsActive::c
 
 // FR-101: optional GitHub commit counts.
 Route::middleware(['auth', 'role:student', 'project.open', 'throttle:20,1'])->prefix('teams/{team}/github')->name('work.github.')
-    ->controller(\App\Http\Controllers\GithubEvidenceController::class)->group(function (): void {
+    ->controller(GithubEvidenceController::class)->group(function (): void {
         Route::post('/', 'connect')->name('connect');
         Route::delete('/', 'disconnect')->name('disconnect');
         Route::post('/share', 'share')->name('share');
@@ -316,11 +325,11 @@ Route::middleware(['auth', 'role:student', 'project.open', 'throttle:20,1'])->pr
     });
 
 // FR-104 to FR-113: the student course assistant, and the course materials it may read.
-Route::middleware(['auth', \App\Http\Middleware\EnsureAcademicAccountIsActive::class])->group(function (): void {
-    Route::get('/student/assistant', [\App\Http\Controllers\AssistantController::class, 'show'])->middleware('role:student')->name('student.assistant.show');
-    Route::post('/student/assistant', [\App\Http\Controllers\AssistantController::class, 'ask'])->middleware(['role:student', 'throttle:10,1'])->name('student.assistant.ask');
-    Route::get('/materials/{source}', [\App\Http\Controllers\CourseMaterialController::class, 'show'])->name('materials.show');
-    Route::middleware(['role:professor', 'throttle:20,1'])->name('professor.materials.')->controller(\App\Http\Controllers\CourseMaterialController::class)->group(function (): void {
+Route::middleware(['auth', EnsureAcademicAccountIsActive::class])->group(function (): void {
+    Route::get('/student/assistant', [AssistantController::class, 'show'])->middleware('role:student')->name('student.assistant.show');
+    Route::post('/student/assistant', [AssistantController::class, 'ask'])->middleware(['role:student', 'throttle:10,1'])->name('student.assistant.ask');
+    Route::get('/materials/{source}', [CourseMaterialController::class, 'show'])->name('materials.show');
+    Route::middleware(['role:professor', 'throttle:20,1'])->name('professor.materials.')->controller(CourseMaterialController::class)->group(function (): void {
         Route::post('/professor/courses/{course}/materials', 'store')->name('store');
         Route::patch('/professor/materials/{source}', 'update')->name('update');
         Route::delete('/professor/materials/{source}', 'destroy')->name('destroy');
@@ -328,7 +337,7 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureAcademicAccountIsActive::c
 });
 
 // FR-73: the calendar, at each role's own address, and personal reminders.
-Route::middleware(['auth', \App\Http\Middleware\EnsureAcademicAccountIsActive::class])->controller(\App\Http\Controllers\CalendarController::class)->group(function (): void {
+Route::middleware(['auth', EnsureAcademicAccountIsActive::class])->controller(CalendarController::class)->group(function (): void {
     foreach (['student', 'professor', 'ta'] as $role) {
         Route::get('/'.$role.'/calendar', 'index')->middleware('role:'.$role)->name($role.'.calendar.index');
     }
@@ -337,7 +346,7 @@ Route::middleware(['auth', \App\Http\Middleware\EnsureAcademicAccountIsActive::c
 });
 
 // The professor answers a TA's issue report (FR-81).
-Route::post('/professor/ta-issues/{issue}', [\App\Http\Controllers\TaPagesController::class, 'updateIssue'])
+Route::post('/professor/ta-issues/{issue}', [TaPagesController::class, 'updateIssue'])
     ->middleware(['auth', 'role:professor', 'throttle:30,1'])->name('professor.ta-issues.update');
-Route::post('/professor/ta-issues/{issue}/comments', [\App\Http\Controllers\TaPagesController::class, 'commentIssue'])
+Route::post('/professor/ta-issues/{issue}/comments', [TaPagesController::class, 'commentIssue'])
     ->middleware(['auth', 'role:professor', 'throttle:30,1'])->name('professor.ta-issues.comment');

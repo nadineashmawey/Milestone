@@ -17,13 +17,15 @@
         <h2>{{ $result['accepted'] }} {{ strtolower($result['account_type']) }} accepted</h2>
         <p>Only validated rows were added. Conflicting information was never overwritten.</p>
         <div class="result-grid">
-            <div><strong>{{ $result['processed'] }}</strong><span>Processed</span></div>
+            <div><strong>{{ $result['processed'] ?? (($result['accepted'] ?? 0) + ($result['skipped'] ?? 0) + ($result['rejected'] ?? 0) + ($result['conflicts'] ?? 0)) }}</strong><span>Processed</span></div>
             <div><strong>{{ $result['accepted'] }}</strong><span>Accepted</span></div>
             <div><strong>{{ $result['skipped'] }}</strong><span>Skipped duplicates</span></div>
             <div><strong>{{ $result['rejected'] }}</strong><span>Rejected</span></div>
             <div><strong>{{ $result['conflicts'] }}</strong><span>Need review</span></div>
         </div>
-        <a class="btn" href="{{ route('admin.imports') }}">Import another CSV</a>
+        <form method="post" action="{{ route('admin.imports.reset') }}">@csrf
+            <button class="btn" type="submit">Import another CSV</button>
+        </form>
     </section>
 @else
     <div class="import-layout">
@@ -72,10 +74,14 @@
                         <tr><td>{{ $row['row'] }}</td><td><strong>{{ $row['name'] }}</strong></td><td>{{ $row['email'] ?: '—' }}</td><td>{{ $row['identifier'] }}</td><td><span class="badge {{ $tone }}">{{ $row['result'] }}</span></td><td>{{ $row['reason'] }}</td></tr>
                     @endforeach</tbody></table>
                 </div>
-                <form method="post" action="{{ route('admin.imports.confirm') }}" class="form-actions split" onsubmit="this.querySelector('button[type=submit]').disabled=true;this.querySelector('button[type=submit]').textContent='Creating accounts…'">@csrf
-                    <a class="btn secondary" href="{{ route('admin.imports') }}">Start over</a>
-                    <button class="btn" type="submit" @disabled($preview['counts']['accepted'] === 0)>Confirm {{ $preview['counts']['accepted'] }} accepted accounts</button>
-                </form>
+                <div class="form-actions split">
+                    <form method="post" action="{{ route('admin.imports.reset') }}">@csrf
+                        <button class="btn secondary" type="submit">Start over</button>
+                    </form>
+                    <form method="post" action="{{ route('admin.imports.confirm') }}" onsubmit="this.querySelector('button[type=submit]').disabled=true;this.querySelector('button[type=submit]').textContent='Creating accounts…'">@csrf
+                        <button class="btn" type="submit" @disabled($preview['counts']['accepted'] === 0)>Confirm {{ $preview['counts']['accepted'] }} accepted accounts</button>
+                    </form>
+                </div>
             @endif
         </section>
     </div>

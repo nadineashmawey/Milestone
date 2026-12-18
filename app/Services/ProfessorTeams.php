@@ -247,6 +247,31 @@ class ProfessorTeams
         });
     }
 
+    /** Create a team for a published academic project. */
+    public function createTeam(User $professor, Project $project, ?string $name = null): string
+    {
+        $this->authorize($professor, $project);
+        abort_unless($project->type === 'academic' && $project->status === 'active', 422);
+
+        return DB::transaction(function () use ($professor, $project, $name) {
+            Project::whereKey($project->id)->lockForUpdate()->firstOrFail();
+            $name = trim($name ?? '');
+            $number = $project->teams()->count() + 1;
+            if ($name === '') {
+                do {
+                    $name = 'Team '.$number++;
+                } while ($project->teams()->where('name', $name)->exists());
+            }
+            if ($project->teams()->where('name', $name)->exists()) {
+                throw ValidationException::withMessages(['name' => 'A team with this name already exists.']);
+            }
+            $team = $project->teams()->create(['name' => $name]);
+            $this->audit($professor, 'team.created', $team, [], 'created '.$team->name);
+
+            return $team->name.' created. You can now add students.';
+        });
+    }
+
     /** Put an unassigned student on a team (Manual mode, FR-38). */
     public function place(User $professor, Team $team, User $student): string
     {
@@ -279,9 +304,8 @@ class ProfessorTeams
         foreach ($this->page($project)['unassigned']->shuffle() as $student) {
             $team = $project->teams()->withCount('members')->get()->filter(fn (Team $team) => $team->members_count < $this->max($project))->sortBy('members_count')->first();
             if (! $team) {
-                $left++;
-
-                continue;
+                $this->createTeam($professor, $project);
+                $team = $project->teams()->latest('id')->firstOrFail();
             }
             $this->place($professor, $team, $student);
             $placed++;

@@ -42,6 +42,17 @@ class PhaseTwoAdminBackendTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'user.created', 'subject_id' => $user->id]);
     }
 
+    public function test_start_over_clears_import_state_and_returns_to_upload(): void
+    {
+        $this->actingAs($this->admin)
+            ->withSession(['import_preview' => ['file_name' => 'old.csv'], 'import_result' => ['accepted' => 1]])
+            ->post(route('admin.imports.reset'))
+            ->assertRedirect(route('admin.imports'))
+            ->assertSessionMissing(['import_preview', 'import_result']);
+
+        $this->get(route('admin.imports'))->assertOk()->assertSee('Validate and preview');
+    }
+
     public function test_only_one_semester_can_be_active(): void
     {
         Semester::factory()->create(['name' => 'Fall 2026', 'status' => 'active']);
@@ -91,6 +102,7 @@ class PhaseTwoAdminBackendTest extends TestCase
         $this->assertDatabaseHas('csv_import_rows', ['result' => 'accepted']);
         $this->assertDatabaseHas('csv_import_rows', ['result' => 'conflict']);
         $this->actingAs($this->admin)->post(route('admin.imports.confirm'))->assertRedirect(route('admin.imports'));
+        $this->get(route('admin.imports'))->assertOk()->assertSee('Import complete')->assertSee('Processed');
         $this->assertDatabaseHas('users', ['email' => 'mariam.adel@miuegypt.edu.eg', 'student_id' => '20260002']);
         $this->assertSame(1, CsvImport::firstOrFail()->rows()->where('result', 'conflict')->whereNull('resolved_at')->count());
         $this->assertTrue(AuditLog::where('action', 'csv.confirmed')->exists());

@@ -9,16 +9,101 @@ if (wizard) {
     const rows = selector => [...form.querySelectorAll(`${selector} [data-row]`)];
     const weight = () => rows('[data-milestones]').reduce((sum, row) => sum + Number(row.querySelector('[data-weight-input]').value), 0);
     const status = message => { wizard.querySelector('[data-status]').textContent = message; };
+    let firstInvalid = null;
+    function fieldMessage(input) {
+        if (input.validity.valueMissing) {
+            if (input.type === 'date') return 'Choose a date using the date picker.';
+            if (input.type === 'number') return 'Enter a whole number.';
+            return 'This field is required.';
+        }
+        if (input.validity.rangeUnderflow) return `Enter at least ${input.min}.`;
+        if (input.validity.rangeOverflow) return `Enter no more than ${input.max}.`;
+        if (input.validity.badInput || input.validity.typeMismatch) return 'Enter a valid value in the requested format.';
+        return input.validationMessage || 'Check this value.';
+    }
+    function feedback(input, message = input.validity.valid ? '' : fieldMessage(input)) {
+        let note = input.nextElementSibling;
+        if (!note?.matches('[data-live-error]')) {
+            note = document.createElement('small');
+            note.dataset.liveError = '';
+            note.className = 'cp-field-error';
+            note.id = `field-feedback-${++feedback.count}`;
+            input.insertAdjacentElement('afterend', note);
+        }
+        note.textContent = message;
+        note.hidden = !message;
+        input.setAttribute('aria-invalid', message ? 'true' : 'false');
+        if (message) input.setAttribute('aria-errormessage', note.id);
+        else input.removeAttribute('aria-errormessage');
+    }
+    feedback.count = 0;
+    const courseSelect = form.elements.namedItem('course');
+    const semesterSelect = form.elements.namedItem('semester');
+    function syncDates() {
+        const ranges = JSON.parse(courseSelect.selectedOptions[0]?.dataset.ranges || '[]');
+        const range = ranges.find(item => item.name === semesterSelect.value);
+        const hint = wizard.querySelector('[data-semester-range]');
+        hint.textContent = range?.start && range?.end ? `Allowed dates ${range.start} to ${range.end}.` : 'Select a course with an assigned semester.';
+        form.querySelectorAll('input[type=date]').forEach(input => {
+            input.min = range?.start || '';
+            input.max = range?.end || '';
+        });
+    }
+    function syncSemesters() {
+        const previous = semesterSelect.value;
+        const periods = JSON.parse(courseSelect.selectedOptions[0]?.dataset.periods || '[]');
+        semesterSelect.replaceChildren(...periods.map(name => new Option(name, name)));
+        if (periods.includes(previous)) semesterSelect.value = previous;
+        syncDates();
+    }
+    syncSemesters();
+    courseSelect.addEventListener('change', syncSemesters);
+    semesterSelect.addEventListener('change', syncDates);
+    function explainFormation() {
+        const descriptions = {
+            'Students choose': 'Students can request teammates. You can also manage teams from Teams.',
+            'Professor assigns': 'Create teams and assign students from the Teams page.',
+            'Random': 'Use Place everyone at random on the Teams page to distribute students.',
+        };
+        wizard.querySelector('[data-formation-help]').textContent = descriptions[value('formation')] || '';
+    }
+    explainFormation();
+    form.elements.namedItem('formation').addEventListener('change', explainFormation);
     function validate(index) {
+        firstInvalid = null;
         const invalid = [...panels[index].querySelectorAll('input,select,textarea')].find(input => !input.checkValidity());
-        if (invalid) { invalid.reportValidity(); return 'Please complete the required fields.'; }
+        if (invalid) { firstInvalid = invalid; feedback(invalid); return 'Please check the highlighted field.'; }
         if (index === 1 && (!rows('[data-milestones]').length || weight() !== 100)) return 'Milestone weights must total 100%, with at least one milestone.';
+        if (index === 1) {
+            let previous = '';
+            for (const row of rows('[data-milestones]')) {
+                const date = row.querySelector('input[type=date]');
+                if (previous && date.value <= previous) {
+                    firstInvalid = date;
+                    feedback(date, 'Choose a date after the previous milestone.');
+                    return 'Milestones must be in date order.';
+                }
+                previous = date.value;
+            }
+        }
         if (index === 2) {
             const criteria = rows('[data-criteria]');
             const total = criteria.reduce((sum, row) => sum + Number(row.querySelector('input[type=number]').value), 0);
             if (criteria.length && total !== Number(value('grade'))) return 'Rubric points must equal the total project grade, or remove all criteria to use no rubric.';
         }
-        if (index === 3 && Number(value('team_min')) > Number(value('team_max'))) return 'Minimum team size cannot exceed maximum team size.';
+        if (index === 3 && Number(value('team_min')) > Number(value('team_max'))) {
+            firstInvalid = form.elements.namedItem('team_max');
+            feedback(firstInvalid, 'Maximum team size must be at least the minimum.');
+            return 'Minimum team size cannot exceed maximum team size.';
+        }
+        if (index === 3 && value('team_deadline')) {
+            const firstMilestone = rows('[data-milestones]')[0]?.querySelector('input[type=date]')?.value;
+            if (firstMilestone && value('team_deadline') >= firstMilestone) {
+                firstInvalid = form.elements.namedItem('team_deadline');
+                feedback(firstInvalid, 'Choose a date before the first milestone.');
+                return 'The team-choosing deadline must come before the first milestone.';
+            }
+        }
         return '';
     }
     function updateSummary() {
@@ -26,8 +111,8 @@ if (wizard) {
         const dates = milestones.map(row => row.querySelector('input[type=date]').value).filter(Boolean).sort();
         const dateLabel = date => new Date(`${date}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
         const summary = {
-            course: value('course'), project: value('title') || 'Untitled project',
-            milestones: `${milestones.length} · ${dates.length ? `${dateLabel(dates[0])} to ${dateLabel(dates.at(-1))}` : 'No deadlines'}`,
+            course: courseSelect.selectedOptions[0]?.textContent.trim() || 'No course selected', project: value('title') || 'Untitled project',
+            milestones: `${milestones.length} · ${!dates.length ? 'No deadlines' : dates[0] === dates.at(-1) ? dateLabel(dates[0]) : `${dateLabel(dates[0])} to ${dateLabel(dates.at(-1))}`}`,
             teams: `${value('team_min')}–${value('team_max')} students · ${value('leftover')}`,
             ta: `${form.querySelectorAll('[name="tas[]"]:checked').length} assigned TAs · ${value('permission')}`, grading: `${value('grade')} points · ${rows('[data-criteria]').length ? 'Optional rubric' : 'No rubric'}`,
         };
@@ -41,11 +126,20 @@ if (wizard) {
         readiness[2].lastElementChild.textContent = `Rubric · ${value('grade')} points`;
         readiness[3].lastElementChild.textContent = `Teams · ${value('team_min')}–${value('team_max')} members`;
     }
+    const publish = wizard.querySelector('[data-publish]');
+    const confirmation = wizard.querySelector('[data-review-confirm]');
+    const primaryHelp = wizard.querySelector('[data-primary-help]');
+    function updatePrimary() {
+        publish.disabled = step !== 5 || !confirmation.checked;
+        primaryHelp.textContent = step !== 5 ? 'Open Review and confirm to continue.' :
+            confirmation.checked ? 'Confirmed. You can continue.' : 'Check the confirmation box to enable the primary action.';
+    }
+    confirmation.addEventListener('change', updatePrimary);
     function show(next, focus = true) {
         if (next > step) {
             for (let i = 0; i < next; i++) {
                 const message = validate(i);
-                if (message) { show(i); error.textContent = message; error.hidden = false; return; }
+                if (message) { const invalid = firstInvalid; show(i); error.textContent = message; error.hidden = false; invalid?.focus(); return; }
             }
         }
         step = next;
@@ -59,7 +153,6 @@ if (wizard) {
         });
         wizard.querySelector('[data-back]').disabled = step === 0;
         wizard.querySelector('[data-next]').hidden = step === 5;
-        wizard.querySelector('[data-publish]').hidden = step !== 5;
         const percentage = Math.round((step + 1) / 6 * 100);
         wizard.querySelector('[data-progress]').textContent = `${percentage}%`;
         const ring = wizard.querySelector('.cp-ring');
@@ -70,6 +163,7 @@ if (wizard) {
             item.firstElementChild.textContent = i <= step ? '✓' : '◷';
         });
         updateSummary();
+        updatePrimary();
         if (focus) panels[step].querySelector('h2').focus({ preventScroll: true });
     }
     steps.forEach(button => button.addEventListener('click', () => show(Number(button.dataset.step))));
@@ -98,6 +192,19 @@ if (wizard) {
         form.append(chosen);
     });
     form.addEventListener('input', updateSummary);
+    form.addEventListener('focusout', event => {
+        if (event.target.matches('input[required], select[required], textarea[required], input[type=number]')) {
+            event.target.dataset.touched = 'true';
+            feedback(event.target);
+        }
+    });
+    form.addEventListener('input', event => {
+        if (event.target.dataset.touched) feedback(event.target);
+        if (['team_min', 'team_max'].includes(event.target.name)) {
+            const max = form.elements.namedItem('team_max');
+            if (max.dataset.touched) feedback(max, Number(value('team_min')) > Number(value('team_max')) ? 'Maximum team size must be at least the minimum.' : (max.validity.valid ? '' : fieldMessage(max)));
+        }
+    });
 
     // FR-17: the draft saves itself a moment after the last change. The entries stay on the page if saving fails.
     let timer;
@@ -151,6 +258,7 @@ if (wizard) {
         const row = template.row.cloneNode(true);
         row.querySelectorAll('input').forEach(input => { input.value = input.type === 'number' ? '1' : ''; });
         form.querySelector(template.selector).append(row);
+        if (add.dataset.add === 'milestone') syncDates();
         renumber();
         row.querySelector('input').focus();
     });
@@ -162,13 +270,16 @@ if (wizard) {
         status('PDF selected. It will be stored securely when you save the project.');
     });
     const dialog = wizard.querySelector('dialog');
-    wizard.querySelector('[data-publish]').addEventListener('click', () => {
+    publish.addEventListener('click', () => {
+        if (!confirmation.checked) return;
         for (let i = 0; i < 5; i++) {
             const message = validate(i);
-            if (message) { show(i); error.textContent = message; error.hidden = false; return; }
+            if (message) { const invalid = firstInvalid; show(i); error.textContent = message; error.hidden = false; invalid?.focus(); return; }
         }
         const course = form.elements.namedItem('course');
-        wizard.querySelector('[data-confirm-text]').textContent = !wizard.hasAttribute('data-autosave') ? 'Students are told when a deadline, the team rules or the rubric changed.' : `“${value('title')}” goes live in ${course?.selectedOptions[0]?.textContent ?? 'the course'}. Students are invited and can start forming teams.`;
+        wizard.querySelector('[data-confirm-text]').textContent = publish.textContent.trim() === 'Save changes'
+            ? 'Project students will be notified if milestone deadlines, team rules or the rubric change.'
+            : `“${value('title')}” goes live in ${course?.selectedOptions[0]?.textContent ?? 'the course'}. Selected participants and course students will be notified.`;
         dialog.showModal();
     });
     wizard.querySelector('[data-close]').addEventListener('click', () => dialog.close());

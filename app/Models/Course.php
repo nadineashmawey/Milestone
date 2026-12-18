@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 #[Fillable(['professor_id', 'code', 'name', 'semester', 'starts_on', 'ends_on', 'schedule', 'tone', 'default_capacity', 'project_allowance', 'is_active'])]
 class Course extends Model
@@ -66,5 +67,20 @@ class Course extends Model
     public function offerings(): HasMany
     {
         return $this->hasMany(CourseOffering::class);
+    }
+
+    /** Semester dates come from offerings for catalog courses. Older courses retain their own dates. */
+    public function semesterPeriods(): Collection
+    {
+        $semesters = $this->offerings->map->semester->filter();
+
+        if ($semesters->isNotEmpty()) {
+            return $semesters->map(fn (Semester $semester) => [
+                'name' => $semester->name, 'start' => $semester->starts_on, 'end' => $semester->ends_on,
+            ])->values();
+        }
+
+        return collect($this->semester && $this->starts_on && $this->ends_on
+            ? [['name' => $this->semester, 'start' => $this->starts_on, 'end' => $this->ends_on]] : []);
     }
 }

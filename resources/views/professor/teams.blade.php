@@ -13,16 +13,16 @@
         <div>
             <p class="projects-eyebrow">{{ $project?->course?->code ?? 'Teams' }}</p>
             <h1>Teams</h1>
-            @if ($project)
+            @if ($project && ! $project->isDraft())
                 <p>{{ $project->title }} · {{ $min }}–{{ $max }} students per team ·
                     @if ($locked) Formation locked{{ $deadline ? ' on '.$deadline->format('M j') : '' }}. Changes here are professor overrides. @else Formation open until {{ $deadline?->format('M j, g:i A') }}. @endif
                 </p>
             @endif
         </div>
-        @if ($projects->count() > 1)
+        @if ($projects->isNotEmpty())
             <form method="get" action="{{ route('professor.teams.index') }}" class="work-team-pick">
                 <label for="project-pick">Project</label>
-                <select id="project-pick" name="project" class="ms-input" onchange="this.form.submit()">@foreach ($projects as $option)<option value="{{ $option->id }}" @selected($project && $option->id === $project->id)>{{ $option->title }}</option>@endforeach</select>
+                <select id="project-pick" name="project" class="ms-input" onchange="this.form.submit()">@foreach ($projects as $option)<option value="{{ $option->id }}" @selected($project && $option->id === $project->id)>{{ $option->title }}{{ $option->isDraft() ? ' (Draft)' : '' }}</option>@endforeach</select>
                 <noscript><button class="ms-button">Open</button></noscript>
             </form>
         @endif
@@ -33,7 +33,18 @@
 
     @if (! $project)
         <section class="workspace-card"><h2>No published projects</h2><p>Publish an academic project to manage its teams here.</p></section>
+    @elseif ($project->isDraft())
+        <section class="workspace-card"><h2>Publish this project to manage teams</h2><p>Teams become available after publishing.</p><a href="{{ route('professor.projects.edit', $project) }}">Edit project</a></section>
     @else
+    <section class="workspace-section workspace-card">
+        <h2>Create a team</h2>
+        <p>Create a team first, then choose it beside each unassigned student below.</p>
+        <form method="post" action="{{ route('professor.teams.create', $project->id) }}" class="work-form">@csrf
+            <label for="new-team-name" class="ms-field__label">Team name (optional)</label>
+            <input class="ms-input" id="new-team-name" name="name" maxlength="60" placeholder="Leave blank for Team 1">
+            <button class="ms-button" type="submit">Create team</button>
+        </form>
+    </section>
     @php($others = fn ($team) => collect($teams)->pluck('model')->reject(fn ($t) => $t->id === $team->id))
     <nav class="work-tabs work-tabs--plain" aria-label="On this page">
         <a href="#teams">Teams <b>{{ count($teams) }}</b></a><a href="#unassigned">Unassigned <b>{{ $unassigned->count() }}</b></a><a href="#leaves">Leave requests <b>{{ $leaves->count() }}</b></a><a href="#ta-issues">TA issues <b>{{ $taIssues->where('status', '!=', 'resolved')->count() }}</b></a>
@@ -119,8 +130,11 @@
             <form class="workspace-unassigned" method="post" action="{{ route('professor.teams.members.add', $project->id) }}">@csrf
                 <div><strong>{{ $student->name }}</strong><small>{{ $student->email }}</small></div>
                 <input type="hidden" name="student_id" value="{{ $student->id }}">
-                <select name="team_id" aria-label="Team for {{ $student->name }}" required>@foreach ($teams as $row)<option value="{{ $row['model']->id }}" @disabled($row['full'])>{{ $row['model']->name }}{{ $row['full'] ? ' (full)' : '' }}</option>@endforeach</select>
-                <button class="workspace-link" type="submit">Add</button>
+                <select name="team_id" class="ms-input" aria-label="Team for {{ $student->name }}" required @disabled(! collect($teams)->contains(fn ($row) => ! $row['full']))>
+                    <option value="">Choose a team</option>
+                    @foreach ($teams as $row)<option value="{{ $row['model']->id }}" @disabled($row['full'])>{{ $row['model']->name }}{{ $row['full'] ? ' (full)' : '' }}</option>@endforeach
+                </select>
+                <button class="workspace-link" type="submit" @disabled(! collect($teams)->contains(fn ($row) => ! $row['full']))>Add</button>
             </form>
         @empty
             <p class="workspace-empty">Every student is on a team.</p>

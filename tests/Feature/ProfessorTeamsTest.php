@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\AuditLog;
 use App\Models\LeaveRequest;
 use App\Models\Project;
+use App\Models\Task;
 use App\Models\Team;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -48,6 +49,46 @@ class ProfessorTeamsTest extends TestCase
         $this->actingAs(User::where('email', 'student@demo.milestone.test')->first())->get(route('professor.teams.index'))->assertForbidden();
     }
 
+    public function test_saved_drafts_appear_in_the_team_project_selector(): void
+    {
+        $draft = Project::create([
+            'professor_id' => $this->lee()->id, 'course_id' => $this->capstone()->course_id,
+            'type' => 'academic', 'title' => 'New draft project', 'status' => 'draft',
+        ]);
+
+        $this->actingAs($this->lee())->get(route('professor.teams.index', ['project' => $draft->id]))
+            ->assertOk()->assertSee('New draft project (Draft)')->assertSee('Publish this project to manage teams');
+    }
+
+    public function test_professor_can_create_a_team_and_assign_an_unassigned_student(): void
+    {
+        $project = Project::create([
+            'professor_id' => $this->lee()->id, 'course_id' => $this->capstone()->course_id,
+            'type' => 'academic', 'title' => 'New team project', 'status' => 'active',
+        ]);
+        $student = $this->student('Malek Mansour');
+        $project->participants()->attach($student, ['permission' => 'student']);
+
+        $this->actingAs($this->lee())->post(route('professor.teams.create', $project), ['name' => 'Team Alpha'])
+            ->assertRedirect(route('professor.teams.index', ['project' => $project->id]));
+        $team = $project->teams()->where('name', 'Team Alpha')->firstOrFail();
+        $this->post(route('professor.teams.members.add', $project), ['student_id' => $student->id, 'team_id' => $team->id])
+            ->assertSessionHasNoErrors();
+        $this->assertTrue($team->members()->where('users.id', $student->id)->exists());
+    }
+
+    public function test_random_placement_creates_teams_when_none_exist(): void
+    {
+        $project = Project::create([
+            'professor_id' => $this->lee()->id, 'course_id' => $this->capstone()->course_id,
+            'type' => 'academic', 'title' => 'Random teams project', 'status' => 'active', 'team_max' => 2,
+        ]);
+        $student = $this->student('Malek Mansour');
+        $project->participants()->attach($student, ['permission' => 'student']);
+        $this->actingAs($this->lee())->post(route('professor.teams.auto-place', $project))->assertSessionHasNoErrors();
+        $this->assertTrue($project->teams()->whereHas('members', fn ($q) => $q->where('users.id', $student->id))->exists());
+    }
+
     public function test_removing_a_student_redistributes_open_tasks_and_keeps_finished_work(): void
     {
         $team = $this->team('Team 1');
@@ -62,11 +103,11 @@ class ProfessorTeamsTest extends TestCase
 
         $this->assertFalse($team->members()->where('users.id', $nour->id)->exists());
         foreach ($open as $id) {
-            $this->assertNotSame($nour->id, \App\Models\Task::find($id)->assignee_id);
-            $this->assertNotNull(\App\Models\Task::find($id)->assignee_id);
+            $this->assertNotSame($nour->id, Task::find($id)->assignee_id);
+            $this->assertNotNull(Task::find($id)->assignee_id);
         }
         foreach ($done as $id) {
-            $this->assertSame($nour->id, \App\Models\Task::find($id)->assignee_id);
+            $this->assertSame($nour->id, Task::find($id)->assignee_id);
         }
         $this->assertTrue(AuditLog::where('action', 'team.member_removed')->exists());
     }

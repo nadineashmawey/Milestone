@@ -3,19 +3,19 @@
 @section('content')
 @php
     use App\Http\Requests\StoreProjectRequest;
+    $live = $project?->status === 'active';
 
     $steps = ['Basics' => 'Identity and goals', 'Milestones' => 'Weighted deliverables', 'Rubric & grading' => 'Points and policies', 'Teams' => 'Formation rules', 'People & TA' => 'Roster and reviewers', 'Review' => 'Check and publish'];
-    $headings = [['Project details', 'Enter project details and optionally attach the approved brief.', 'blue', 'folder'], ['Milestones', 'Create a clear path from proposal to final demo.', 'violet', 'calendar'], ['Rubric and grading', 'Define how the professor will evaluate and release final grades.', 'violet', 'chart'], ['Team formation', 'Set fair boundaries while students form their teams.', 'yellow', 'users'], ['People and teaching assistants', 'Select students and TAs from Admin-imported course rosters.', 'green', 'users'], ['Ready to publish', 'Review every choice before inviting students.', 'blue', 'check']];
+    $headings = [['Project details', 'Enter project details and optionally attach the approved brief.', 'blue', 'folder'], ['Milestones', 'Create a clear path from proposal to final demo.', 'violet', 'calendar'], ['Rubric and grading', 'Define how the professor will evaluate and release final grades.', 'violet', 'chart'], ['Team formation', 'Set fair boundaries while students form their teams.', 'yellow', 'users'], ['People and teaching assistants', 'Select students and TAs from Admin-imported course rosters.', 'green', 'users'], [$live ? 'Review changes' : 'Ready to publish', 'Review the project details before continuing.', 'blue', 'check']];
 
     // Values: what was just submitted, else the draft being edited, else the wizard's starting example.
     $settings = $project?->settings ?? [];
-    $live = $project?->status === 'active';
     $choiceFor = fn (array $types) => array_search($types, StoreProjectRequest::DELIVERABLE_CHOICES, true) ?: 'Mixed';
     $field = fn (string $name, mixed $default = null) => old($name, $default);
     $goals = old('goals', $project ? ($project->goals ?: ['']) : ['Apply an iterative software engineering process', 'Document technical decisions and evaluate the final product']);
     $milestones = old('milestones', $project
         ? $project->milestones->map(fn ($m) => ['name' => $m->name, 'description' => $m->description, 'deadline' => $m->due_at?->format('Y-m-d'), 'deliverable' => $choiceFor($m->deliverable_types ?? []), 'weight' => $m->weight])->all()
-        : [['name' => 'Proposal', 'deadline' => '2026-10-11', 'deliverable' => 'PDF report', 'weight' => 20], ['name' => 'Design Document', 'deadline' => '2026-10-18', 'deliverable' => 'Mixed', 'weight' => 35], ['name' => 'Final Demo', 'deadline' => '2026-11-08', 'deliverable' => 'Demo video link', 'weight' => 45]]);
+        : [['name' => 'Proposal', 'deadline' => '', 'deliverable' => 'PDF report', 'weight' => 20], ['name' => 'Design Document', 'deadline' => '', 'deliverable' => 'Mixed', 'weight' => 35], ['name' => 'Final Demo', 'deadline' => '', 'deliverable' => 'Demo video link', 'weight' => 45]]);
     $criteria = old('criteria', $project
         ? $project->criteria->map(fn ($c) => ['name' => $c->name, 'points' => $c->max_points])->all()
         : [['name' => 'Research and rationale', 'points' => 10], ['name' => 'Technical quality', 'points' => 20], ['name' => 'Collaboration', 'points' => 10], ['name' => 'Presentation', 'points' => 10]]);
@@ -23,8 +23,8 @@
     $goals = $goals ?: [''];
     $milestones = array_values($milestones ?: [['name' => '', 'deadline' => '', 'deliverable' => 'PDF report', 'weight' => '']]);
     $criteria = array_values($criteria ?: [['name' => '', 'points' => '']]);
-    $semesters = $courses->pluck('semester')->unique()->values();
-    $selectedCourse = (string) $field('course', $project?->course_id);
+    $selectedCourse = (string) $field('course', $project?->course_id ?? $courses->first()?->id);
+    $semesters = $courses->firstWhere('id', $selectedCourse)?->semesterPeriods()->pluck('name')->values() ?? collect();
     $leftover = $field('leftover', $project ? ($project->leftover_mode === 'manual' ? 'Professor decides' : 'Random placement') : 'Random placement');
     $permission = $field('permission', $settings['ta_permission'] ?? 'Full review');
     $checked = fn (string $name, bool $default) => old('_token') ? (bool) old($name) : ($project ? (bool) ($settings[$name] ?? false) : $default);
@@ -37,14 +37,13 @@
         str_starts_with($key, 'permission') => 4,
         default => 0,
     };
-    $initialStep = $errors->any() ? min(array_map($stepOf, $errors->keys())) : 0;
+    $initialStep = $errors->any() ? min(array_map($stepOf, $errors->keys())) : (($project?->isDraft() && request('step') === 'review') ? 5 : 0);
     $invalid = fn (string $key) => $errors->has($key) ? 'aria-invalid=true aria-describedby='.str_replace('.', '-', $key).'-error' : '';
 @endphp
 @if (session('success'))<x-alert tone="success" :title="session('success')" />@endif
 <div class="create-project" data-project-wizard data-initial-step="{{ $initialStep }}" @unless ($live) data-autosave @endunless>
     <header class="cp-header">
         <div><p class="cp-eyebrow">{{ $live ? 'Published academic project' : ($project ? 'Draft academic project' : 'New academic project') }}</p><h1>{{ $live ? 'Edit '.$project->title : ($project ? 'Edit and publish your project' : 'Create a supervised project') }}</h1><p class="ms-muted">Build the complete project structure before students begin.</p></div>
-        <x-button data-publish hidden>{{ $live ? 'Save changes' : 'Publish project' }}</x-button>
     </header>
     <nav class="cp-steps" aria-label="Project setup steps">
         @foreach($steps as $label => $description)
@@ -67,8 +66,8 @@
                     <div class="cp-fields">
                         <label>Project title<input class="ms-input" name="title" placeholder="e.g. Community Impact Platform" maxlength="200" required value="{{ $field('title', $project?->title) }}" {!! $invalid('title') !!}>@error('title')<small class="cp-field-error" id="title-error">{{ $message }}</small>@enderror</label>
                         <label>Project color<select class="ms-input" name="color">@foreach(['Royal blue', 'Violet', 'Green', 'Yellow'] as $color)<option @selected($field('color', $settings['color'] ?? null) === $color)>{{ $color }}</option>@endforeach</select></label>
-                        <label>Course<select class="ms-input" name="course" required {!! $invalid('course') !!}>@forelse($courses as $course)<option value="{{ $course->id }}" @selected($selectedCourse === (string) $course->id)>{{ $course->label() }}</option>@empty<option value="">No courses assigned to you yet</option>@endforelse</select>@error('course')<small class="cp-field-error" id="course-error">{{ $message }}</small>@enderror</label>
-                        <label>Semester<select class="ms-input" name="semester" {!! $invalid('semester') !!}>@foreach($semesters as $semester)<option @selected($field('semester', $project?->course?->semester) === $semester)>{{ $semester }}</option>@endforeach</select>@error('semester')<small class="cp-field-error" id="semester-error">{{ $message }}</small>@enderror</label>
+                        <label>Course<select class="ms-input" name="course" required {!! $invalid('course') !!}>@forelse($courses as $course)<option value="{{ $course->id }}" data-periods="{{ json_encode($course->semesterPeriods()->pluck('name')->values()) }}" data-ranges="{{ json_encode($course->semesterPeriods()->map(fn ($period) => ['name' => $period['name'], 'start' => $period['start']?->format('Y-m-d'), 'end' => $period['end']?->format('Y-m-d')])->values()) }}" @selected($selectedCourse === (string) $course->id)>{{ $course->label() }}</option>@empty<option value="">No courses assigned to you yet</option>@endforelse</select>@error('course')<small class="cp-field-error" id="course-error">{{ $message }}</small>@enderror</label>
+                        <label>Semester<select class="ms-input" name="semester" required {!! $invalid('semester') !!}>@foreach($semesters as $semester)<option @selected($field('semester', $settings['semester'] ?? $project?->course?->semester) === $semester)>{{ $semester }}</option>@endforeach</select><small data-semester-range>Dates must fall within this semester.</small>@error('semester')<small class="cp-field-error" id="semester-error">{{ $message }}</small>@enderror</label>
                         <label class="cp-full">Description<textarea class="ms-input" name="description" placeholder="Give students a concise project overview." rows="4" {!! $invalid('description') !!}>{{ $field('description', $project?->description) }}</textarea>@error('description')<small class="cp-field-error" id="description-error">{{ $message }}</small>@enderror</label>
                     </div>
                     <fieldset><legend>Project goals</legend><div data-goals class="cp-list">
@@ -107,9 +106,10 @@
                     </fieldset>
                     @break
                 @case(3)
+                    <ol class="cp-formation-steps"><li>Set the minimum and maximum team size.</li><li>Choose how teams will be formed.</li><li>Pick the last day for choosing teammates.</li><li>Choose what happens to unassigned students after the deadline.</li></ol>
                     <div class="cp-fields">
-                        <label>Minimum team size<input class="ms-input" type="number" name="team_min" min="1" value="{{ $field('team_min', $project ? $project->team_min : 2) }}" required {!! $invalid('team_min') !!}>@error('team_min')<small class="cp-field-error" id="team_min-error">{{ $message }}</small>@enderror</label><label>Maximum team size<input class="ms-input" type="number" name="team_max" min="1" value="{{ $field('team_max', $project ? $project->team_max : 4) }}" required {!! $invalid('team_max') !!}>@error('team_max')<small class="cp-field-error" id="team_max-error">{{ $message }}</small>@enderror</label>
-                        <label>How teams are formed<select class="ms-input" name="formation">@foreach(StoreProjectRequest::FORMATION as $formation)<option @selected($field('formation', $settings['formation'] ?? null) === $formation)>{{ $formation }}</option>@endforeach</select></label><label>Team-choosing deadline<input class="ms-input" type="date" name="team_deadline" value="{{ $field('team_deadline', $project ? $project->formation_deadline?->format('Y-m-d') : '2026-10-04') }}" required {!! $invalid('team_deadline') !!}>@error('team_deadline')<small class="cp-field-error" id="team_deadline-error">{{ $message }}</small>@enderror</label>
+                        <label>Minimum team size<input class="ms-input" type="number" name="team_min" min="1" max="20" value="{{ $field('team_min', $project ? $project->team_min : 2) }}" required {!! $invalid('team_min') !!}><small>Whole number from 1 to 20.</small>@error('team_min')<small class="cp-field-error" id="team_min-error">{{ $message }}</small>@enderror</label><label>Maximum team size<input class="ms-input" type="number" name="team_max" min="1" max="20" value="{{ $field('team_max', $project ? $project->team_max : 4) }}" required {!! $invalid('team_max') !!}><small>At least the minimum team size.</small>@error('team_max')<small class="cp-field-error" id="team_max-error">{{ $message }}</small>@enderror</label>
+                        <label>How teams are formed<select class="ms-input" name="formation">@foreach(StoreProjectRequest::FORMATION as $formation)<option @selected($field('formation', $settings['formation'] ?? null) === $formation)>{{ $formation }}</option>@endforeach</select><small data-formation-help>Choose who should form the teams.</small></label><label>Team-choosing deadline<input class="ms-input" type="date" name="team_deadline" value="{{ $field('team_deadline', $project ? $project->formation_deadline?->format('Y-m-d') : '') }}" required {!! $invalid('team_deadline') !!}><small>Choose a date within the semester, before the first milestone.</small>@error('team_deadline')<small class="cp-field-error" id="team_deadline-error">{{ $message }}</small>@enderror</label>
                     </div>
                     <fieldset><legend>When the deadline passes</legend><label class="cp-choice"><input type="radio" name="leftover" value="Random placement" @checked($leftover === 'Random placement')><span><strong>Auto-place randomly</strong><small>Fill teams with available space</small></span></label><label class="cp-choice"><input type="radio" name="leftover" value="Professor decides" @checked($leftover === 'Professor decides')><span><strong>Professor decides</strong><small>Keep unassigned students in your queue</small></span></label></fieldset>
                     <div class="cp-notice"><x-project-icon name="users"/><div><strong>Team leaders are assigned by the professor or TA</strong><p>Students do not vote for team leaders.</p></div></div>
@@ -128,9 +128,15 @@
                     <fieldset><legend>Review permission</legend><label class="cp-choice"><input type="radio" name="permission" value="Comment only" @checked($permission === 'Comment only')><span><strong>Comment only</strong><small>Can review submissions and leave visible feedback</small></span></label><label class="cp-choice"><input type="radio" name="permission" value="Full review" @checked($permission === 'Full review')><span><strong>Full review</strong><small>Can record review outcomes and feedback; cannot enter or finalize grades</small></span></label></fieldset>
                     @break
                 @case(5)
-                    @if($project?->status === 'active')<label class="cp-choice"><input type="checkbox" name="confirmed" value="1" required><span>I confirm the published project changes.</span></label>@endif
                     <dl class="cp-summary">@foreach(['Course','Project','Milestones','Teams','TA','Grading'] as $label)<div><dt>{{ $label }}</dt><dd data-summary="{{ strtolower($label) }}"></dd></div>@endforeach</dl>
-                    <div class="cp-notice"><x-project-icon name="bell"/><div><strong>Publishing notifies selected people</strong><p>Students can begin forming teams immediately. This action requires confirmation.</p></div></div>
+                    <div class="cp-notice"><x-project-icon name="bell"/><div>
+                        @if ($live)
+                            <strong>Students may be notified</strong><p>Project students receive notifications when milestone deadlines, team rules or the rubric change.</p>
+                        @else
+                            <strong>Publishing sends notifications</strong><p>Selected participants and course students are notified when the project is published.</p>
+                        @endif
+                    </div></div>
+                    <label class="cp-choice"><input type="checkbox" name="confirmed" value="1" data-review-confirm required><span>{{ $live ? 'I confirm the published project changes.' : 'I have reviewed the details and confirm publication.' }}</span></label>
                     @break
                 @endswitch
             </section>
@@ -140,8 +146,10 @@
                 <span class="cp-actions-end">
                     <x-button variant="ghost" :href="$project ? route('professor.projects.show', $project) : route('professor.projects.index')" data-cancel>Cancel</x-button>
                     @unless ($live)<x-button variant="secondary" type="submit" name="intent" value="draft" formnovalidate data-save-draft>Save as draft</x-button>@endunless
+                    <x-button data-publish aria-describedby="primary-help" disabled>{{ $live ? 'Save changes' : 'Publish project' }}</x-button>
                     <x-button data-next>Continue <span aria-hidden="true">›</span></x-button>
                 </span>
+                <p id="primary-help" class="cp-primary-help" data-primary-help aria-live="polite">Complete the steps and confirm on Review to continue.</p>
             </footer>
         </form>
         <aside class="cp-readiness cp-panel" aria-label="Setup progress"><div class="cp-readiness-header"><div><h2>Readiness</h2><p>Updates as you<br>configure</p></div><div class="cp-ring" role="progressbar" aria-label="Setup progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="17"><span data-progress>17%</span></div></div>

@@ -128,16 +128,22 @@ class StoreProjectRequest extends FormRequest
                 $validator->errors()->add('goals', 'Goals must total at most 2,000 characters.');
             }
             $course = Course::find($this->input('course'));
-            $start = CarbonImmutable::parse($course->starts_on)->startOfDay();
-            $end = CarbonImmutable::parse($course->ends_on)->endOfDay();
+            $periods = $course->semesterPeriods();
+            $period = $this->filled('semester')
+                ? $periods->firstWhere('name', $this->input('semester'))
+                : ($periods->count() === 1 ? $periods->first() : null);
+            if (! $period || ! $period['start'] || ! $period['end']) {
+                $validator->errors()->add('semester', 'Select a semester with valid start and end dates for this course.');
+
+                return;
+            }
+            $start = CarbonImmutable::parse($period['start'])->startOfDay();
+            $end = CarbonImmutable::parse($period['end'])->endOfDay();
             $formation = CarbonImmutable::parse($this->input('team_deadline'))->endOfDay();
             $range = $start->format('M j').' to '.$end->format('M j, Y');
 
-            if ($this->filled('semester') && $this->input('semester') !== $course->semester) {
-                $validator->errors()->add('semester', "{$course->code} runs in {$course->semester}.");
-            }
             if (! $formation->betweenIncluded($start, $end)) {
-                $validator->errors()->add('team_deadline', "The team-choosing deadline must fall inside {$course->semester} ({$range}).");
+                $validator->errors()->add('team_deadline', "The team-choosing deadline must fall inside {$period['name']} ({$range}).");
             }
 
             $previous = null;
@@ -145,9 +151,9 @@ class StoreProjectRequest extends FormRequest
                 $due = CarbonImmutable::parse($milestone['deadline']);
                 $label = 'M'.($index + 1);
                 if (! $due->betweenIncluded($start, $end)) {
-                    $validator->errors()->add("milestones.{$index}.deadline", "{$label} must be due inside {$course->semester} ({$range}).");
+                    $validator->errors()->add("milestones.{$index}.deadline", "{$label} must be due inside {$period['name']} ({$range}).");
                 } elseif ($due->lessThanOrEqualTo($formation)) {
-                    $validator->errors()->add("milestones.{$index}.deadline", "{$label} must be due after the team-choosing deadline (".$formation->format('M j').').');
+                    $validator->errors()->add('team_deadline', 'Choose a team-formation deadline before the first milestone ('.$due->format('M j').').');
                 } elseif ($previous && $due->lessThanOrEqualTo($previous)) {
                     $validator->errors()->add("milestones.{$index}.deadline", "{$label} must be due after M{$index}.");
                 }

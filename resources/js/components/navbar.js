@@ -70,22 +70,72 @@ function initGlobalSearch() {
 initTheme();
 initNotifications();
 
-// Roles with many items (Professor has eight) switch to icons only when the labels don't fit.
+// Fit the actual links into the available space, retaining the current page in the bar.
 function initFit(navbar) {
     const nav = navbar.querySelector('.ms-navbar__nav');
     const list = nav?.querySelector('.ms-navbar__list');
-    if (!nav || !list) return;
-
-    // First tighten the spacing; if the labels still don't fit, they move under their icons.
-    const overflows = () => list.scrollWidth > nav.clientWidth + 1;
-    const fit = () => {
-        navbar.classList.remove('is-tight', 'is-compact');
-        if (overflows()) navbar.classList.add('is-tight');
-        if (overflows()) navbar.classList.add('is-compact');
+    const more = nav?.querySelector('.ms-navbar__more');
+    if (!list || !more) return;
+    const button = more.querySelector('button');
+    const panel = more.querySelector('ul');
+    const entries = [...list.children];
+    const close = (focus = false) => {
+        panel.hidden = true;
+        button.setAttribute('aria-expanded', 'false');
+        if (focus) button.focus();
     };
+    const fit = () => {
+        close();
+        entries.forEach(entry => { entry.hidden = false; });
+        more.hidden = true;
+        panel.replaceChildren();
+        navbar.classList.remove('is-icons');
+        const width = () => [...list.children].filter(item => !item.hidden).reduce((sum, item) => sum + item.getBoundingClientRect().width, 0)
+            + Math.max(0, entries.filter(item => !item.hidden).length - 1) * 2
+            + (more.hidden ? 0 : more.getBoundingClientRect().width + 2);
+        if (width() <= nav.clientWidth) return;
+        navbar.classList.add('is-icons');
+        if (width() <= nav.clientWidth) return;
+        more.hidden = false;
+        const candidates = entries.filter(entry => !entry.querySelector('[aria-current="page"]')).reverse();
+        for (const entry of candidates) {
+            if (width() <= nav.clientWidth) break;
+            entry.hidden = true;
+        }
+        const overflow = entries.filter(entry => entry.hidden);
+        if (!overflow.length) { more.hidden = true; return; }
+        overflow.forEach(entry => {
+            const copy = entry.cloneNode(true);
+            copy.hidden = false;
+            panel.append(copy);
+        });
+        button.classList.toggle('is-active', Boolean(panel.querySelector('[aria-current="page"]')));
+    };
+    button.addEventListener('click', () => {
+        if (!panel.hidden) { close(); return; }
+        navbar.querySelectorAll('[data-navbar-dropdown-toggle][aria-expanded="true"]').forEach(toggle => toggle.click());
+        panel.hidden = false;
+        button.setAttribute('aria-expanded', 'true');
+    });
+    more.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !panel.hidden) { event.preventDefault(); close(true); return; }
+        if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+        event.preventDefault();
+        if (panel.hidden) button.click();
+        const links = [...panel.querySelectorAll('a[href]')];
+        if (!links.length) return;
+        const index = links.indexOf(document.activeElement);
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? links.length - 1
+            : event.key === 'ArrowDown' ? (index + 1) % links.length : (index <= 0 ? links.length - 1 : index - 1);
+        links[next].focus();
+    });
+    more.addEventListener('focusout', event => { if (event.relatedTarget && !more.contains(event.relatedTarget)) close(); });
+    document.addEventListener('click', event => { if (!more.contains(event.target)) close(); });
     fit();
-    new ResizeObserver(fit).observe(navbar);
-    // Plus Jakarta Sans loads after first paint and is wider than the fallback font.
+    let previousWidth = nav.clientWidth;
+    new ResizeObserver(() => {
+        if (nav.clientWidth !== previousWidth) { previousWidth = nav.clientWidth; fit(); }
+    }).observe(nav);
     document.fonts?.ready.then(fit);
     window.addEventListener('load', fit);
 }

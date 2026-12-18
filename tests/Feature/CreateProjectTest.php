@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\AuditLog;
 use App\Models\Course;
+use App\Models\CourseOffering;
 use App\Models\Milestone;
 use App\Models\Project;
+use App\Models\Semester;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
@@ -72,6 +74,38 @@ class CreateProjectTest extends TestCase
         $before = Project::count();
         $this->actingAs($this->professor)->post(route('professor.projects.store'), $this->valid())->assertSessionHasErrors('course');
         $this->assertSame($before, Project::count());
+    }
+
+    public function test_catalog_course_uses_offering_dates_for_milestones(): void
+    {
+        $course = Course::factory()->create(['code' => 'CS 491', 'semester' => null, 'starts_on' => null, 'ends_on' => null]);
+        $course->members()->attach($this->professor, ['role' => 'professor']);
+        $semester = Semester::factory()->create(['name' => 'Spring 2027', 'starts_on' => '2027-01-10', 'ends_on' => '2027-05-20']);
+        CourseOffering::factory()->create(['course_id' => $course->id, 'semester_id' => $semester->id]);
+        $data = $this->valid([
+            'course' => $course->id, 'semester' => 'Spring 2027', 'team_deadline' => '2027-02-01',
+            'milestones' => [
+                ['name' => 'Proposal', 'deadline' => '2027-02-10', 'deliverable' => 'PDF report', 'weight' => 20],
+                ['name' => 'Design', 'deadline' => '2027-03-10', 'deliverable' => 'Mixed', 'weight' => 35],
+                ['name' => 'Demo', 'deadline' => '2027-05-10', 'deliverable' => 'GitHub link', 'weight' => 45],
+            ],
+        ]);
+        $this->actingAs($this->professor)->post(route('professor.projects.store'), $data)->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('projects', ['course_id' => $course->id, 'title' => 'Mobile Health Tracker', 'status' => 'active']);
+    }
+
+    public function test_review_labels_and_confirmation_depend_on_project_state(): void
+    {
+        foreach (['draft' => ['Ready to publish', 'Publish project'], 'active' => ['Review changes', 'Save changes']] as $state => [$heading, $action]) {
+            $project = Project::create([
+                'professor_id' => $this->professor->id, 'course_id' => $this->course->id,
+                'type' => 'academic', 'title' => 'Review '.$state, 'status' => $state,
+            ]);
+            $this->actingAs($this->professor)->get(route('professor.projects.edit', $project))
+                ->assertOk()->assertSee($heading)->assertSee($action)
+                ->assertSee('data-review-confirm', false)->assertSee('data-publish', false)
+                ->assertSee('aria-describedby="primary-help"', false);
+        }
     }
 
     public function test_roster_selection_persists_user_ids_and_checks_course_assignment(): void
@@ -226,7 +260,7 @@ class CreateProjectTest extends TestCase
         $this->assertNull($draft->published_at);
         $this->assertSame(0, AuditLog::where('subject_id', $draft->id)->count());
 
-        $this->get(route('professor.projects.show', $draft))->assertSee('Draft saved.')->assertSee('Edit and publish');
+        $this->get(route('professor.projects.show', $draft))->assertSee('Draft saved.')->assertSee('Publish');
     }
 
     public function test_a_draft_can_be_edited_and_published(): void

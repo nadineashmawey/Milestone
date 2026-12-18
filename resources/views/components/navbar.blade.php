@@ -105,6 +105,7 @@
         // A project-list page already is the switcher; repeating every title there would also pollute its search results.
         $onProjectIndex = request()->routeIs('student.projects.index', 'professor.projects.index', 'admin.projects');
         $projectOptions = ! $preview && ! $onProjectIndex ? Navigation::projectOptions($role) : [];
+        $courseOptions = ! $preview ? Navigation::courseOptions($role) : [];
     @endphp
     <header {{ $attributes->class(['ms-navbar', 'ms-navbar--app', 'is-preview' => $preview]) }} data-navbar data-navbar-role="{{ $role }}">
         <div class="ms-navbar__inner">
@@ -118,10 +119,26 @@
                         <li>@include('partials.navbar-item', ['item' => $item, 'class' => 'ms-navbar__link'])</li>
                     @endforeach
                 </ul>
+                <div class="ms-navbar__more" hidden>
+                    <button type="button" class="ms-navbar__more-button" aria-expanded="false" aria-controls="{{ $id }}-more">More</button>
+                    <ul class="ms-navbar__more-list" id="{{ $id }}-more" hidden></ul>
+                </div>
             </nav>
 
             <div class="ms-navbar__actions">
                 <span class="ms-navbar__role ms-navbar__wide">{{ $roleLabel }}</span>
+
+                @if ($courseOptions)
+                    <label class="ms-navbar__project-switch ms-navbar__course-switch">
+                        <span class="ms-sr">Select course</span>
+                        <select data-project-switch title="Select course">
+                            <option value="">Courses</option>
+                            @foreach ($courseOptions as $courseOption)
+                                <option value="{{ $courseOption['url'] }}" @selected($courseOption['url'] === request()->fullUrl())>{{ $courseOption['label'] }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+                @endif
 
                 @if (count($projectOptions) > 1)
                     <label class="ms-navbar__project-switch ms-navbar__wide">
@@ -129,7 +146,7 @@
                         <select data-project-switch title="Switch project">
                             <option value="">Switch project…</option>
                             @foreach ($projectOptions as $projectOption)
-                                <option value="{{ $projectOption['url'] }}">{{ $projectOption['label'] }}</option>
+                                <option value="{{ $projectOption['url'] }}" @selected($projectOption['url'] === request()->fullUrl())>{{ $projectOption['label'] }}</option>
                             @endforeach
                         </select>
                     </label>

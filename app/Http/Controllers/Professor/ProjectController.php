@@ -12,9 +12,9 @@ use App\Models\Submission;
 use App\Models\User;
 use App\Notifications\AcademicUpdate;
 use App\Services\AcademicNotifications;
+use App\Services\CourseAccess;
 use App\Support\CurrentUser;
 use App\Support\ProfessorProjects;
-use App\Services\CourseAccess;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -105,6 +105,10 @@ class ProjectController extends Controller
                 if ((int) $request->input('course') !== $project->course_id || ! $request->publishing()) {
                     throw ValidationException::withMessages(['course' => 'A published project keeps its course and cannot return to draft.']);
                 }
+                $semester = $project->settings['semester'] ?? $project->course?->semester;
+                if ($semester && $request->filled('semester') && $request->input('semester') !== $semester) {
+                    throw ValidationException::withMessages(['semester' => 'A published project keeps its semester.']);
+                }
                 $hasGrades = Submission::whereHas('team', fn ($q) => $q->where('project_id', $project->id))->whereNotNull('finalized_at')->exists();
                 if ($hasGrades && ((int) $request->input('grade') !== (int) $project->total_grade
                     || $project->criteria->map(fn ($c) => ['name' => $c->name, 'points' => (int) $c->max_points])->values()->all() !== collect($request->input('criteria', []))->map(fn ($c) => ['name' => $c['name'], 'points' => (int) $c['points']])->all()
@@ -188,6 +192,7 @@ class ProjectController extends Controller
 
         return view('professor.projects.show', [
             'project' => $projects->detail($project),
+            'projectModel' => $project,
             'copyCourses' => Course::forProfessor($this->professor())->orderByDesc('starts_on')->orderBy('code')->get(),
         ]);
     }
@@ -198,7 +203,7 @@ class ProjectController extends Controller
 
         return view('projects.create', [
             'project' => $project,
-            'courses' => Course::forProfessor($professor)->with('members')->orderByDesc('code')->get(), // CS 490 first, as the wizard always listed them
+            'courses' => Course::forProfessor($professor)->with(['members', 'offerings.semester'])->orderByDesc('code')->get(),
             'submissionKey' => (string) Str::uuid(),
         ]);
     }
@@ -225,6 +230,7 @@ class ProjectController extends Controller
             'status' => $publish ? 'active' : 'draft',
             'published_at' => $publish ? ($request->route('project')?->published_at ?? now()) : null,
             'settings' => [
+                'semester' => $data['semester'] ?? null,
                 'color' => $data['color'] ?? null,
                 'formation' => $data['formation'] ?? null,
                 'late_policy' => 'Block after deadline',

@@ -4,7 +4,7 @@
     $spoken = $badge ? ', '.$badge['count'].' '.$badge['label'] : '';
 @endphp
 @if ($item['available'])
-    <a href="{{ $item['href'] }}" @class([$class, 'is-active' => $item['active']]) data-label="{{ $item['label'] }}" @if ($item['active'])aria-current="page"@endif>
+    <a href="{{ $item['href'] }}" @class([$class, 'is-active' => $item['active']]) data-label="{{ $item['label'] }}" title="{{ $item['label'] }}" @if ($item['active'])aria-current="page"@endif>
         @include('public.partials.icon', ['name' => $item['icon'], 'size' => 18])
         <span class="ms-navbar__label">{{ $item['label'] }}</span>
         @if ($badge)<span class="ms-navbar__badge" aria-hidden="true">{{ $badge['count'] }}</span>@endif

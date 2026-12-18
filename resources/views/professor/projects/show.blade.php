@@ -27,7 +27,9 @@
                 <p class="as-head-lede">{{ $p['course'] }}@if ($p['semester']) · {{ $p['semester'] }}@endif · {{ $p['published'] ? 'Published '.$p['published'] : 'Draft, not published' }}</p>
             </div>
             <div class="as-head-actions">
-                @if ($p['edit_href'])<x-button :href="$p['edit_href']">{{ $p['is_draft'] ? 'Edit and publish' : 'Edit project' }}</x-button>@endif
+                @can('update', $projectModel)
+                    <x-button :href="$p['is_draft'] ? route('professor.projects.edit', [$projectModel, 'step' => 'review']) : route('professor.projects.edit', $projectModel)">{{ $p['is_draft'] ? 'Publish' : 'Edit project' }}</x-button>
+                @endcan
                 @if ($p['state'] === 'active')<a class="ms-button" href="?confirm=complete-dialog" data-as-dialog-open="complete-dialog">Mark as completed</a>@endif
             </div>
         </header>

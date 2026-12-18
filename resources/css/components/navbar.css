@@ -177,3 +177,40 @@ a.ms-navbar__panel-link:hover { background: var(--color-page); }
 @media (prefers-reduced-motion: reduce) {
     .ms-navbar--guest { transition: none; }
 }
+
+/* Signed-in navigation keeps tools available and moves only navigation links into More. */
+.ms-navbar--app .ms-navbar__inner { gap: .5rem; padding-inline: clamp(.5rem, 1.5vw, 1.5rem); }
+.ms-navbar--app .ms-navbar__nav { display: flex; align-items: center; gap: 2px; overflow: visible; }
+.ms-navbar--app .ms-navbar__list { flex: none; }
+.ms-navbar--app .ms-navbar__list > li { flex: none; }
+.ms-navbar--app [hidden] { display: none !important; }
+.ms-navbar--app .ms-navbar__actions { min-width: 0; gap: 2px; }
+.ms-navbar--app .ms-navbar__project-switch { min-width: 0; }
+.ms-navbar--app .ms-navbar__project-switch select { width: clamp(3rem, 9vw, 11rem); min-width: 0; padding-inline: .45rem 1.25rem; text-overflow: ellipsis; }
+.ms-navbar--app.is-icons .ms-navbar__nav .ms-navbar__link { justify-content: center; width: 2.5rem; min-height: 2.5rem; padding: 0; }
+.ms-navbar--app.is-icons .ms-navbar__nav .ms-navbar__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
+.ms-navbar--app.is-icons .ms-navbar__badge { position: absolute; top: 0; right: 0; }
+.ms-navbar__more { position: relative; flex: none; }
+.ms-navbar__more-button { min-height: 2.5rem; padding: 0 .65rem; border: 0; border-radius: var(--radius-control); background: transparent; color: var(--color-muted); font: inherit; font-weight: 600; cursor: pointer; }
+.ms-navbar__more-button.is-active { background: var(--color-info-bg); color: var(--color-info-text); }
+.ms-navbar__more-list { position: absolute; top: calc(100% + .5rem); right: 0; z-index: 5; width: 13rem; padding: .4rem !important; border: 1px solid var(--color-border); border-radius: var(--radius-control); background: var(--color-surface); box-shadow: var(--shadow-popover); }
+.ms-navbar__more-list .ms-navbar__link { width: 100%; }
+.ms-navbar--app :is(a, button, select):focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.ms-navbar--app .ms-navbar__menu-button, .ms-navbar--app .ms-navbar__panel { display: none !important; }
+@media (max-width: 1080px) {
+    .ms-navbar--app .ms-navbar__actions > .ms-navbar__role, .ms-navbar--app .ms-navbar__switch { display: none; }
+}
+@media (max-width: 900px) {
+    .ms-navbar--app .ms-navbar__inner { flex-wrap: wrap; justify-content: space-between; gap: 2px; padding-block: .3rem; }
+    .ms-navbar--app .ms-navbar__nav { order: 3; flex: 1 1 100%; }
+    .ms-navbar--app .ms-navbar__actions .ms-navbar__wide { display: inline-grid !important; }
+    .ms-navbar--app .ms-navbar__actions .ms-navbar__role, .ms-navbar--app .ms-navbar__actions .ms-navbar__switch { display: none !important; }
+    .ms-navbar--app .ms-navbar__project-switch { display: block !important; }
+    .ms-navbar--app .ms-navbar__icon, .ms-navbar--app .ms-navbar__avatar-button { width: 2rem; height: 2.25rem; }
+    .ms-navbar--app .ms-navbar__brand img { height: 1.5rem; }
+}
+@media (max-width: 480px) {
+    .ms-navbar--app .ms-navbar__actions { gap: 0; }
+    .ms-navbar--app .ms-navbar__avatar { width: 1.8rem; height: 1.8rem; }
+    .ms-navbar--app .ms-navbar__project-switch select { width: 3rem; min-height: 2.25rem; }
+}

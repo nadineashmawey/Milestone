@@ -2,12 +2,14 @@
 
 namespace App\Support;
 
+use App\Models\Course;
 use App\Models\Project;
 use App\Models\Submission;
 use App\Models\User;
 use App\Services\TaWork;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 
 /**
  * Everything the navbar needs (<x-navbar />). The one place that decides the current role:
@@ -40,6 +42,24 @@ final class Navigation
     public static function roleLabel(string $role): string
     {
         return config('navigation.role_labels.'.$role, 'Student');
+    }
+
+    /** Course links use the same course scope as the professor course page. */
+    public static function courseOptions(string $role): array
+    {
+        $user = auth()->user();
+        if (! $user || ! in_array($role, ['professor', 'admin'], true)) {
+            return [];
+        }
+
+        $courses = $role === 'professor' ? Course::forProfessor($user) : Course::query();
+
+        return $courses->orderBy('code')->get()->map(fn (Course $course) => [
+            'label' => $course->label(),
+            'url' => $role === 'professor'
+                ? route('professor.courses.index', ['course' => Str::slug($course->code, '')])
+                : route('admin.courses', ['course' => $course->code]),
+        ])->all();
     }
 
     /**
@@ -86,10 +106,17 @@ final class Navigation
             return [];
         }
 
-        return self::projectsFor($user, $role)->with('course:id,code')->orderBy('title')->limit(50)->get()
+        $query = self::projectsFor($user, $role)->with('course:id,code')->orderBy('title');
+        if (! in_array($role, ['professor', 'admin'], true)) {
+            $query->limit(50);
+        }
+
+        return $query->get()
             ->map(fn (Project $project) => [
-                'label' => ($project->course?->code ? $project->course->code.' · ' : '').$project->title,
-                'url' => self::projectUrl($project, $role),
+                'label' => ($project->course?->code ? $project->course->code.' · ' : '').$project->title.($project->isDraft() ? ' (Draft)' : ''),
+                'url' => $role === 'professor' && request()->routeIs('professor.teams.*') && $project->type === 'academic'
+                    ? route('professor.teams.index', ['project' => $project->id])
+                    : self::projectUrl($project, $role),
             ])->all();
     }
 

@@ -14,20 +14,18 @@ use Illuminate\View\View;
 /** Professor Teams (FR-39, FR-41 to FR-45), read from and saved to the database. */
 class ProfessorTeamController extends Controller
 {
-    public function __construct(private ProfessorTeams $teams)
-    {
-    }
+    public function __construct(private ProfessorTeams $teams) {}
 
     public function index(Request $request): View
     {
         $professor = $request->user();
-        $projects = Project::ownedBy($professor)->where('type', 'academic')->where('status', '!=', 'draft')->orderBy('id')->get();
+        $projects = Project::ownedBy($professor)->where('type', 'academic')->orderByDesc('id')->get();
         $project = $request->filled('project') ? $projects->firstWhere('id', $request->integer('project')) : $projects->first();
         abort_if($request->filled('project') && ! $project, 404);
 
         return view('professor.teams', [
             'projects' => $projects,
-            ...($project ? $this->teams->page($project->load('course')) : ['project' => null]),
+            ...($project && ! $project->isDraft() ? $this->teams->page($project->load('course')) : ['project' => $project]),
         ]);
     }
 
@@ -51,6 +49,14 @@ class ProfessorTeamController extends Controller
         $team = $project->teams()->findOrFail($data['team_id']);
 
         return $this->done($team, $this->teams->place($request->user(), $team, User::findOrFail($data['student_id'])));
+    }
+
+    public function createTeam(Request $request, Project $project): RedirectResponse
+    {
+        $data = $request->validate(['name' => ['nullable', 'string', 'max:60']]);
+        $message = $this->teams->createTeam($request->user(), $project, $data['name'] ?? null);
+
+        return redirect()->route('professor.teams.index', ['project' => $project->id])->with('status', $message);
     }
 
     public function remove(Request $request, Team $team, User $member): RedirectResponse

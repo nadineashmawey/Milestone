@@ -26,6 +26,13 @@ class AdminImportController extends Controller
 
     private const STAFF_HEADERS = ['full_name', 'email', 'role'];
 
+    public function reset(Request $request): RedirectResponse
+    {
+        $request->session()->forget(['import_preview', 'import_result']);
+
+        return redirect()->route('admin.imports');
+    }
+
     public function index(Request $request): View
     {
         return view('admin.imports', [
@@ -184,6 +191,7 @@ class AdminImportController extends Controller
 
             return redirect()->route('admin.imports')->with('import_result', [
                 'account_type' => $preview['account_type'],
+                'processed' => $import->processed_count,
                 'accepted' => $import->accepted_count,
                 'skipped' => $import->skipped_count,
                 'rejected' => $import->rejected_count,
@@ -235,6 +243,7 @@ class AdminImportController extends Controller
             ]);
 
             return [
+                'processed' => $import->processed_count,
                 'accepted' => $created,
                 'skipped' => $preview['counts']['skipped'],
                 'rejected' => $preview['counts']['rejected'],
