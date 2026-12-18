@@ -28,6 +28,24 @@ Back up the database before an update. If an update goes wrong, check out the pr
 
 Two MySQL settings must be at least 64 MB for 25 MB files: `max_allowed_packet` for the server, and the same option for `mysqldump`. PHP needs `upload_max_filesize=25M` and `post_max_size=270M`.
 
+## Private GitHub repositories
+
+Teams can connect public repositories without any setup. For private ones, Milestone has to be registered on GitHub once, as a GitHub App that can only read.
+
+On a development computer, sign in as the Admin, open System and press Set up under Private GitHub repositories. GitHub opens with everything filled in, and the settings are saved in `.env`. If you use `php artisan config:cache`, run it again afterwards.
+
+On a server, register the app at `https://github.com/settings/apps/new` with:
+
+- Callback URL: `https://<your address>/github/callback`
+- Setup URL: `https://<your address>/github/installed`, with Redirect on update turned on
+- Webhook: off
+- Repository permissions: Contents, read-only
+- Where it can be installed: any account
+
+Then set `GITHUB_APP_SLUG` (the last part of the app's public link), `GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET` and `GITHUB_APP_PRIVATE_KEY` (the `.pem` file, base64 encoded on one line). Keep them out of Git.
+
+Milestone stores no one's GitHub access. It keeps the installation number of a connected repository, which is useless without the private key. To stop access, uninstall the app on GitHub under Settings, Applications.
+
 ## What must keep running
 
 `scripts/start-phase2.ps1` starts the website, default queue worker, scheduler, Risk Radar and Mailpit. Start the optional assistant separately with `scripts/start-assistant.ps1`. MySQL must already be running. By hand, these are:

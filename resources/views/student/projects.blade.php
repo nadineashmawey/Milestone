@@ -24,6 +24,7 @@
             </header>
 
             @if (session('status'))<x-alert tone="success" :title="session('status')" />@endif
+            @error('github')<x-alert tone="error" title="GitHub">{{ $message }}</x-alert>@enderror
 
 
             @if ($total)

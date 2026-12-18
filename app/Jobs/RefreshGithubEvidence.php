@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\GithubCommit;
 use App\Models\GithubRepository;
+use App\Services\GithubApp;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -34,6 +35,9 @@ class RefreshGithubEvidence implements ShouldBeUniqueUntilProcessing, ShouldQueu
     /** GitHub returns 100 commits a page; more than this many pages says little about one student's project work. */
     private const PAGES = 10;
 
+    /** Lets the job read one private repository; empty for public ones. */
+    private ?string $key = null;
+
     public function __construct(public int $repositoryId)
     {
         $this->afterCommit();
@@ -60,21 +64,29 @@ class RefreshGithubEvidence implements ShouldBeUniqueUntilProcessing, ShouldQueu
         // Someone who left the team keeps the commits read while they were on it.
         $people = $repository->contributors->whereIn('user_id', $repository->team->members->modelKeys());
         $same = fn () => GithubRepository::whereKey($repository->id)->where('name', $name)->where('branch', $branch);
+        $entering = $repository->installation_id !== null;
         try {
+            if ($entering) {
+                $this->key = app(GithubApp::class)->repositoryToken($repository->installation_id, $name);
+                $entering = false;
+            }
             if ($people->isEmpty()) {
                 $this->page($name, $branch, ['per_page' => 1]); // Nobody to read yet, but a wrong name should show now.
             }
             $found = $people->mapWithKeys(fn ($person) => [$person->id => [$person->username, $this->read($name, $branch, $person->username)]]);
         } catch (Throwable $exception) {
             $status = $exception instanceof RequestException ? $exception->response->status() : null;
+            $this->key = null;
             $same()->update(['failed_at' => now(), 'failure' => match (true) {
+                $entering && in_array($status, [403, 404, 422], true) => 'GitHub no longer lets Milestone read this repository. The team leader can connect it again.',
+                $status === 404 && $repository->installation_id !== null => 'GitHub can’t find this repository or branch. Check the branch name, or connect it again.',
                 $status === 404 => $branch ? 'GitHub can’t find this repository or branch. Check both names, and that the repository is public.' : 'GitHub can’t find this repository. Check the name, and that it’s public.',
                 $status === 401 => 'GitHub refused Milestone’s access key. Ask the Admin to check it.',
                 in_array($status, [403, 429], true) => 'GitHub’s hourly limit was reached. We’ll try again.',
                 default => 'GitHub couldn’t be reached. We’ll try again.',
             }]);
             // A wrong name won't fix itself; everything else is worth another try.
-            if ($status === 404) {
+            if ($status === 404 || ($entering && in_array($status, [403, 422], true))) {
                 return;
             }
             throw new RuntimeException('GitHub refresh failed for repository '.$repository->id.($status ? " with status {$status}" : ''));
@@ -141,6 +153,8 @@ class RefreshGithubEvidence implements ShouldBeUniqueUntilProcessing, ShouldQueu
     {
         $request = Http::baseUrl('https://api.github.com')->acceptJson()->withUserAgent('Milestone')->timeout(15)->connectTimeout(5);
 
-        return config('services.github.token') ? $request->withToken(config('services.github.token')) : $request;
+        $key = $this->key ?? config('services.github.token');
+
+        return $key ? $request->withToken($key) : $request;
     }
 }

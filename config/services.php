@@ -36,6 +36,13 @@ return [
     ],
 
     // Optional: a read-only token raises GitHub's hourly limit for commit counts (FR-101). It works without one.
-    'github' => ['token' => env('GITHUB_READ_TOKEN')],
+    'github' => [
+        'token' => env('GITHUB_READ_TOKEN'),
+        // Milestone's own registration on GitHub, for private repositories. Without it, teams can connect public ones.
+        'slug' => env('GITHUB_APP_SLUG'),
+        'client_id' => env('GITHUB_APP_CLIENT_ID'),
+        'client_secret' => env('GITHUB_APP_CLIENT_SECRET'),
+        'private_key' => env('GITHUB_APP_PRIVATE_KEY'), // the .pem file, base64 encoded on one line
+    ],
 
 ];

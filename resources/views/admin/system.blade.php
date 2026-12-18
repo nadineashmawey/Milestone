@@ -21,6 +21,18 @@
     </ul>
 </section>
 
+@php($github = app(\App\Services\GithubApp::class)->configured())
+<section class="card support-block" aria-labelledby="github-title">
+    <h2 id="github-title">Private GitHub repositories</h2>
+    @error('github')<p class="ms-field__error" role="alert">{{ $message }}</p>@enderror
+    @if ($github)
+        <p>Set up. Team leaders can connect private repositories.</p>
+    @else
+        <p>Not set up. Teams can connect public repositories only.</p>
+        @if (app()->isLocal())<p><a class="btn" href="{{ route('admin.github') }}">Set up</a></p>@else<p>docs/operations.md has the steps.</p>@endif
+    @endif
+</section>
+
 <section class="card support-block" aria-labelledby="reports">
     <h2 id="reports">Problem reports</h2>
     @forelse ($reports as $report)

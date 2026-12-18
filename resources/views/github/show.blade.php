@@ -23,7 +23,7 @@
             <p><a href="{{ $repository->url() }}" rel="noopener noreferrer" target="_blank">{{ $repository->name }}</a> <span class="work-meta">{{ $repository->branchLabel() }} · {{ $repository->readLabel() }}</span></p>
             @if ($repository->isStale())<x-alert tone="info" :title="$repository->staleTitle()">{{ $repository->failure }}</x-alert>@endif
             @include('github.people')
-            <p class="work-note" style="margin-top:.8rem">Students choose whether to share, and type their own GitHub username. If someone isn’t listed, they haven’t shared. That says nothing about their work. Merge commits aren’t counted.</p>
+            <p class="work-note" style="margin-top:.8rem">Students choose whether to share. “Confirmed” means they signed in on GitHub; a typed username isn’t proof.@if ($repository->private) This repository is private, so its links only open for people who have access on GitHub.@endif If someone isn’t listed, they haven’t shared. That says nothing about their work. Merge commits aren’t counted.</p>
         </section>
 
         @foreach ($milestones as $milestone)

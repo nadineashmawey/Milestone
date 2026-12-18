@@ -113,7 +113,7 @@ Automated tests run with `php artisan test`, on SQLite.
 | FR-96, FR-100 | Done | Responsive pages, CSV import, and CSV and PDF export. |
 | FR-97, FR-98 | Not tested | Built for MySQL 8, with LONGBLOB columns for files. All tests ran on SQLite, so a run on MySQL is still needed, including a 25 MB file. |
 | FR-99 | Not tested | `.env.example` points to Mailpit. Messages were checked in tests, not in a real inbox. |
-| FR-101 | Done | Optional and read-only. The leader connects a public repository and branch, each member opts in, and every commit shows beside its milestone for the team, the professor and the TA. Tried against GitHub with this repository on Dec 18 2026: 84 commits, the same as `git log`. Students type their own GitHub username, so it isn't proof of identity. Private repositories aren't supported. |
+| FR-101 | Done | Optional and read-only. The leader connects a repository and branch, public by name or private by signing in on GitHub, each member opts in, and every commit shows beside its milestone for the team, the professor and the TA. Tried against GitHub with this repository on Dec 18 2026: 84 commits, the same as `git log`. A username typed by a student isn't proof of identity; signing in on GitHub is. Private repositories need Milestone to be registered on GitHub first (docs/operations.md), and are tested with stand-in answers only. |
 | FR-103 | Partial | Notifications are polled every minute. HTTPS has to be set up on the demonstration computer (see `docs/operations.md`). |
 
 ## Student course assistant

@@ -9,6 +9,7 @@ use App\Http\Controllers\AdminImportController;
 use App\Http\Controllers\AdminOverviewController;
 use App\Http\Controllers\AdminProjectBackendController;
 use App\Http\Controllers\AdminSupportController;
+use App\Http\Controllers\AdminGithubController;
 use App\Http\Controllers\AdminSystemController;
 use App\Http\Controllers\AdminUserController;
 use App\Http\Controllers\AssistantController;
@@ -17,6 +18,7 @@ use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\CourseMaterialController;
 use App\Http\Controllers\DataRequestController;
 use App\Http\Controllers\GithubEvidenceController;
+use App\Http\Controllers\GithubSignInController;
 use App\Http\Controllers\GlobalSearchController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PasswordController;
@@ -210,6 +212,8 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:admin'])->grou
 
         // NFR-47: system health, recent errors and the problem reports people send.
         Route::get('/system', [AdminSystemController::class, 'show'])->name('system');
+        Route::get('/system/github', [AdminGithubController::class, 'show'])->name('github');
+        Route::get('/system/github/registered', [AdminGithubController::class, 'registered'])->middleware('throttle:10,1')->name('github.registered');
         Route::patch('/system/reports/{report}', [AdminSystemController::class, 'update'])->name('system.reports.update');
 
         // NFR-43: corrections people asked for.
@@ -325,6 +329,16 @@ Route::middleware(['auth', 'role:student', 'project.open', 'throttle:20,1'])->pr
         Route::post('/share', 'share')->name('share');
         Route::delete('/share', 'unshare')->name('unshare');
     });
+// Private repositories, and confirming a username: signing in on GitHub.
+Route::middleware(['auth', 'role:student', 'throttle:20,1'])->controller(GithubSignInController::class)->group(function (): void {
+    Route::get('/github/callback', 'callback')->name('github.callback');
+    Route::get('/github/installed', 'installed')->name('github.installed');
+    Route::middleware('project.open')->prefix('teams/{team}/github')->name('work.github.')->group(function (): void {
+        Route::post('/sign-in/{purpose}', 'start')->whereIn('purpose', ['connect', 'share'])->name('signin');
+        Route::get('/choose', 'choose')->name('choose');
+        Route::post('/choose', 'pick')->name('pick');
+    });
+});
 
 // FR-104 to FR-113: the student course assistant, and the course materials it may read.
 Route::middleware(['auth', EnsureAcademicAccountIsActive::class])->group(function (): void {

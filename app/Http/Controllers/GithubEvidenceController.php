@@ -13,10 +13,10 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 use RuntimeException;
 
-/** FR-101: connecting a team's public repository, and each member opting in or out of having commits counted. */
+/** FR-101: connecting a team's public repository by name (GithubSignInController has private ones), and each member opting in or out of having commits counted. */
 class GithubEvidenceController extends Controller
 {
-    public function connect(Request $request, Team $team): RedirectResponse
+    public function connect(Request $request, Team $team, GithubCommits $commits): RedirectResponse
     {
         abort_unless($team->leader_id === $request->user()->id, 403);
         $typed = is_string($request->input('repository')) ? trim($request->input('repository')) : '';
@@ -29,18 +29,12 @@ class GithubEvidenceController extends Controller
         $request->merge(['repository' => $typed]);
         $data = $request->validateWithBag('github', [
             'repository' => ['required', 'max:140', 'regex:/^[A-Za-z0-9-]{1,39}\/(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}$/'],
-            'branch' => ['bail', 'nullable', 'string', 'max:100', 'regex:/^(?!.*\.\.)[A-Za-z0-9._\/#+-]+$/'],
+            'branch' => GithubCommits::BRANCH_RULES,
         ], ['repository.*' => 'Enter a GitHub repository such as team-name/project.', 'branch.*' => 'Enter a branch name such as develop, or leave it empty.']);
-        $data['branch'] ??= null;
-        $repository = GithubRepository::firstOrNew(['team_id' => $team->id]);
-        if ($repository->name !== $data['repository'] || $repository->branch !== $data['branch']) {
-            $repository->fill(['name' => $data['repository'], 'branch' => $data['branch'], 'linked_by' => $request->user()->id, 'synced_at' => null, 'failed_at' => null, 'failure' => null])->save();
-            // Commits from another repository or branch would be wrong here.
-            $repository->contributors()->get()->each(fn ($person) => $person->history()->delete());
-            $repository->contributors()->update(['commits' => null, 'last_commit_at' => null]);
-            AuditLog::record($request->user(), 'github.connected', $team, ['repository' => $data['repository']]);
-            RefreshGithubEvidence::dispatch($repository->id);
-        }
+        // Changing only the branch keeps the access GitHub gave for a private repository.
+        $current = GithubRepository::where('team_id', $team->id)->first();
+        $kept = $current && strcasecmp($current->name, $data['repository']) === 0 ? $current : null;
+        $commits->connect($team, $request->user(), $kept->name ?? $data['repository'], $data['branch'] ?? null, $kept?->installation_id, $kept->private ?? false);
 
         return back()->with('success', 'Connected '.$data['repository'].'. Each member can now choose to share their commits.');
     }
@@ -54,17 +48,15 @@ class GithubEvidenceController extends Controller
         return back()->with('success', 'Disconnected from GitHub. The commits were removed from Milestone.');
     }
 
-    public function share(Request $request, Team $team): RedirectResponse
+    public function share(Request $request, Team $team, GithubCommits $commits): RedirectResponse
     {
         abort_unless($team->members()->where('users.id', $request->user()->id)->exists(), 403);
         $repository = GithubRepository::where('team_id', $team->id)->firstOrFail();
         $data = $request->validateWithBag('github', ['username' => ['bail', 'required', 'string', 'regex:/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/']], ['username.*' => 'Enter your GitHub username.']);
-        if ($repository->contributors()->where('user_id', '!=', $request->user()->id)->pluck('username')->contains(fn ($name) => strcasecmp($name, $data['username']) === 0)) {
+        if ($commits->taken($repository, $request->user(), $data['username'])) {
             return back()->withInput()->withErrors(['username' => 'A teammate already uses this username.'], 'github');
         }
-        $person = $repository->contributors()->updateOrCreate(['user_id' => $request->user()->id], ['username' => $data['username'], 'commits' => null, 'last_commit_at' => null]);
-        $person->history()->delete();
-        RefreshGithubEvidence::dispatch($repository->id);
+        $commits->share($repository, $request->user(), $data['username']);
 
         return back()->with('success', 'You’re sharing your commits. Press Update now to read them straight away.');
     }
