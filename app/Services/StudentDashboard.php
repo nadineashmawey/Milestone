@@ -40,8 +40,8 @@ final class StudentDashboard
 
         $all = $empty ? collect() : Project::visibleToStudent($student)->with(['course', 'professor', 'milestones'])->orderBy('id')->get();
         $teams = $all->mapWithKeys(fn (Project $project) => [$project->id => $this->projects->teamOf($project, $student)]);
-        $current = $all->where('status', '!=', 'archived')->values();
-        $archived = $all->where('status', 'archived')->values();
+        $current = $all->reject(fn (Project $project) => $project->isFinished())->values();
+        $archived = $all->filter(fn (Project $project) => $project->isFinished())->values();
 
         $invitations = $empty ? collect() : $this->invitationsFor($student);
 
@@ -61,7 +61,8 @@ final class StudentDashboard
             ...$base,
             'summary' => "{$taskCount} ".Str::plural('task', $taskCount).' to focus on, '.$thisWeek.' '.Str::plural('deadline', $thisWeek).' this week.',
             'next_step' => $this->nextStep($actions, $deadlines, $tasks),
-            'actions' => $actions,
+            // The first action is already shown as the next step above the list.
+            'actions' => array_slice($actions, 1),
             'projects' => $projects,
             'deadlines' => $deadlines->all(),
             'tasks' => $tasks->all(),
@@ -97,7 +98,7 @@ final class StudentDashboard
      */
     public function calendar(User $student): string
     {
-        $projects = Project::visibleToStudent($student)->where('status', '!=', 'archived')->with('milestones')->orderBy('id')->get();
+        $projects = Project::visibleToStudent($student)->whereNotIn('status', Project::FINISHED)->with('milestones')->orderBy('id')->get();
         $teams = $projects->mapWithKeys(fn (Project $project) => [$project->id => $this->projects->teamOf($project, $student)]);
 
         return CalendarFile::build($this->deadlines($projects, $teams)->map(fn (array $deadline) => [
@@ -169,7 +170,7 @@ final class StudentDashboard
                     'priority' => $priority,
                     'priority_tone' => ['High' => 'danger', 'Medium' => 'warning', 'Low' => 'neutral'][$priority],
                     'blocked' => $task->blocked ? ($task->blocked_reason ?: 'Waiting on something else') : null,
-                    'href' => \App\Support\Navigation::href('student.tasks.index'),
+                    'href' => route('work.tasks.show', $task->id),
                 ];
             })->values();
     }

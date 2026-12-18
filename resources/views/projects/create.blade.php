@@ -9,6 +9,7 @@
 
     // Values: what was just submitted, else the draft being edited, else the wizard's starting example.
     $settings = $project?->settings ?? [];
+    $live = $project?->status === 'active';
     $choiceFor = fn (array $types) => array_search($types, StoreProjectRequest::DELIVERABLE_CHOICES, true) ?: 'Mixed';
     $field = fn (string $name, mixed $default = null) => old($name, $default);
     $goals = old('goals', $project ? ($project->goals ?: ['']) : ['Apply an iterative software engineering process', 'Document technical decisions and evaluate the final product']);
@@ -39,10 +40,11 @@
     $initialStep = $errors->any() ? min(array_map($stepOf, $errors->keys())) : 0;
     $invalid = fn (string $key) => $errors->has($key) ? 'aria-invalid=true aria-describedby='.str_replace('.', '-', $key).'-error' : '';
 @endphp
-<div class="create-project" data-project-wizard data-initial-step="{{ $initialStep }}">
+@if (session('success'))<x-alert tone="success" :title="session('success')" />@endif
+<div class="create-project" data-project-wizard data-initial-step="{{ $initialStep }}" @unless ($live) data-autosave @endunless>
     <header class="cp-header">
-        <div><p class="cp-eyebrow">{{ $project ? 'Draft academic project' : 'New academic project' }}</p><h1>{{ $project ? 'Edit and publish your project' : 'Create a supervised project' }}</h1><p class="ms-muted">Build the complete project structure before students begin.</p></div>
-        <x-button data-publish hidden>Publish project</x-button>
+        <div><p class="cp-eyebrow">{{ $live ? 'Published academic project' : ($project ? 'Draft academic project' : 'New academic project') }}</p><h1>{{ $live ? 'Edit '.$project->title : ($project ? 'Edit and publish your project' : 'Create a supervised project') }}</h1><p class="ms-muted">Build the complete project structure before students begin.</p></div>
+        <x-button data-publish hidden>{{ $live ? 'Save changes' : 'Publish project' }}</x-button>
     </header>
     <nav class="cp-steps" aria-label="Project setup steps">
         @foreach($steps as $label => $description)
@@ -135,7 +137,7 @@
                 <x-button variant="secondary" data-back disabled>Back</x-button>
                 <span class="cp-actions-end">
                     <x-button variant="ghost" :href="$project ? route('professor.projects.show', $project) : route('professor.projects.index')" data-cancel>Cancel</x-button>
-                    <x-button variant="secondary" type="submit" name="intent" value="draft" formnovalidate data-save-draft>Save as draft</x-button>
+                    @unless ($live)<x-button variant="secondary" type="submit" name="intent" value="draft" formnovalidate data-save-draft>Save as draft</x-button>@endunless
                     <x-button data-next>Continue <span aria-hidden="true">›</span></x-button>
                 </span>
             </footer>
@@ -146,6 +148,6 @@
         </aside>
     </div>
     <p class="cp-status" role="status" data-status></p>
-    <dialog class="cp-dialog" aria-labelledby="cp-dialog-title"><h2 id="cp-dialog-title">Publish this project?</h2><p data-confirm-text>Selected course participants are notified. Review the project settings before confirming.</p><div class="ms-row"><x-button variant="secondary" data-close>Keep editing</x-button><x-button type="submit" form="cp-form" name="intent" value="publish" data-confirm-publish>Publish project</x-button></div></dialog>
+    <dialog class="cp-dialog" aria-labelledby="cp-dialog-title"><h2 id="cp-dialog-title">{{ $live ? 'Save these changes?' : 'Publish this project?' }}</h2><p data-confirm-text>Selected course participants are notified. Review the project settings before confirming.</p><div class="ms-row"><x-button variant="secondary" data-close>Keep editing</x-button><x-button type="submit" form="cp-form" name="intent" value="publish" data-confirm-publish>{{ $live ? 'Save changes' : 'Publish project' }}</x-button></div></dialog>
 </div>
 @endsection

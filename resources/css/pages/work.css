@@ -72,3 +72,12 @@
     .work-row { grid-template-columns: 1fr; gap: .4rem; }
     .work-chat-form { grid-template-columns: 1fr; }
 }
+/* Big numbers with a small label, and cards in two columns. */
+.work-numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 1rem; margin: 0; }
+.work-numbers div { padding: 1rem 1.2rem; border: 1px solid var(--color-border); border-radius: var(--radius-card); background: var(--color-surface); }
+.work-numbers dd { margin: 0; font-size: var(--font-heading); font-weight: var(--weight-bold); line-height: 1.1; }
+.work-numbers dt { color: var(--color-muted); font-size: var(--font-small); }
+.work-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1rem; align-items: start; }
+.work-list li { overflow-wrap: anywhere; }
+.work-check { display: flex; align-items: center; gap: .6rem; min-height: 2.75rem; }
+.work-check input { width: 1.2rem; height: 1.2rem; }

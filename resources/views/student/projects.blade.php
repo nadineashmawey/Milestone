@@ -17,9 +17,7 @@
                     <h1>My Projects</h1>
                     <p class="projects-intro">Academic and independent projects share task tools while keeping their rules distinct.</p>
                 </div>
-                @if (auth()->user()->project_type === 'independent')
-                    <a class="ms-button ms-button--primary projects-create" href="{{ route('student.projects.create') }}"><span aria-hidden="true">＋</span> New independent project</a>
-                @endif
+                <a class="ms-button ms-button--primary projects-create" href="{{ route('student.projects.create') }}"><span aria-hidden="true">＋</span> New independent project</a>
             </header>
 
 
@@ -66,14 +64,17 @@
                 <section class="projects-empty"><h2>No matching projects</h2><p><a href="{{ route('student.projects.index') }}">Clear the search</a></p></section>
                 @else
                 <section class="projects-empty"><span class="project-folder" aria-hidden="true">＋</span><h2>No projects yet</h2>
-                    @if (auth()->user()->project_type === 'independent')
-                        <p>Start an independent project and it will appear here.</p>
-                        <p><a class="ms-button ms-button--primary" href="{{ route('student.projects.create') }}">Create an independent project</a></p>
-                    @else
-                        <p>When you join a project, it will appear here.</p>
-                    @endif
+                    <p>Your professor’s projects appear here when they’re published. You can also start an independent project with friends: no grading, up to 10 members.</p>
+                    <p><a class="ms-button ms-button--primary" href="{{ route('student.projects.create') }}">Create an independent project</a></p>
                 </section>
                 @endif
+            @endif
+            @if ($past->isNotEmpty())
+                <section class="projects-past" aria-labelledby="past-title">
+                    <h2 id="past-title">Projects you left</h2>
+                    <p>You can still read the work you did.</p>
+                    <ul>@foreach ($past as $project)<li><a href="{{ route('student.projects.records', $project->id) }}">{{ $project->title }}</a> {{ $project->course?->label() }}</li>@endforeach</ul>
+                </section>
             @endif
         </div>
     </main>

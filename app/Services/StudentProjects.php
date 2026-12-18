@@ -137,7 +137,7 @@ final class StudentProjects
         $independent = $project->isIndependent();
 
         [$status, $tone] = match (true) {
-            $project->status === 'archived' => ['Completed', 'neutral'],
+            $project->isFinished() => ['Completed', 'neutral'],
             $progress === 0 => ['Just started', 'info'],
             $independent => ['In progress', 'info'],
             default => ['On track', 'success'],

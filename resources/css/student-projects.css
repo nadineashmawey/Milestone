@@ -428,3 +428,7 @@
 .projects-filter { display: flex; flex-wrap: wrap; gap: .6rem; margin-bottom: 1.4rem; }
 .projects-filter input { flex: 1 1 16rem; }
 .projects-filter select { flex: 0 1 12rem; }
+.projects-past { margin-top: var(--space-8); }
+.projects-past h2 { margin: 0; font-size: var(--font-large); }
+.projects-past p { margin: var(--space-1) 0 var(--space-3); color: var(--color-muted); }
+.projects-past ul { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; color: var(--color-muted); }

@@ -21,7 +21,7 @@
             <p>{{ $academic ? ($project->professor?->name ?? 'No professor yet') : 'Created '.$project->created_at?->format('M j, Y') }}@if($team) · {{ $team->name }}@endif · {{ $summary['progress'] }}% {{ $academic ? 'of milestone weight approved' : 'of tasks done' }}</p>
             <div class="work-progress" role="img" aria-label="{{ $summary['progress'] }}% complete"><span style="width: {{ $summary['progress'] }}%"></span></div>
         </div>
-        @if ($project->status === 'archived')<x-badge>Completed · read only</x-badge>@endif
+        @if ($project->isFinished())<x-badge>Completed · read only</x-badge>@endif
     </header>
 
     @if (session('success'))<x-alert tone="success" :title="session('success')" />@endif
@@ -30,6 +30,7 @@
         @if ($team)<a href="{{ route('work.board', $project->id) }}">Board</a><a href="{{ route('work.board', $project->id) }}#blockers">Blockers</a><a href="{{ route('work.board', $project->id) }}#chat">Chat</a>@endif
         @if ($academic)<a href="{{ route('student.milestones.index', $project->id) }}">Milestones</a>@endif
         <a href="{{ route('student.team.show', $project->id) }}">Team</a>
+        @if ($team)<a href="{{ route('student.projects.records', $project->id) }}">Your contribution</a>@endif
     </nav>
 
     @if ($project->description)<section class="work-card"><h2>About</h2><p class="work-text">{{ $project->description }}</p></section>@endif
@@ -71,6 +72,16 @@
     @if ($broadcasts->isNotEmpty())
         <section class="work-card"><h2>From your professor</h2>
             @foreach ($broadcasts as $message)<div class="work-message is-broadcast"><p class="work-meta"><strong>{{ $message->author?->name }}</strong> · {{ $message->created_at?->format('M j, g:i A') }}</p><p>{{ $message->body }}</p></div>@endforeach
+        </section>
+    @endif
+
+    @if (! $academic && $team?->leader_id === auth()->id())
+        <section class="work-card"><h2>{{ $project->status === 'archived' ? 'Restore this project' : 'Archive this project' }}</h2>
+            <p class="work-note">{{ $project->status === 'archived' ? 'Your team can work on it again.' : 'Use this when the work is finished. Everyone on the team can still read it, and you can restore it later.' }}</p>
+            <form method="POST" action="{{ route($project->status === 'archived' ? 'student.projects.restore' : 'student.projects.archive', $project->id) }}" class="work-form">@csrf
+                @if ($project->status !== 'archived')<label class="work-check"><input type="checkbox" name="confirmed" value="1" required> I want to archive {{ $project->title }}</label>@endif
+                <button class="ms-button" type="submit">{{ $project->status === 'archived' ? 'Restore project' : 'Archive project' }}</button>
+            </form>
         </section>
     @endif
 </div></main>

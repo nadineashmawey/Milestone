@@ -22,7 +22,10 @@ class Project extends Model
 {
     use SoftDeletes;
 
-    public const STATUSES = ['draft' => 'Draft', 'active' => 'Active', 'archived' => 'Archived'];
+    public const STATUSES = ['draft' => 'Draft', 'active' => 'Active', 'completed' => 'Completed', 'archived' => 'Archived'];
+
+    /** No more work happens in these: students read them, nobody changes them. */
+    public const FINISHED = ['completed', 'archived'];
 
     protected $attributes = ['type' => 'academic', 'status' => 'draft', 'leftover_mode' => 'auto'];
 
@@ -95,12 +98,44 @@ class Project extends Model
         return $this->hasMany(TaIssue::class);
     }
 
+    public function isFinished(): bool
+    {
+        return in_array($this->status, self::FINISHED, true);
+    }
+
+    /**
+     * FR-20 and FR-24: a project that never started and has no academic records, or an academic project whose
+     * one-year retention has ended. Independent projects are kept indefinitely (NFR-54) unless they never started.
+     */
     public function canBePermanentlyDeleted(): bool
     {
-        return $this->status === 'draft'
-            && ! $this->published_at
-            && ! $this->milestones()->exists()
-            && ! $this->teams()->exists();
+        $neverStarted = $this->status === 'draft' && ! $this->published_at && ! $this->teams()->exists();
+
+        return $neverStarted || (! $this->isIndependent() && $this->completed_at && $this->retention_until?->isPast());
+    }
+
+    /** Deletes the project and everything in it, children first. Audit entries stay (NFR-56). Call it in a transaction. */
+    public function deleteWithRecords(): void
+    {
+        $teams = DB::table('teams')->where('project_id', $this->id)->pluck('id');
+        $submissions = DB::table('submissions')->whereIn('team_id', $teams)->pluck('id');
+        $versions = DB::table('submission_versions')->whereIn('submission_id', $submissions)->pluck('id');
+        $tasks = DB::table('tasks')->whereIn('team_id', $teams)->pluck('id');
+
+        DB::table('submission_reviews')->whereIn('submission_id', $submissions)->delete();
+        DB::table('attachments')->where('project_id', $this->id)->orWhereIn('submission_version_id', $versions)->delete();
+        DB::table('submission_versions')->whereIn('id', $versions)->delete();
+        DB::table('submissions')->whereIn('id', $submissions)->delete();
+        DB::table('task_comments')->whereIn('task_id', $tasks)->delete();
+        DB::table('tasks')->whereIn('id', $tasks)->update(['parent_id' => null]);
+        DB::table('tasks')->whereIn('id', $tasks)->delete();
+        foreach (['team_user', 'team_deadlines', 'deadline_changes', 'risk_estimates', 'leave_requests', 'submission_drafts'] as $table) {
+            DB::table($table)->whereIn('team_id', $teams)->delete();
+        }
+        DB::table('teams')->whereIn('id', $teams)->update(['leader_id' => null]);
+        DB::table('teams')->whereIn('id', $teams)->delete();
+        DB::table('project_user')->where('project_id', $this->id)->delete();
+        $this->forceDelete();
     }
 
     /**

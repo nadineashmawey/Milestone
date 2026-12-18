@@ -10,14 +10,17 @@ use App\Models\Course;
 use App\Models\Project;
 use App\Models\Submission;
 use App\Models\User;
+use App\Notifications\AcademicUpdate;
 use App\Services\AcademicNotifications;
 use App\Support\CurrentUser;
 use App\Support\ProfessorProjects;
 use App\Services\CourseAccess;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -59,7 +62,7 @@ class ProjectController extends Controller
         return $this->wizard($project->load(['milestones', 'criteria']));
     }
 
-    public function store(StoreProjectRequest $request): RedirectResponse
+    public function store(StoreProjectRequest $request): RedirectResponse|JsonResponse
     {
         $professor = $this->professor();
         $key = $request->input('submission_key');
@@ -86,7 +89,7 @@ class ProjectController extends Controller
         return $this->redirectTo($project);
     }
 
-    public function update(StoreProjectRequest $request, Project $project): RedirectResponse
+    public function update(StoreProjectRequest $request, Project $project): RedirectResponse|JsonResponse
     {
         $professor = $this->professor();
 
@@ -106,27 +109,83 @@ class ProjectController extends Controller
                 }
                 foreach ($project->milestones as $position => $existing) {
                     $incoming = $request->input('milestones.'.$position);
-                    if (! $incoming || $incoming['name'] !== $existing->name || $incoming['deadline'] !== $existing->due_at?->format('Y-m-d')) {
-                        throw ValidationException::withMessages(['milestones' => 'Preserve published milestones and their original deadlines. Use Team extensions to record approved deadline changes.']);
+                    if (! $incoming || $incoming['name'] !== $existing->name) {
+                        throw ValidationException::withMessages(['milestones' => 'Published milestones keep their names and can’t be removed, because teams already work on them.']);
+                    }
+                    // FR-19: the professor may move a deadline. It only moves later, so nobody loses time they were promised.
+                    if ($existing->due_at && $incoming['deadline'] < $existing->due_at->format('Y-m-d')) {
+                        throw ValidationException::withMessages(["milestones.{$position}.deadline" => 'M'.($position + 1).' is already published, so its deadline can only move later.']);
                     }
                 }
             }
-            $before = $project->only(['title', 'description', 'goals', 'total_grade', 'team_min', 'team_max', 'settings']);
+            $wasPublished = ! $project->isDraft();
+            $before = $this->snapshot($project);
             $project->update($this->attributes($request));
-            AuditLog::record($professor, 'project.updated', $project, ['before' => $before, 'after' => $project->only(array_keys($before))]);
             // Existing IDs are retained so links and recorded deadline history remain valid.
             $this->saveChildren($project, $request);
-            $this->afterSave($project, $professor, $request);
+            if ($wasPublished) {
+                $this->changed($project, $professor, $before);
+            } else {
+                $this->afterSave($project, $professor, $request);
+            }
         });
 
-        return $this->redirectTo($project);
+        return $this->redirectTo($project->refresh());
+    }
+
+    /** @return array<string, mixed> */
+    private function snapshot(Project $project): array
+    {
+        return [
+            ...$project->only(['title', 'description', 'goals', 'total_grade', 'team_min', 'team_max', 'leftover_mode', 'settings']),
+            'formation_deadline' => $project->formation_deadline?->format('Y-m-d'),
+            'milestones' => $project->milestones()->get()->mapWithKeys(fn ($milestone) => [$milestone->name => $milestone->due_at?->format('M j, Y')])->all(),
+            'criteria' => $project->criteria()->get()->mapWithKeys(fn ($criterion) => [$criterion->name => (int) $criterion->max_points])->all(),
+        ];
+    }
+
+    /**
+     * FR-19: edits to a published project are audited with the old values, and students hear about new deadlines,
+     * team rules and rubrics.
+     *
+     * @param  array<string, mixed>  $before
+     */
+    private function changed(Project $project, User $professor, array $before): void
+    {
+        $after = $this->snapshot($project->refresh());
+        $changes = array_filter($after, fn ($value, $key) => $value != $before[$key], ARRAY_FILTER_USE_BOTH);
+        if ($changes === []) {
+            return;
+        }
+        AuditLog::record($professor, 'project.updated', $project, ['before' => array_intersect_key($before, $changes), 'after' => $changes]);
+
+        $news = [];
+        foreach ($changes['milestones'] ?? [] as $name => $due) {
+            if (($before['milestones'][$name] ?? null) !== $due) {
+                $news[] = $name.' is now due '.$due;
+            }
+        }
+        $deadlineMoved = $news !== [];
+        if (array_intersect_key($changes, array_flip(['team_min', 'team_max', 'leftover_mode', 'formation_deadline']))) {
+            $news[] = 'the team rules changed';
+        }
+        if (array_intersect_key($changes, array_flip(['criteria', 'total_grade']))) {
+            $news[] = 'the rubric changed';
+        }
+        if ($news !== []) {
+            Notification::send($project->students()->get(), new AcademicUpdate(
+                $project->title.' was updated: '.implode(', ', $news).'.', route('student.projects.show', $project->id), $deadlineMoved ? 'deadlines' : 'announcements'));
+        }
     }
 
     public function show(Project $project, ProfessorProjects $projects): View
     {
         $this->authorizeFor('view', $project);
 
-        return view('professor.projects.show', ['project' => $projects->detail($project)]);
+        return view('professor.projects.show', [
+            'project' => $projects->detail($project),
+            'copyCourses' => Course::forProfessor($this->professor())->orderByDesc('starts_on')->orderBy('code')->get(),
+        ]);
     }
 
     private function wizard(?Project $project): View
@@ -235,8 +294,13 @@ class ProjectController extends Controller
         }
     }
 
-    private function redirectTo(Project $project): RedirectResponse
+    /** The page after saving; the wizard's autosave (FR-17) asks for JSON and stays where it is. */
+    private function redirectTo(Project $project): RedirectResponse|JsonResponse
     {
+        if (request()->expectsJson()) {
+            return response()->json(['id' => $project->id, 'action' => route('professor.projects.update', $project), 'saved_at' => now()->display('g:i A')]);
+        }
+
         return redirect()->route('professor.projects.show', $project)
             ->with('success', $project->isDraft() ? 'Draft saved. Nothing was published and no one was invited.' : 'Project published.');
     }

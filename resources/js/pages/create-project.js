@@ -77,12 +77,15 @@ if (wizard) {
     wizard.querySelector('[data-back]').addEventListener('click', () => show(Math.max(0, step - 1)));
     // Only "Save as draft" and the confirmed "Publish project" send the form; Enter moves to the next step.
     let submitting = false;
+    let saving = null;
     form.addEventListener('submit', event => {
         const intent = event.submitter?.value;
         if (intent !== 'draft' && intent !== 'publish') { event.preventDefault(); if (step < 5) show(step + 1); return; }
         // One project per page: a second click while the first is on its way does nothing.
         if (submitting) { event.preventDefault(); return; }
         submitting = true;
+        clearTimeout(timer);
+        saving?.abort();
         const buttons = [...wizard.querySelectorAll('[data-publish], [data-confirm-publish], [data-save-draft], [data-next], [data-back]')];
         buttons.forEach(button => { button.disabled = true; });
         event.submitter.setAttribute('aria-busy', 'true');
@@ -95,6 +98,38 @@ if (wizard) {
         form.append(chosen);
     });
     form.addEventListener('input', updateSummary);
+
+    // FR-17: the draft saves itself a moment after the last change. The entries stay on the page if saving fails.
+    let timer;
+    const autosave = async () => {
+        if (submitting || value('title').trim().length < 3) return;
+        const data = new FormData(form);
+        data.delete('brief');
+        data.set('intent', 'draft');
+        saving = new AbortController();
+        try {
+            const response = await fetch(form.action, { method: 'POST', body: data, headers: { Accept: 'application/json' }, signal: saving.signal });
+            if (response.status === 422) { status('Not saved yet. Some entries need fixing first.'); return; }
+            if (!response.ok) throw new Error(response.status);
+            const saved = await response.json();
+            // The first save creates the draft; later saves update it, whether automatic or by button.
+            if (!form.elements.namedItem('_method')) {
+                form.action = saved.action;
+                form.insertAdjacentHTML('afterbegin', '<input type="hidden" name="_method" value="PUT">');
+            }
+            status(`Draft saved at ${saved.saved_at}`);
+        } catch (failure) {
+            if (failure.name === 'AbortError') return;
+            status('Couldn’t save the draft. Your entries are still here, and we’ll try again.');
+            timer = setTimeout(autosave, 15000);
+        } finally { saving = null; }
+    };
+    const queueAutosave = () => {
+        if (!wizard.hasAttribute('data-autosave') || submitting) return;
+        clearTimeout(timer);
+        timer = setTimeout(() => (saving ? queueAutosave() : autosave()), 3000);
+    };
+    form.addEventListener('input', queueAutosave);
     function renumber() {
         [['[data-milestones]', 'milestones'], ['[data-criteria]', 'criteria']].forEach(([selector, name]) => {
             rows(selector).forEach((row, index) => {
@@ -109,7 +144,7 @@ if (wizard) {
     const templates = Object.fromEntries([['goal', '[data-goals]'], ['milestone', '[data-milestones]'], ['criterion', '[data-criteria]']].map(([name, selector]) => [name, { selector, row: form.querySelector(`${selector} [data-row]`).cloneNode(true) }]));
     form.addEventListener('click', event => {
         const remove = event.target.closest('[data-remove]');
-        if (remove) { remove.closest('[data-row]').remove(); renumber(); }
+        if (remove) { remove.closest('[data-row]').remove(); renumber(); queueAutosave(); }
         const add = event.target.closest('[data-add]');
         if (!add) return;
         const template = templates[add.dataset.add];
@@ -133,7 +168,7 @@ if (wizard) {
             if (message) { show(i); error.textContent = message; error.hidden = false; return; }
         }
         const course = form.elements.namedItem('course');
-        wizard.querySelector('[data-confirm-text]').textContent = `“${value('title')}” goes live in ${course?.selectedOptions[0]?.textContent ?? 'the course'}. Students are invited and can start forming teams.`;
+        wizard.querySelector('[data-confirm-text]').textContent = !wizard.hasAttribute('data-autosave') ? 'Students are told when a deadline, the team rules or the rubric changed.' : `“${value('title')}” goes live in ${course?.selectedOptions[0]?.textContent ?? 'the course'}. Students are invited and can start forming teams.`;
         dialog.showModal();
     });
     wizard.querySelector('[data-close]').addEventListener('click', () => dialog.close());

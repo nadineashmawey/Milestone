@@ -16,7 +16,7 @@ use Illuminate\Support\Collection;
  */
 final class ProfessorProjects
 {
-    public const STATUS_TONES = ['draft' => 'neutral', 'active' => 'success', 'archived' => 'review'];
+    public const STATUS_TONES = ['draft' => 'neutral', 'active' => 'success', 'completed' => 'info', 'archived' => 'neutral'];
 
     public function __construct(private ZinaDemoData $demo)
     {
@@ -86,7 +86,8 @@ final class ProfessorProjects
             ] : null,
             'published' => $project->published_at?->format('M j, Y'),
             'href' => route('professor.projects.show', $project),
-            'edit_href' => $project->isDraft() ? route('professor.projects.edit', $project) : null,
+            'edit_href' => $project->isFinished() ? null : route('professor.projects.edit', $project),
+            'state' => $project->status,
         ];
     }
 

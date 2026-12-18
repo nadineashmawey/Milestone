@@ -14,6 +14,7 @@
         @if (session('success'))
             <x-alert tone="success" :title="session('success')" />
         @endif
+        @error('status')<x-alert tone="error" :title="$message" />@enderror
 
         <header class="as-head">
             <div>
@@ -24,9 +25,10 @@
                 <h1>{{ $p['title'] }}</h1>
                 <p class="as-head-lede">{{ $p['course'] }}@if ($p['semester']) · {{ $p['semester'] }}@endif · {{ $p['published'] ? 'Published '.$p['published'] : 'Draft, not published' }}</p>
             </div>
-            @if ($p['edit_href'])
-                <div class="as-head-actions"><x-button :href="$p['edit_href']">Edit and publish</x-button></div>
-            @endif
+            <div class="as-head-actions">
+                @if ($p['edit_href'])<x-button :href="$p['edit_href']">{{ $p['is_draft'] ? 'Edit and publish' : 'Edit project' }}</x-button>@endif
+                @if ($p['state'] === 'active')<a class="ms-button" href="?confirm=complete-dialog" data-as-dialog-open="complete-dialog">Mark as completed</a>@endif
+            </div>
         </header>
 
         <dl class="as-stats">
@@ -91,5 +93,48 @@
                 <p class="as-meta">No rubric: the project is graded out of its total grade only.</p>
             @endif
         </section>
+
+        <section class="as-panel" aria-labelledby="pp-manage-title">
+            <div class="as-panel-head"><div><h2 id="pp-manage-title">Manage this project</h2></div></div>
+            <div class="pp-manage">
+                <form method="POST" action="{{ route('professor.projects.copy', $p['id']) }}">
+                    @csrf
+                    <x-select id="pp-copy-course" name="course" label="Copy to a course" :options="$copyCourses->mapWithKeys(fn ($course) => [$course->id => $course->label().' · '.$course->semester])->all()" help="Copies the goals, milestones, rubric and team rules as a draft. Students and files stay here." />
+                    <x-button type="submit" variant="secondary">Copy project</x-button>
+                </form>
+                @if ($p['state'] === 'archived')
+                    <form method="POST" action="{{ route('professor.projects.restore', $p['id']) }}">@csrf
+                        <p>This project is archived. Restoring it puts it back in your lists.</p>
+                        <x-button type="submit" variant="secondary">Restore project</x-button>
+                    </form>
+                @elseif (! $p['is_draft'])
+                    <div>
+                        <p>Archiving takes it out of your lists. Nothing is deleted, and nobody can change it while it’s archived.</p>
+                        <a class="ms-button" href="?confirm=archive-dialog" data-as-dialog-open="archive-dialog">Archive project</a>
+                    </div>
+                @endif
+            </div>
+        </section>
+
+        @if ($p['state'] === 'active')
+            <x-zina.dialog id="complete-dialog" title="Mark {{ $p['title'] }} as completed?" :open="request('confirm') === 'complete-dialog'">
+                <p>Students and TAs can still read everything, but nobody can submit, review, or change tasks and teams. Finish grading first. The records are kept for one year.</p>
+                <form method="POST" action="{{ route('professor.projects.complete', $p['id']) }}" class="as-dialog-actions">
+                    @csrf<input type="hidden" name="confirmed" value="1">
+                    <a class="ms-button" href="{{ $p['href'] }}" data-as-dialog-close>Keep it active</a>
+                    <x-button type="submit">Mark as completed</x-button>
+                </form>
+            </x-zina.dialog>
+        @endif
+        @if (in_array($p['state'], ['active', 'completed'], true))
+            <x-zina.dialog id="archive-dialog" title="Archive {{ $p['title'] }}?" :open="request('confirm') === 'archive-dialog'">
+                <p>It leaves your lists and your students’ current projects, and nobody can change it. You can restore it later.</p>
+                <form method="POST" action="{{ route('professor.projects.archive', $p['id']) }}" class="as-dialog-actions">
+                    @csrf<input type="hidden" name="confirmed" value="1">
+                    <a class="ms-button" href="{{ $p['href'] }}" data-as-dialog-close>Cancel</a>
+                    <x-button type="submit" variant="danger">Archive project</x-button>
+                </form>
+            </x-zina.dialog>
+        @endif
     </div>
 @endsection

@@ -48,13 +48,13 @@ class StudentDashboardAccountTest extends TestCase
             ->assertDontSee('Campus Navigation App');
     }
 
-    public function test_a_university_account_is_not_offered_create(): void
+    public function test_a_university_account_can_start_an_independent_project_too(): void
     {
         $this->actingAs($this->account(['email' => 'zina@miuegypt.edu.eg', 'project_type' => 'miu']))
             ->get('/student/dashboard')
             ->assertOk()
             ->assertSee('Join with a code')
-            ->assertDontSee('Create an independent project');
+            ->assertSee('Create an independent project');
     }
 
     public function test_the_profile_shows_the_account_not_the_sample_student(): void

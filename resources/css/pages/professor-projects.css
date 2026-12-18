@@ -47,3 +47,6 @@
     .pp-milestones > li { grid-template-columns: auto minmax(0, 1fr); }
     .pp-weight { grid-column: 2; }
 }
+.pp-manage { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: var(--space-8); align-items: start; }
+.pp-manage > * { display: grid; gap: var(--space-3); justify-items: start; }
+.pp-manage .ms-field { width: 100%; }

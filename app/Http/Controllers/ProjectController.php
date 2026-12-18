@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Project;
 use App\Models\Task;
+use App\Services\OwnRecords;
 use App\Services\StudentProjects;
 use App\Services\TaskBoard;
 use Illuminate\Http\RedirectResponse;
@@ -19,7 +20,7 @@ class ProjectController extends Controller
     {
     }
 
-    public function index(Request $request): View
+    public function index(Request $request, OwnRecords $records): View
     {
         $student = $request->user();
         $now = $this->board->now();
@@ -42,7 +43,7 @@ class ProjectController extends Controller
                 'team' => $team?->name ?? ($project->isIndependent() ? null : 'No team yet'),
                 'members' => $team ? $team->members()->count() : 0,
                 'progress' => $summary['progress'],
-                'archived' => $project->status === 'archived',
+                'archived' => $project->isFinished(),
                 'next' => $next ? $next->name.' due '.$next->due_at->format('M j') : ($open ? $open.' open '.str('task')->plural($open).' for you' : 'No open tasks for you'),
             ];
         });
@@ -52,7 +53,7 @@ class ProjectController extends Controller
             ->when(in_array($kind, ['Academic', 'Independent', 'Completed'], true), fn ($c) => $c->filter(fn ($card) => $kind === 'Completed' ? $card['archived'] : ($card['kind'] === $kind && ! $card['archived'])))
             ->values();
 
-        return view('student.projects', ['projects' => $visible->all(), 'total' => $cards->count(), 'search' => $search, 'kind' => $kind]);
+        return view('student.projects', ['past' => $records->past($student), 'projects' => $visible->all(), 'total' => $cards->count(), 'search' => $search, 'kind' => $kind]);
     }
 
     public function show(Request $request, string $project): View
@@ -82,14 +83,11 @@ class ProjectController extends Controller
 
     public function create(Request $request): View
     {
-        abort_unless($request->user()->project_type === 'independent', 403);
-
         return view('student.project-create');
     }
 
     public function store(Request $request): RedirectResponse
     {
-        abort_unless($request->user()->project_type === 'independent', 403);
         $data = $request->validate([
             'title' => ['required', 'string', 'max:120'],
             'description' => ['nullable', 'string', 'max:2000'],
@@ -106,6 +104,16 @@ class ProjectController extends Controller
         $this->projects->independentTeam($project);
 
         return redirect()->route('student.projects.show', $project->id)->with('success', 'Independent project created.');
+    }
+
+    /** FR-86 and FR-48: the student's own work on a project, also after they left it. */
+    public function records(Request $request, Project $project, OwnRecords $records): View
+    {
+        $student = $request->user();
+        $member = $this->projects->find($student, (string) $project->id) !== null;
+        abort_unless($member || $records->past($student)->contains('id', $project->id), 404);
+
+        return view('student.records', ['project' => $project->load('course'), 'member' => $member, 'records' => $records->of($student, $project)]);
     }
 
     /** FR-57: My Tasks, every task assigned to the student across their projects. */
