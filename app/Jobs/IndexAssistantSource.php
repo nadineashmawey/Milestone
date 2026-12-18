@@ -29,6 +29,7 @@ class IndexAssistantSource implements ShouldBeUniqueUntilProcessing, ShouldQueue
 
     public function __construct(public int $sourceId)
     {
+        $this->onQueue('assistant');
         $this->afterCommit();
     }
 

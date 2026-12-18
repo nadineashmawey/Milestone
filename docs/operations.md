@@ -30,12 +30,13 @@ Two MySQL settings must be at least 64 MB for 25 MB files: `max_allowed_packet` 
 
 ## What must keep running
 
-`scripts/start-phase2.ps1` starts everything except MySQL. By hand, these are:
+`scripts/start-phase2.ps1` starts the website, default queue worker, scheduler, Risk Radar and Mailpit. Start the optional assistant separately with `scripts/start-assistant.ps1`. MySQL must already be running. By hand, these are:
 
 | Process | Command | If it stops |
 | --- | --- | --- |
 | Website | `php artisan serve`, or the web server | Nobody can use Milestone. |
-| Queue worker | `php artisan queue:work --tries=5 --timeout=120` | Emails and document indexing wait. They are sent when it starts again. |
+| Queue worker | `php artisan queue:work --tries=5 --timeout=120` | Emails and other background jobs wait. |
+| Assistant worker (optional) | `scripts/start-assistant.ps1` ([setup](assistant.md)) | Approved documents wait to be indexed; existing indexed sources remain searchable while Ollama and Chroma are available. |
 | Scheduler | `php artisan schedule:work`, or `php artisan schedule:run` every minute | No reminders, team locks, overdue flags, risk updates or backups. |
 | Risk service | `python risk_service/server.py` | Risk Radar says the service is unavailable. |
 | Mailpit | port 1025 for mail, http://127.0.0.1:8025 to read it | Emails are retried, then listed as failed. |

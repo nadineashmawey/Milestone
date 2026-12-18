@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\IndexAssistantSource;
 use App\Models\AssistantSource;
 use App\Models\Project;
 use App\Models\User;
@@ -9,11 +10,14 @@ use App\Services\Assistant\PassageIndex;
 use App\Services\Assistant\SourceLibrary;
 use App\Services\Assistant\TextExtractor;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
@@ -100,7 +104,7 @@ class CourseAssistantTest extends TestCase
         return AssistantSource::where('kind', 'material')->latest('id')->firstOrFail();
     }
 
-    private function ask(User $user, string $question = 'When is the zebra report due?'): \Illuminate\Testing\TestResponse
+    private function ask(User $user, string $question = 'When is the zebra report due?'): TestResponse
     {
         return $this->actingAs($user)->postJson(route('student.assistant.ask'), ['question' => $question]);
     }
@@ -113,6 +117,20 @@ class CourseAssistantTest extends TestCase
             ->assertHeader('Cache-Control', 'no-store, private');
         $this->get(route('student.assistant.show'))->assertOk()->assertSee('Report guide');
         $this->get(route('materials.show', $source))->assertOk()->assertDownload('guide.txt');
+    }
+
+    public function test_uploaded_material_waits_for_the_assistant_worker_before_it_can_answer(): void
+    {
+        Queue::fake([IndexAssistantSource::class]);
+        $source = $this->material();
+        Queue::assertPushedOn('assistant', IndexAssistantSource::class);
+        $this->assertSame('pending', $source->state);
+        $this->ask($this->aya)->assertExactJson(['state' => 'no_evidence']);
+
+        app()->call([new IndexAssistantSource($source->id), 'handle']);
+
+        $this->assertSame('ready', $source->fresh()->state);
+        $this->ask($this->aya)->assertJson(['state' => 'answered', 'references' => [['title' => 'Report guide']]]);
     }
 
     public function test_the_models_reasoning_is_never_shown(): void
@@ -216,7 +234,7 @@ class CourseAssistantTest extends TestCase
     {
         $this->material();
         Log::spy();
-        Http::swap(new \Illuminate\Http\Client\Factory);
+        Http::swap(new Factory);
         Http::fake(['*' => Http::response('secret document text', 500)]);
         $this->ask($this->aya, 'My private zebra question?')->assertStatus(503)->assertExactJson(['state' => 'error']);
         Log::shouldHaveReceived('warning')->once()->withArgs(fn ($message) => ! str_contains($message, 'zebra') && ! str_contains($message, 'secret'));

@@ -25,16 +25,35 @@ Everything runs on this computer. Plan for 16 GB of memory.
 
    Use the `instruct` version. Plain `qwen3:4b` writes out its reasoning before every answer, which is too slow and gets cut off.
 
-2. Install Chroma in its own Python environment and start it:
+2. From the project folder, install Chroma in its own Python environment:
 
    ```
-   pip install chromadb
-   chroma run --host 127.0.0.1 --port 8100 --path storage/app/private/chroma
+   python -m venv .runtime/assistant-venv
+   ./.runtime/assistant-venv/Scripts/python.exe -m pip install --no-cache-dir chromadb==1.5.9
    ```
 
 3. PDF files are read with `pdftotext`, part of Poppler. If it isn't on the PATH, set `PDFTOTEXT_PATH` in `.env`. Word and text files need nothing extra.
 4. Set `ASSISTANT_ENABLED=true` in `.env`.
-5. Keep the queue worker and the scheduler running (docs/operations.md). `php artisan assistant:sync` looks for new and changed documents straight away; the scheduler does it every 15 minutes.
+5. Run `./scripts/start-assistant.ps1` in PowerShell. It starts Ollama, Chroma and a dedicated assistant queue worker in the background. Repeating it reuses the running services. Pass `-Php C:/xampp/php/php.exe` if PHP isn't on the PATH and you don't use the project's sibling `.tools/php` runtime. The index is saved in `.runtime/chroma`; logs are in `.runtime/assistant`.
+6. Run `php artisan config:clear`, then `php artisan assistant:sync`. Keep the normal queue worker and scheduler running too (docs/operations.md). The scheduler checks for changed documents every 15 minutes. The assistant worker reads approved uploads from the `assistant` queue; the ordinary worker handles other jobs.
+
+To start the assistant services manually instead:
+
+```powershell
+ollama serve
+./.runtime/assistant-venv/Scripts/chroma.exe run --host 127.0.0.1 --port 8100 --path .runtime/chroma
+```
+
+Run each service in its own terminal (skip `ollama serve` if the Ollama app is already running). In another terminal, start indexing:
+
+```powershell
+$env:DB_QUEUE_RETRY_AFTER = '1200'
+php artisan queue:work --queue=assistant --sleep=2 --timeout=900
+```
+
+The retry interval exceeds the indexing timeout so two workers do not pick up the same long-running job. Restart the assistant worker after code or configuration changes. Models, the Python environment and the vector index are local files and are not committed to GitHub.
+
+For a public HTTPS website, run these services alongside the deployed backend or use private service addresses. Visitors do not install them. Never expose the local Ollama and Chroma ports directly to visitors.
 
 Without Ollama and Chroma, leave `ASSISTANT_ENABLED=false`. The page then says the assistant isn't running, and the rest of Milestone works the same either way.
 
@@ -63,4 +82,4 @@ Questions and answers aren't stored or logged. Only the kind of error is written
 | Text from a document the student can't read | None (tests/Feature/CourseAssistantTest.php) |
 | One answer on the demonstration computer | 30 seconds |
 
-**This hasn't been run with the real models yet.** The automated tests use stand-ins for Ollama and Chroma, so they prove the rules above and not the quality of the answers.
+The full 50-question evaluation has not been run with the real models yet. On 18 December 2026, a local smoke test indexed the Help source and four project instruction sources using Ollama and Chroma 1.5.9. A signed-in student's question about milestone submission returned a cited Help answer through the real website endpoint. This confirms the connection and retrieval flow, not the accuracy percentage or response time for the full evaluation. The automated feature tests use stand-ins for Ollama and Chroma to check permissions, withdrawn sources, citations and failure states.
