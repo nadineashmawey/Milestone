@@ -35,7 +35,7 @@
         <section class="workspace-card"><h2>No published projects</h2><p>Publish an academic project to manage its teams here.</p></section>
     @else
     @php($others = fn ($team) => collect($teams)->pluck('model')->reject(fn ($t) => $t->id === $team->id))
-    <nav class="work-tabs" aria-label="On this page">
+    <nav class="work-tabs work-tabs--plain" aria-label="On this page">
         <a href="#teams">Teams <b>{{ count($teams) }}</b></a><a href="#unassigned">Unassigned <b>{{ $unassigned->count() }}</b></a><a href="#leaves">Leave requests <b>{{ $leaves->count() }}</b></a><a href="#ta-issues">TA issues <b>{{ $taIssues->where('status', '!=', 'resolved')->count() }}</b></a>
     </nav>
     <section class="workspace-team-grid" id="teams" aria-label="Project teams">

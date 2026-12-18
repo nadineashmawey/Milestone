@@ -52,6 +52,15 @@ In the local environment, signed-out visitors also get a "View as …" switcher 
 
 No page, controller, view or script picks a role of its own: not from `?role=`, not from `localStorage`, not from a select on the page. The notifications bell and the Notifications page use the same role as the navbar.
 
+## What each menu holds
+
+- Student: Dashboard, My projects, Tasks, Milestones, Team, Calendar, Assistant.
+- Professor: Dashboard, Courses, My projects, Teams, Submissions, Calendar, Extensions, Risk Radar, Reports. Creating a project is a button on Courses and My projects.
+- TA: the dashboard, review, task and issue pages, plus Calendar.
+- Admin: Dashboard, Users, Imports, Courses & terms, Project records, Announcements, Audit log, System.
+
+`'params' => ['project' => 'current']` opens the student's own project.
+
 ## Role pages and access
 
 - Every role page sits under its role's prefix and route name: `student.*` under `/student/…`, `professor.*` under `/professor/…`, `ta.*` under `/ta/…`, `admin.*` under `/admin/…`. Each role's items in `config/navigation.php` use only that role's routes; `NavbarTest` checks it.

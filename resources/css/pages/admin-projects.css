@@ -423,7 +423,7 @@
 }
 
 .project-card .table-wrap { overflow-x: auto; }
-@media (max-width:1200px){.project-toolbar{grid-template-columns:1fr}.project-toolbar>p{font-size:var(--font-caption)}.project-filters{grid-template-columns:minmax(240px,1.3fr) repeat(3,minmax(165px,1fr))}.project-table{min-width:1050px}}
+@media (max-width:1500px){.project-toolbar{grid-template-columns:1fr}.project-toolbar>p{font-size:var(--font-caption)}.project-filters{grid-template-columns:minmax(240px,1.3fr) repeat(3,minmax(165px,1fr))}.project-table{min-width:1050px}}
 @media (max-width: 560px) {
     .project-table { min-width: 55rem; }
     .project-record-search{min-width:100%;width:100%}

@@ -112,3 +112,4 @@
     .work-column-tabs button[aria-pressed='true'] { background: var(--color-surface); color: var(--color-link); font-weight: var(--weight-strong); }
     .has-tabs .work-column:not(.is-shown) { display: none; }
 }
+.work-tabs--plain b { background: var(--color-lavender); color: var(--color-muted); }

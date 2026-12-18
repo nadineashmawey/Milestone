@@ -12,6 +12,7 @@ use App\Models\Semester;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class AdminOverviewController extends Controller
@@ -32,7 +33,7 @@ class AdminOverviewController extends Controller
             'semester' => $semester,
             'week' => $semester ? max(0, min($this->weeks($semester), (int) floor($semester->starts_on->diffInWeeks(now(), false)) + 1)) : 0,
             'weeks' => $semester ? $this->weeks($semester) : 0,
-            'students' => $semester ? (int) $semester->offerings()->sum('enrollment_count') : 0,
+            'students' => $semester ? DB::table('course_user')->where('role', 'student')->whereIn('course_id', $semester->offerings()->pluck('course_id'))->distinct()->count('user_id') : 0,
             'accounts' => (int) ($users['active'] ?? 0), 'deactivated' => (int) ($users['deactivated'] ?? 0),
             'courses' => Course::count(), 'projects' => Project::where('status', 'active')->count(),
             'queue' => $queue,

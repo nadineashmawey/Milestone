@@ -1,0 +1,140 @@
+# Running Milestone
+
+How to set up, start, back up and restore the application, and what must keep running (NFR-21, 22, 46, 48, 49).
+
+## What it needs
+
+- PHP 8.5 with `pdo_mysql`, `mbstring`, `fileinfo`, `openssl` and `zip`, Composer, and Node 20 or later
+- MySQL 8. MariaDB isn't supported.
+- Python 3 with the packages in `risk_service`, for Risk Radar ([risk-radar.md](risk-radar.md))
+- Mailpit, for the test inbox
+- Optional: Ollama, Chroma and `pdftotext`, for the course assistant ([assistant.md](assistant.md))
+
+## Set up or update
+
+Run these in the project folder, in this order. They are safe to repeat.
+
+```powershell
+composer install
+npm ci
+npm run build
+php artisan migrate
+php artisan config:clear
+```
+
+For a new installation, first copy `.env.example` to `.env`, run `php artisan key:generate`, create the `milestone` database and fill in the `DB_` values. `php artisan db:seed` adds the demonstration accounts and projects. Don't seed a database that has real data.
+
+Back up the database before an update. If an update goes wrong, check out the previous commit, run the steps again and restore the backup.
+
+Two MySQL settings must be at least 64 MB for 25 MB files: `max_allowed_packet` for the server, and the same option for `mysqldump`. PHP needs `upload_max_filesize=25M` and `post_max_size=270M`.
+
+## What must keep running
+
+`scripts/start-phase2.ps1` starts everything except MySQL. By hand, these are:
+
+| Process | Command | If it stops |
+| --- | --- | --- |
+| Website | `php artisan serve`, or the web server | Nobody can use Milestone. |
+| Queue worker | `php artisan queue:work --tries=5 --timeout=120` | Emails and document indexing wait. They are sent when it starts again. |
+| Scheduler | `php artisan schedule:work`, or `php artisan schedule:run` every minute | No reminders, team locks, overdue flags, risk updates or backups. |
+| Risk service | `python risk_service/server.py` | Risk Radar says the service is unavailable. |
+| Mailpit | port 1025 for mail, http://127.0.0.1:8025 to read it | Emails are retried, then listed as failed. |
+
+Restart the queue worker after every update with `php artisan queue:restart`.
+
+The Admin page **System** (`/admin/system`) shows the database, the last backup, the scheduler, the queue, failed jobs, email and recent errors. The scheduler shows as stopped when it hasn't run for a few minutes.
+
+## Scheduled work
+
+| When | Command | What it does |
+| --- | --- | --- |
+| Every minute | `calendar:remind` | Sends personal calendar reminders |
+| Every 15 minutes | `teams:lock` | Locks teams at the deadline and places the remaining students |
+| Every 15 minutes | `tasks:overdue` | Flags overdue tasks and tells the assignee and leader |
+| Every 15 minutes | `academic:refresh-risk` | Updates risk estimates |
+| Every 15 minutes | `assistant:sync` | Indexes changed course materials |
+| Hourly | `academic:remind` | Sends deadline reminders 3 days and 1 day before |
+| Hourly | `github:refresh` | Updates commit counts of teams that opted in |
+| Daily at 02:00 | `db:backup` | Backs up the database |
+
+## Backups
+
+`php artisan db:backup` writes the whole database, including uploaded files, to `storage/app/backups`. The seven newest daily backups and the four newest weekly ones are kept; older ones are deleted.
+
+- `BACKUP_PATH` in `.env` moves the folder. Put it on another disk, and let only the administrator's account read it: a backup has every grade and file in it.
+- `MYSQLDUMP_PATH` and `MYSQL_PATH` point at the MySQL programs when they aren't on the `PATH`.
+
+## Restore
+
+Restoring replaces everything in the database named in `.env`.
+
+1. Stop the queue worker and the scheduler, then run `php artisan down`.
+2. Run `php artisan db:restore` and pick a backup.
+3. Run `php artisan migrate`.
+4. Run `php artisan up`, then start the worker and the scheduler again.
+
+### Restoration test
+
+Do this once before the final submission (NFR-22), and write the result in the table. Use a second, empty database, so the real one isn't touched.
+
+1. Run `php artisan db:backup`.
+2. Create a database called `milestone_restore_test`.
+3. In one terminal, point Milestone at it and restore:
+
+```powershell
+$env:DB_DATABASE = 'milestone_restore_test'
+```
+
+```powershell
+php artisan db:restore
+```
+
+4. In the same terminal, run `php artisan serve --port=8010`. Sign in, open a project and download a submitted file.
+5. Close that terminal and delete the test database.
+
+| Date | Backup | Done by | Result |
+| --- | --- | --- | --- |
+| Not done yet | | | |
+
+## HTTPS
+
+The local demonstration runs on `127.0.0.1` without HTTPS. Anywhere else, use a web server with TLS 1.2 or later, and set in `.env`:
+
+```
+APP_ENV=production
+APP_DEBUG=false
+APP_URL=https://your-address
+SESSION_SECURE_COOKIE=true
+```
+
+Milestone then also tells browsers to use HTTPS only.
+
+## Logs
+
+Errors and events go to `storage/logs`, one file a day, deleted after 90 days (`LOG_DAILY_DAYS`). They don't contain the assistant's questions and answers. The audit log is kept in the database, can't be edited, and isn't part of this rotation.
+
+## Measuring speed
+
+NFR-01, 02, 04 and 06 are measured with 500 students, 20 professors, 50 projects and 20 people at once. Use a separate, empty MySQL database and the same kind of web server as the demonstration. `php artisan serve` answers one request at a time, so its times come out too high.
+
+1. Create an empty database, point `DB_DATABASE` at it, and run `php artisan migrate`.
+2. Run `php artisan db:seed --class=AcceptanceSeeder`.
+3. Start Milestone with the same `DB_DATABASE`.
+4. Run `php artisan acceptance:measure --url=http://127.0.0.1:8001`.
+
+| Date | Computer | NFR-01 | NFR-02 | NFR-04 |
+| --- | --- | --- | --- | --- |
+| Not measured yet | | | | |
+
+## Security updates
+
+Run these monthly and before a release (NFR-18):
+
+```powershell
+composer audit
+npm audit
+```
+
+## A lost two-factor device
+
+Sign in with one of the recovery codes shown when two-factor sign-in was set up, then set it up again from Profile.
