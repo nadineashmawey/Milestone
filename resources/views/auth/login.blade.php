@@ -57,7 +57,7 @@
             {{-- Demo accounts for testing (config/demo.php). Each button signs in through the normal login route. --}}
             <section class="auth-demo" aria-labelledby="auth-demo-title">
                 <h3 id="auth-demo-title">Demo accounts for testing</h3>
-                <p>One click signs you in. Or type an email below with the password <code>{{ config('demo.password') }}</code>. Run <code>php artisan migrate:fresh --seed</code> if they don’t work.</p>
+                <p>One click signs you in. Or type an email below with the password <code>{{ config('demo.password') }}</code>.</p>
                 <ul>
                     @foreach (config('demo.accounts') as $account)
                         <li>
