@@ -1,6 +1,6 @@
 # The student course assistant
 
-Students ask questions at **Assistant** in their menu (`/student/assistant`). Answers come only from documents they are allowed to read, and each answer links to the passages it used (FR-104 to FR-115).
+Students ask questions at **Assistant** in their menu (`/student/assistant`). Answers use approved documents or the signed-in student's current course and project records, and link to their sources. The document workflow implements FR-104 to FR-115; personal course/project lists extend it with read-only database retrieval.
 
 ## What it reads
 
@@ -9,8 +9,16 @@ Students ask questions at **Assistant** in their menu (`/student/assistant`). An
 | Course materials | Professor, **Courses**, *Course materials*, with "Let the course assistant answer from this file" ticked | Students on the course roster |
 | Project instructions | A published project's description, goals, milestones, team rules and rubric, plus its PDF brief | Students on that project |
 | Help | The questions on the Help page | Every student |
+| My enrolled courses | Current course membership with the student role | Only that signed-in student |
+| My projects | The same project access scope used by the student dashboard | Only that signed-in student |
 
 It never reads grades, submissions, feedback, contribution counts, tasks or chat.
+
+## Questions about your account
+
+Try “What courses am I enrolled in?”, “What projects do I have?” or “List my courses and projects”. These questions retrieve current records through fixed, access-controlled queries and give those facts to the answer model. This is structured-data RAG alongside the document RAG. The model cannot write SQL or select a different account.
+
+Personal lists are read on each request and never stored in Chroma. The application checks the account and records again after generation and discards the answer if they changed. Empty lists are explicit evidence that the student has no matching records. Large lists include their total and at most 20 entries, with a link back to the application. Project lists include accessible current and finished projects and the student's own independent drafts. Questions about document content continue to use the vector index.
 
 ## Setting it up
 

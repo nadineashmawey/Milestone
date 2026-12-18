@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Jobs\IndexAssistantSource;
 use App\Models\AssistantSource;
+use App\Models\Course;
 use App\Models\Project;
 use App\Models\User;
 use App\Services\Assistant\PassageIndex;
@@ -141,6 +142,81 @@ class CourseAssistantTest extends TestCase
         }
         $this->reply = '<think>It could be [1] but';
         $this->ask($this->aya)->assertExactJson(['state' => 'no_evidence']);
+    }
+
+    public function test_enrollment_questions_retrieve_only_the_signed_in_students_courses(): void
+    {
+        $other = Course::factory()->create(['professor_id' => $this->professor->id, 'code' => 'PRIVATE999', 'name' => 'Private course']);
+        $other->members()->attach(User::factory()->create()->id, ['role' => 'student']);
+        $this->reply = 'These are your enrolled courses [1].';
+
+        $this->ask($this->aya, 'What courses am I enrolled in?')->assertOk()->assertJson([
+            'state' => 'answered', 'references' => [['title' => 'Your enrolled courses', 'href' => route('student.dashboard')]],
+        ]);
+
+        $this->assertStringContainsString($this->project->course->code, $this->sentToModel);
+        $this->assertStringNotContainsString('PRIVATE999', $this->sentToModel);
+        Http::assertNotSent(fn (Request $request) => str_ends_with($request->url(), '/api/embed') || str_contains($request->url(), '/api/v2/'));
+    }
+
+    public function test_personal_project_lists_include_permitted_independent_drafts_but_not_other_students_projects(): void
+    {
+        Project::create(['title' => 'My independent draft', 'type' => 'independent', 'owner_id' => $this->aya->id]);
+        $outsider = User::factory()->create(['role' => 'Student', 'status' => 'active']);
+        Project::create(['title' => 'Someone else secret project', 'type' => 'independent', 'owner_id' => $outsider->id]);
+        Project::create(['title' => 'Unpublished academic secret', 'course_id' => $this->project->course_id, 'professor_id' => $this->professor->id]);
+        $this->reply = 'These are your projects [1].';
+
+        $this->actingAs($this->aya)->postJson(route('student.assistant.ask'), ['question' => 'What projects do I have?', 'user_id' => $outsider->id])
+            ->assertOk()->assertJson(['state' => 'answered', 'references' => [['title' => 'Your projects', 'href' => route('student.projects.index')]]]);
+
+        $this->assertStringContainsString($this->project->title, $this->sentToModel);
+        $this->assertStringContainsString('My independent draft', $this->sentToModel);
+        $this->assertStringNotContainsString('Someone else secret project', $this->sentToModel);
+        $this->assertStringNotContainsString('Unpublished academic secret', $this->sentToModel);
+        $this->assertStringNotContainsString('join_code', $this->sentToModel);
+    }
+
+    public function test_an_empty_account_returns_zero_counts_instead_of_missing_document_evidence(): void
+    {
+        $outsider = User::factory()->create(['role' => 'Student', 'status' => 'active']);
+        $this->reply = 'You have no enrolled courses [1] and no projects [2].';
+        $this->ask($outsider, 'List my courses and projects')->assertJson(['state' => 'answered'])->assertJsonCount(2, 'references');
+        $this->assertStringContainsString('enrolled in 0 courses', $this->sentToModel);
+        $this->assertStringContainsString('access to 0 projects', $this->sentToModel);
+    }
+
+    public function test_enrollment_changes_during_generation_prevent_stale_personal_answers(): void
+    {
+        $this->reply = 'These are your courses [1].';
+        $this->meanwhile = fn () => $this->project->course->members()->detach($this->aya->id);
+        $this->ask($this->aya, 'What courses im enrolled in?')->assertExactJson(['state' => 'unavailable_source']);
+    }
+
+    public function test_project_changes_during_generation_prevent_stale_personal_answers(): void
+    {
+        $this->reply = 'These are your projects [1].';
+        $this->meanwhile = fn () => $this->project->delete();
+        $this->ask($this->aya, 'Show me my projects')->assertExactJson(['state' => 'unavailable_source']);
+    }
+
+    public function test_deleting_an_account_during_generation_blocks_its_personal_answer(): void
+    {
+        $this->reply = 'These are your courses [1].';
+        $this->meanwhile = fn () => $this->aya->delete();
+        $this->ask($this->aya, 'List my courses')->assertExactJson(['state' => 'unavailable_source']);
+    }
+
+    public function test_long_personal_lists_report_the_total_without_filling_the_models_context(): void
+    {
+        Course::factory()->count(22)->create(['professor_id' => $this->professor->id])->each(
+            fn (Course $course) => $course->members()->attach($this->aya->id, ['role' => 'student'])
+        );
+        $this->reply = 'Here are the first 20 enrolled courses [1].';
+        $this->ask($this->aya, 'List my classes')->assertJson(['state' => 'answered']);
+        $this->assertStringContainsString('Only the first 20 are listed here', $this->sentToModel);
+        $payload = json_decode($this->sentToModel, true);
+        $this->assertSame(20, substr_count($payload['messages'][1]['content'], "\n- "));
     }
 
     public function test_students_outside_the_course_get_nothing_from_its_documents(): void

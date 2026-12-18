@@ -41,6 +41,8 @@
 
         <aside class="work-card"><h2>{{ __('assistant.sources') }}</h2>
             <ul class="work-list">
+                <li><a href="{{ route('student.dashboard') }}">Your enrolled courses</a> <span class="work-meta">Current account records</span></li>
+                <li><a href="{{ route('student.projects.index') }}">Your projects</a> <span class="work-meta">Current account records</span></li>
                 @forelse ($sources as $source)
                     <li><a href="{{ $source->href() }}">{{ $source->title }}</a> @if ($source->course)<span class="work-meta">{{ $source->course->code }}</span>@endif</li>
                 @empty

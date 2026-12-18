@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\AssistantSource;
 use App\Services\Assistant\CourseAssistant;
 use App\Services\Assistant\PassageIndex;
+use App\Services\Assistant\StudentRecords;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -25,7 +26,7 @@ class EvaluateAssistant extends Command
         $folder = base_path($this->argument('folder'));
         $questions = File::json($folder.'/questions.json')['questions'];
         $index = new PassageIndex('milestone_evaluation');
-        $assistant = new CourseAssistant($index);
+        $assistant = new CourseAssistant($index, new StudentRecords);
         $documents = [];
         foreach (File::files($folder.'/materials') as $number => $file) {
             // Not saved: these documents exist only for this run.
