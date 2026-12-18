@@ -36,7 +36,7 @@
     @elseif ($project->isDraft())
         <section class="workspace-card"><h2>Publish this project to manage teams</h2><p>Teams become available after publishing.</p><a href="{{ route('professor.projects.edit', $project) }}">Edit project</a></section>
     @else
-    <section class="workspace-section workspace-card">
+    <section class="workspace-section workspace-card" id="create-team">
         <h2>Create a team</h2>
         <p>Create a team first, then choose it beside each unassigned student below.</p>
         <form method="post" action="{{ route('professor.teams.create', $project->id) }}" class="work-form">@csrf
@@ -68,12 +68,16 @@
                         <div class="workspace-member">
                             <div><strong>{{ $member->name }} @if ($team->leader_id === $member->id)<em>Leader</em>@endif</strong><small>{{ $row['workload'][$member->id] ?? 0 }} open {{ str('task')->plural($row['workload'][$member->id] ?? 0) }}</small></div>
                             <details class="work-new"><summary>Manage</summary>
+                                @if ($others($team)->isNotEmpty())
                                 <form method="post" action="{{ route('professor.teams.members.move', [$team->id, $member->id]) }}" class="work-form">@csrf
                                     <label class="ms-field__label" for="move-{{ $team->id }}-{{ $member->id }}">Move to</label>
-                                    <select id="move-{{ $team->id }}-{{ $member->id }}" name="team_id" class="ms-input" required>@foreach ($others($team) as $other)<option value="{{ $other->id }}">{{ $other->name }}</option>@endforeach</select>
+                                    <select id="move-{{ $team->id }}-{{ $member->id }}" name="team_id" class="ms-input" required><option value="">Choose a team</option>@foreach ($others($team) as $other)<option value="{{ $other->id }}" @disabled($other->members->count() >= $max)>{{ $other->name }}{{ $other->members->count() >= $max ? ' (full)' : '' }}</option>@endforeach</select>
                                     <label class="workspace-inline"><input type="checkbox" name="confirm" value="1" required> Confirm moving {{ $member->name }}. Open tasks go to the teammate with the lightest workload.</label>
                                     <button class="ms-button" type="submit" @disabled($others($team)->isEmpty())>Move</button>
                                 </form>
+                                @else
+                                    <p>No other teams are available. <a href="#create-team">Create a team</a> to move this student.</p>
+                                @endif
                                 <form method="post" action="{{ route('professor.teams.members.remove', [$team->id, $member->id]) }}" class="work-form">@csrf
                                     <label class="workspace-inline"><input type="checkbox" name="confirm" value="1" required> Confirm removing {{ $member->name }}. Finished work stays credited.</label>
                                     <button class="ms-button ms-button--danger" type="submit">Remove from team</button>

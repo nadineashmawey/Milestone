@@ -75,6 +75,8 @@ class ProfessorTeamsTest extends TestCase
         $this->post(route('professor.teams.members.add', $project), ['student_id' => $student->id, 'team_id' => $team->id])
             ->assertSessionHasNoErrors();
         $this->assertTrue($team->members()->where('users.id', $student->id)->exists());
+        $this->get(route('professor.teams.index', ['project' => $project->id]))
+            ->assertOk()->assertSee('No other teams are available.');
     }
 
     public function test_random_placement_creates_teams_when_none_exist(): void
