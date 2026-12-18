@@ -19,6 +19,7 @@ use App\Http\Controllers\ProfessorRiskRadarController;
 use App\Http\Controllers\ProfessorSubmissionController;
 use App\Http\Controllers\ProfessorTeamController;
 use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\TaAssignmentController;
 use App\Http\Controllers\TaDemoStateController;
 use App\Http\Controllers\TaWorkflowController;
 use App\Http\Middleware\EnsureAcademicAccountIsActive;
@@ -222,7 +223,7 @@ Route::prefix('ta')->name('ta.')->middleware('role:ta')->group(function () {
         Route::post('/issues/{issue}/comments', 'commentIssue')->middleware('throttle:30,1')->name('issues.comment');
         Route::get('/tasks', 'tasks')->name('tasks');
     });
-    Route::view('/invitations', 'ta.assignments')->name('assignments');
+    Route::get('/invitations', [TaAssignmentController::class, 'index'])->middleware('auth')->name('assignments');
     Route::get('/demo-state/{resource}', [TaDemoStateController::class, 'show'])
         ->whereIn('resource', ['tasks', 'reviews', 'issues'])->name('demo-state.show');
     Route::put('/demo-state/{resource}', [TaDemoStateController::class, 'store'])

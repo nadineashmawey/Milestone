@@ -1,4 +1,4 @@
-﻿# SRS check
+# SRS check
 
 The merged `zina/phase1` branch checked against every requirement in the SRS, on Dec 17 2026 and updated Dec 18 after building the missing backend for Jana's, Habiba's and Raghad's pages. "Done" means the rule is
 enforced on the server and covered by a test, or is visible in the code; "Partial" says what is missing; "Missing"
@@ -21,7 +21,7 @@ Automated tests: `php artisan test` (294 passing, 2 skipped). They run on SQLite
 | ACC-9 | Partial | Students get a skippable first-visit tour. Professors, TAs and Admins get none. | Zina |
 | ACC-10 | Done | Profile: email, student ID and role read-only. Help has an FAQ and a problem report form. | Zina |
 | ACC-11 | Done | Home page. | Zina |
-| ACC-12 | Done | No limit on projects per student; DEC-04 is still open. | â€” |
+| ACC-12 | Done | No limit on projects per student; DEC-04 is still open. | — |
 
 ## Projects
 
@@ -29,7 +29,7 @@ Automated tests: `php artisan test` (294 passing, 2 skipped). They run on SQLite
 | --- | --- | --- | --- |
 | PRJ-1 | Done | Type badge on project cards, dashboards, Milestones and Team. | All |
 | PRJ-2 | Done | Create an independent project, become its leader, invite up to 10. | Jana, Zina |
-| PRJ-3 | Done | No way to change a project's type. | â€” |
+| PRJ-3 | Done | No way to change a project's type. | — |
 | PRJ-4 | Done | Create Project wizard. | Nadine |
 | PRJ-5 | Partial | Drafts are saved and hidden from students; there is no autosave while typing. | Nadine |
 | PRJ-6 | Partial | Publishing notifies students and TAs and puts milestones in the calendar data. There's no task board to open (see Tasks). | Nadine, Jana |
@@ -39,7 +39,7 @@ Automated tests: `php artisan test` (294 passing, 2 skipped). They run on SQLite
 | PRJ-10 | Done | My Projects lists every academic and independent project from the database, with search and Academic, Independent and Completed filters. | Jana (built by Zina) |
 | PRJ-11 | Missing (Could) | Copy a previous semester's project. | Nadine |
 | PRJ-12 | Missing | Academic projects don't become read-only 30 days after the semester ends. | Habiba, Nadine |
-| PRJ-13 | Missing (Could) | Leader-proposed academic projects. | â€” |
+| PRJ-13 | Missing (Could) | Leader-proposed academic projects. | — |
 
 ## Professor supervision
 
@@ -94,7 +94,7 @@ Automated tests: `php artisan test` (294 passing, 2 skipped). They run on SQLite
 | SUB-7 | Done | The TA review page shows every version and writes feedback through `/ta/submissions/{id}/review`, with no grade fields. | Habiba, Nadine (built by Zina) |
 | SUB-8 | Done | The professor's decision is final. | Nadine |
 | SUB-9 | Done | Team grade, optional individual adjustment with reason, locked once released. | Nadine, Zina |
-| SUB-10 | Done | Grade disputes are by email, outside the app. | â€” |
+| SUB-10 | Done | Grade disputes are by email, outside the app. | — |
 | SUB-11 | Done | The team is notified of feedback and status changes. | Nadine |
 
 ## Deadlines, communication and files
@@ -128,7 +128,7 @@ Automated tests: `php artisan test` (294 passing, 2 skipped). They run on SQLite
 | RSK-1 | Partial | Logistic regression with reasons and fixed bands. No reviewed training data was supplied, so it reports "unavailable" until a model is approved. | Nadine |
 | RSK-2 | Done | Alerts go only to the project's people. | Nadine |
 | RSK-3 | Done | Completed tasks, uploads and comments, never a grade. GitHub evidence (Should) isn't built. | Nadine |
-| RSK-4 | Missing (Could) | â€” | â€” |
+| RSK-4 | Missing (Could) | — | — |
 
 ## Administration and dashboards
 

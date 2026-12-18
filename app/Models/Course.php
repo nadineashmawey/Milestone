@@ -32,6 +32,15 @@ class Course extends Model
         return $this->belongsTo(User::class, 'professor_id');
     }
 
+    /** @return BelongsToMany<User, $this> */
+    public function taAssignments(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'course_user')
+            ->withPivot('role')
+            ->wherePivot('role', 'ta')
+            ->withTimestamps();
+    }
+
     /** @return HasMany<Project, $this> */
     public function projects(): HasMany
     {

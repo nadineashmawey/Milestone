@@ -44,6 +44,16 @@ class TaPagesTest extends TestCase
         $this->actingAs($ta)->get(route('ta.reviews'))->assertOk()->assertSee('Nothing to review');
     }
 
+    public function test_the_assignments_page_lists_only_the_tas_own_projects_and_access(): void
+    {
+        $this->actingAs($this->sara())->get(route('ta.assignments'))->assertOk()
+            ->assertSee('Software Engineering Capstone')->assertSee('Full review')->assertSee('Final grades remain professor-only.');
+
+        $ta = User::factory()->create(['role' => 'TA', 'status' => 'active']);
+        $this->actingAs($ta)->get(route('ta.assignments'))->assertOk()
+            ->assertSee('No active assignments')->assertDontSee('Software Engineering Capstone');
+    }
+
     public function test_the_review_queue_lists_submissions_and_opens_a_grade_free_review(): void
     {
         $waiting = Submission::whereHas('team', fn ($q) => $q->where('project_id', $this->capstone()->id))->where('status', 'Submitted')->firstOrFail();

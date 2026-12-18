@@ -179,6 +179,14 @@ class Project extends Model
         return $this->belongsTo(User::class, 'owner_id');
     }
 
+    /** @return BelongsToMany<User, $this> */
+    public function assignedTAs(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'project_user')
+            ->withPivot('permission')
+            ->withTimestamps();
+    }
+
     /** @param Builder<Project> $query */
     public function scopeOwnedBy(Builder $query, User $professor): void
     {
