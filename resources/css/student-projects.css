@@ -433,3 +433,14 @@
 .projects-past h2 { margin: 0; font-size: var(--font-large); }
 .projects-past p { margin: var(--space-1) 0 var(--space-3); color: var(--color-muted); }
 .projects-past ul { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; color: var(--color-muted); }
+
+/* Jana's corkboard presentation, using the shared server-backed task controls. */
+[data-project-tabs] [data-project-panel][hidden] { display: none !important; }
+.project-tabs a.project-tab { text-decoration: none; white-space: nowrap; }
+.work-column.corkboard__column { padding: 0; border: 0; background: transparent; box-shadow: none; }
+.work-task.corkboard__task-card { touch-action: pan-y; }
+.corkboard__task-card .work-moves { flex-wrap: wrap; }
+.corkboard__summary-hint { align-self: center; }
+@media (max-width: 760px) {
+    .work-columns.corkboard__columns { grid-template-columns: minmax(0, 1fr); }
+}

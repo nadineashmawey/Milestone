@@ -39,8 +39,50 @@ class TaskBoard
 
     public const MAX_FILE_KB = 25 * 1024;
 
-    public function __construct(private ZinaDemoData $demo, private Activity $activity)
+    public function __construct(private ZinaDemoData $demo, private Activity $activity) {}
+
+    /** The authorized live data shared by both board layouts. */
+    public function page(User $user, Project $project, ?int $teamId = null): array
     {
+        $team = $this->teamFor($user, $project, $teamId);
+        abort_if($team === null, 403);
+        $role = $this->authorize($user, $team);
+        $team->load(['members', 'leader']);
+
+        $tasks = $team->tasks()->with(['assignee', 'parent'])->withCount(['comments', 'subtasks', 'attachments'])
+            ->orderByRaw("case priority when 'high' then 0 when 'medium' then 1 else 2 end")->orderBy('due_at')->get();
+        $now = $this->now();
+        $done = $tasks->where('status', 'done')->count();
+
+        $teams = $this->isStaff($role)
+            ? $project->teams()->orderBy('id')->get()->filter(fn (Team $other) => $this->role($user, $other) !== null)->values()
+            : collect([$team]);
+
+        return [
+            'project' => $project->load(['course', 'professor']),
+            'team' => $team,
+            'teams' => $teams,
+            'role' => $role,
+            'columns' => collect(Task::STATUSES)->map(fn ($label, $status) => ['label' => $label, 'tasks' => $tasks->where('status', $status)->values()]),
+            'summary' => [
+                'total' => $tasks->count(), 'done' => $done,
+                'percent' => $tasks->count() ? (int) round($done / $tasks->count() * 100) : 0,
+                'blocked' => $tasks->where('blocked', true)->where('status', '!=', 'done')->count(),
+                'overdue' => $tasks->filter(fn (Task $task) => $task->isOverdue($now))->count(),
+                'unassigned' => $tasks->whereNull('assignee_id')->count(),
+            ],
+            'now' => $now,
+            'creation' => $this->creation($role, $team),
+            'parents' => $tasks->where('official', true)->whereNull('parent_id')->values(),
+            'blockers' => $team->blockers()->with(['reporter', 'responder', 'task'])
+                ->orderByRaw("case status when 'open' then 0 when 'acknowledged' then 1 else 2 end")->latest('id')->get(),
+            'canAnswer' => $this->canAnswer($role, $team),
+            'canReport' => in_array($role, ['leader', 'member'], true),
+            'messages' => $this->chat($team),
+            'canBroadcast' => $role === 'professor',
+            'board' => $this,
+            'user' => $user,
+        ];
     }
 
     public function now(): CarbonImmutable
@@ -172,7 +214,7 @@ class TaskBoard
             $assignee = $actor->id;
         }
 
-        return DB::transaction(function () use ($actor, $team, $data, $parent, $assignee, $role, $academic) {
+        return DB::transaction(function () use ($actor, $team, $data, $parent, $assignee, $academic) {
             $task = Task::create([
                 'team_id' => $team->id,
                 'assignee_id' => $assignee,

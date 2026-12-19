@@ -3,7 +3,11 @@
 @section('title', $project->title)
 
 @push('styles')
-    @vite('resources/css/pages/work.css')
+    @vite(['resources/css/pages/work.css', 'resources/css/student-projects.css'])
+@endpush
+
+@push('scripts')
+    @vite(['resources/js/pages/board.js', 'resources/js/pages/project-tabs.js'])
 @endpush
 
 @php
@@ -11,12 +15,12 @@
 @endphp
 
 @section('page')
-<main id="main" class="work-page"><div class="work-container">
-    <a class="work-back" href="{{ route('student.projects.index') }}">← My Projects</a>
+<main id="main" class="detail-page"><div class="detail-container" data-project-tabs>
+    <a class="back-link" href="{{ route('student.projects.index') }}">← My Projects</a>
 
-    <header class="work-heading">
+    <header class="detail-heading">
         <div>
-            <p class="work-eyebrow">{{ $academic ? $project->course?->label() : 'Independent project · No grading · Up to 10 members' }}</p>
+            <p class="projects-eyebrow">{{ $academic ? $project->course?->label() : 'Independent project · No grading · Up to 10 members' }}</p>
             <h1>{{ $project->title }}</h1>
             <p>{{ $academic ? ($project->professor?->name ?? 'No professor yet') : 'Created '.$project->created_at?->format('M j, Y') }}@if($team) · {{ $team->name }}@endif · {{ $summary['progress'] }}% {{ $academic ? 'of milestone weight approved' : 'of tasks done' }}</p>
             <div class="work-progress" role="img" aria-label="{{ $summary['progress'] }}% complete"><span style="width: {{ $summary['progress'] }}%"></span></div>
@@ -26,12 +30,22 @@
 
     @if (session('success'))<x-alert tone="success" :title="session('success')" />@endif
 
-    <nav class="work-tabs" aria-label="Project sections">
-        @if ($team)<a href="{{ route('work.board', $project->id) }}">Board</a><a href="{{ route('work.board', $project->id) }}#blockers">Blockers</a><a href="{{ route('work.board', $project->id) }}#chat">Chat</a>@endif
-        @if ($academic)<a href="{{ route('student.milestones.index', $project->id) }}">Milestones</a>@endif
-        <a href="{{ route('student.team.show', $project->id) }}">Team</a>
-        @if ($team)<a href="{{ route('student.projects.records', $project->id) }}">Your contribution</a>@endif
+    <nav class="project-tabs" aria-label="Project sections">
+        @if ($team)<a class="project-tab is-active" href="#board" data-project-tab="board">Board</a>@endif
+        <a class="project-tab" href="#project-overview" data-project-tab="project-overview">Overview</a>
+        <a class="project-tab" href="{{ route('student.team.show', $project->id) }}">Formation</a>
+        @if ($academic)<a class="project-tab" href="{{ route('student.milestones.index', $project->id) }}#submit">Submit</a><a class="project-tab" href="{{ route('student.milestones.index', $project->id) }}">Grades</a>@endif
+        @if ($team)<a class="project-tab" href="#chat" data-project-tab="chat">Chat</a><a class="project-tab" href="#blockers" data-project-tab="blockers">Blockers</a><a class="project-tab" href="{{ route('student.projects.records', $project->id) }}">Your files &amp; contribution</a>@endif
+        <a class="project-tab" href="{{ route('student.calendar.index') }}">Calendar</a>
     </nav>
+
+    @if ($boardData)
+        <div class="detail-panel" data-board>
+            @include('work.partials.board-content', $boardData)
+        </div>
+    @endif
+
+    <section id="project-overview" data-project-panel="project-overview" class="detail-panel portal-panel" aria-label="Project overview">
 
     @if ($project->description)<section class="work-card"><h2>About</h2><p class="work-text">{{ $project->description }}</p></section>@endif
 
@@ -86,5 +100,6 @@
             </form>
         </section>
     @endif
+    </section>
 </div></main>
 @endsection

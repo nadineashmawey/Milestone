@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Project;
+use App\Models\ProjectMessage;
 use App\Models\Task;
 use App\Services\OwnRecords;
 use App\Services\StudentProjects;
@@ -16,9 +17,7 @@ use Illuminate\View\View;
  */
 class ProjectController extends Controller
 {
-    public function __construct(private StudentProjects $projects, private TaskBoard $board)
-    {
-    }
+    public function __construct(private StudentProjects $projects, private TaskBoard $board) {}
 
     public function index(Request $request, OwnRecords $records): View
     {
@@ -67,6 +66,7 @@ class ProjectController extends Controller
         $tasks = $team ? $team->tasks()->with('assignee')->get() : collect();
 
         return view('student.project-detail', [
+            'boardData' => $team ? $this->board->page($student, $record) : null,
             'project' => $record,
             'team' => $team?->load(['members', 'leader']),
             'summary' => $this->projects->summary($record, $team),
@@ -76,7 +76,7 @@ class ProjectController extends Controller
             'counts' => collect(Task::STATUSES)->map(fn ($label, $status) => $tasks->where('status', $status)->count()),
             'overdue' => $tasks->filter(fn (Task $task) => $task->isOverdue($now))->count(),
             'openBlockers' => $team ? $team->blockers()->where('status', '!=', 'resolved')->count() : 0,
-            'broadcasts' => \App\Models\ProjectMessage::with('author')->where('project_id', $record->id)->where('broadcast', true)->latest('id')->limit(3)->get(),
+            'broadcasts' => ProjectMessage::with('author')->where('project_id', $record->id)->where('broadcast', true)->latest('id')->limit(3)->get(),
             'now' => $now,
         ]);
     }
