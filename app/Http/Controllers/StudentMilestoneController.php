@@ -32,6 +32,9 @@ class StudentMilestoneController extends Controller
 
         $model = $this->projects->find($student, $project);
         abort_if($model === null, 404);
+        if (! $student->hasMilestones()) {
+            return redirect()->route('student.projects.show', $model->id);
+        }
 
         $timeline = $this->submissions->timeline($model, $student);
         $state = $this->demo->state($request);

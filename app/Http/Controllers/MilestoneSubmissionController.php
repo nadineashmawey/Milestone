@@ -13,6 +13,10 @@ class MilestoneSubmissionController extends Controller
 {
     public function index(Request $request)
     {
+        if (! $request->user()->hasMilestones()) {
+            return redirect()->route('student.projects.index');
+        }
+
         $teams = Team::whereHas('members', fn ($q) => $q->where('users.id', $request->user()->id))
             ->whereHas('project', fn ($q) => $q->where('type', 'academic')->where('status', 'active'))
             ->with('project.milestones')->get();

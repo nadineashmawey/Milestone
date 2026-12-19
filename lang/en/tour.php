@@ -14,6 +14,7 @@ return [
     'finish' => 'Finish',
     'student' => [
         'menu' => 'Your projects, tasks, milestones and team are one click away, on every page.',
+        'menu_independent' => 'Your projects, tasks and team are one click away, on every page.',
         'start' => 'The top of your dashboard always shows the first thing to do.',
     ],
     'professor' => [

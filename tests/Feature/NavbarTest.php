@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Course;
 use App\Models\Project;
 use App\Models\Submission;
 use App\Models\User;
@@ -295,6 +296,22 @@ class NavbarTest extends TestCase
         }
 
         $this->assertSame([], $offenders);
+    }
+
+    public function test_independent_accounts_have_no_milestones_page(): void
+    {
+        $omar = User::where('email', 'independent@demo.milestone.test')->firstOrFail();
+        $project = Project::visibleToStudent($omar)->firstOrFail();
+
+        $nav = $this->navOf($this->actingAs($omar)->get('/student/dashboard')->assertOk()->assertSee('Your projects, tasks and team are')->getContent());
+        $this->assertStringNotContainsString('Milestones</span>', $nav);
+        $this->assertStringContainsString('Team</span>', $nav);
+        $this->get("/student/projects/{$project->id}/milestones")->assertRedirect(route('student.projects.show', $project->id));
+        $this->get('/student/milestone-submissions')->assertRedirect(route('student.projects.index'));
+
+        // Imported students start with the same account type. Being on a course gives them the page.
+        Course::firstOrFail()->members()->attach($omar, ['role' => 'student']);
+        $this->assertStringContainsString('Milestones</span>', $this->navOf($this->get('/student/dashboard')->getContent()));
     }
 
     public function test_the_ui_kit_shows_every_navbar_variant(): void

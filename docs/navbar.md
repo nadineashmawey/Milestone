@@ -54,7 +54,7 @@ No page, controller, view or script picks a role of its own: not from `?role=`, 
 
 ## What each menu holds
 
-- Student: Dashboard, My projects, Tasks, Milestones, Team, Calendar, Assistant.
+- Student: Dashboard, My projects, Tasks, Milestones, Team, Calendar, Assistant. An independent account with no course or academic project has no Milestones item, and the page's address opens the project instead.
 - Professor: Dashboard, Courses, My projects, Teams, Submissions, Calendar, Extensions, Risk Radar, Reports. Creating a project is a button on Courses and My projects.
 - TA: the dashboard, review, task and issue pages, plus Calendar.
 - Admin: Dashboard, Users, Imports, Courses & terms, Project records, Announcements, Audit log, System.

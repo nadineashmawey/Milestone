@@ -103,6 +103,17 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->hasMany(Project::class, 'professor_id');
     }
 
+    /**
+     * An independent account with no course and no academic project has nothing to submit, so it gets no Milestones page.
+     * The account type alone isn't enough: people the Admin imports start as "independent" until they're on a course.
+     */
+    public function hasMilestones(): bool
+    {
+        return $this->project_type !== 'independent'
+            || DB::table('course_user')->where('user_id', $this->id)->exists()
+            || Project::visibleToStudent($this)->where('type', 'academic')->exists();
+    }
+
     public function announcementDeliveries(): HasMany
     {
         return $this->hasMany(AnnouncementDelivery::class, 'recipient_id');

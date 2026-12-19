@@ -69,6 +69,11 @@ final class Navigation
      */
     public static function items(string $role): array
     {
+        $items = config('navigation.roles.'.$role, []);
+        if ($role === 'student' && ($user = auth()->user()) && ! $user->hasMilestones()) {
+            $items = array_values(array_filter($items, fn (array $item) => $item['route'] !== 'student.milestones.index'));
+        }
+
         return array_map(function (array $item) {
             $available = Route::has($item['route']);
             $badge = isset($item['badge']) ? self::badge($item['badge']) : null;
@@ -81,7 +86,7 @@ final class Navigation
                 'active' => $available && request()->routeIs($item['active'] ?? $item['route']),
                 'badge' => $badge,
             ];
-        }, config('navigation.roles.'.$role, []));
+        }, $items);
     }
 
     /** The projects the signed-in person may open, shared by navbar switching and global search. */

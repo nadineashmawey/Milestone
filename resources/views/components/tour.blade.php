@@ -7,7 +7,7 @@
     $show ??= $person && (request()->boolean('tour') || ! ($person->preferences['tour_seen'] ?? false));
     $steps = [
         ['target' => null, 'title' => __('tour.welcome', ['name' => $role === 'student' ? \Illuminate\Support\Str::before((string) $person?->name, ' ') : $person?->name]), 'text' => __('tour.intro')],
-        ['target' => '.ms-navbar__nav, [data-navbar-menu-toggle]', 'title' => __('tour.menu'), 'text' => __('tour.'.$role.'.menu')],
+        ['target' => '.ms-navbar__nav, [data-navbar-menu-toggle]', 'title' => __('tour.menu'), 'text' => __('tour.'.$role.'.menu'.($role === 'student' && $person && ! $person->hasMilestones() ? '_independent' : ''))],
         ['target' => '.as-next, .as-empty, [data-tour-start]', 'title' => __('tour.start'), 'text' => __('tour.'.$role.'.start')],
         ['target' => '.ms-navbar__actions', 'title' => __('tour.settings'), 'text' => __('tour.settings_text')],
     ];
