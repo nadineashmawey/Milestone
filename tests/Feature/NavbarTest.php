@@ -88,6 +88,19 @@ class NavbarTest extends TestCase
         $this->assertNotContains('Users', $labels);
     }
 
+    public function test_independent_students_only_see_milestones_when_they_also_have_an_active_academic_project(): void
+    {
+        $student = User::where('email', 'independent@demo.milestone.test')->firstOrFail();
+        $html = $this->actingAs($student)->get(route('student.dashboard'))->assertOk()->getContent();
+        $this->assertNotContains('Milestones', $this->labels($this->navOf($html)));
+        $this->assertContains('Tasks', $this->labels($this->navOf($html)));
+        $project = Project::where('type', 'academic')->where('status', 'active')->firstOrFail();
+        $project->participants()->syncWithoutDetaching([$student->id => ['permission' => 'student']]);
+
+        $html = $this->get(route('student.dashboard'))->assertOk()->getContent();
+        $this->assertContains('Milestones', $this->labels($this->navOf($html)));
+    }
+
     public function test_the_signed_in_users_role_wins_over_the_demo_role(): void
     {
         $this->seed(DatabaseSeeder::class);

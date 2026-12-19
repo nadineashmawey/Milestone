@@ -21,6 +21,7 @@
         <ini name="memory_limit" value="512M"/>
         <ini name="max_execution_time" value="0"/>
         <env name="APP_ENV" value="testing"/>
+        <env name="DEMO_CLOCK" value="2026-10-13 09:00" force="true"/>
         <env name="APP_KEY" value="base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
