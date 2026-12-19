@@ -10,14 +10,13 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
-/** NFR-47: system health, recent errors and the problems people report, for the Admin only. */
+/** System health and the problems people report, for the Admin only. */
 class AdminSystemController extends Controller
 {
     public function show(SystemHealth $health): View
     {
         return view('admin.system', [
             'checks' => $health->checks(),
-            'recentErrors' => $health->errors(),
             'reports' => ProblemReport::orderByRaw("case status when 'open' then 0 when 'in_progress' then 1 else 2 end")->latest()->paginate(15)->fragment('reports'),
             'statuses' => ['open' => 'Open', 'in_progress' => 'In progress', 'resolved' => 'Resolved'],
         ]);

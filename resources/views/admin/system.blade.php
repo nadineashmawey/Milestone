@@ -7,7 +7,7 @@
 @endpush
 
 @section('content')
-<x-admin.page-header eyebrow="Admin · Operations" title="System" description="Whether everything is running, what went wrong lately, and the problems people reported." />
+<x-admin.page-header eyebrow="Admin · Operations" title="System" description="Service health, GitHub integration and the problems people reported." />
 
 <section class="card support-block" aria-labelledby="health-title">
     <h2 id="health-title">Health</h2>
@@ -52,14 +52,4 @@
     {{ $reports->links() }}
 </section>
 
-<section class="card support-block" aria-labelledby="errors-title">
-    <h2 id="errors-title">Recent errors</h2>
-    @if ($recentErrors === [])
-        <p>No errors in the last three log files.</p>
-    @else
-        <ul class="system-errors">
-            @foreach ($recentErrors as $entry)<li><small>{{ $entry['at'] }} · {{ $entry['level'] }}</small><span>{{ $entry['message'] }}</span></li>@endforeach
-        </ul>
-    @endif
-</section>
 @endsection
